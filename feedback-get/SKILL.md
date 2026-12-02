@@ -26,6 +26,15 @@ The subfolder's `ledger.md` logs each review and each time you answered, oldest 
 
 When the ledger has no line for a review file, append that line now, dated by the file's time (`date -r <file> '+%Y-%m-%d %H:%M'`). When the ledger is missing, start it with the title `# Review ledger: <document file name>`.
 
+When the session folder lives in a git repository nested in another one, such as a `docs/process` repository of its own, you record the round there in two commits (§4 and §5). It is nested when both of these succeed:
+
+```sh
+R=$(git -C <session folder> rev-parse --show-toplevel)
+git -C "$R/.." rev-parse --show-toplevel
+```
+
+Otherwise you commit nothing.
+
 ## 2. Read
 
 - Each review you answer, in full. From round 2 on, also that reviewer's earlier reviews and your responses to them.
@@ -43,6 +52,15 @@ Decide each point: accepted, accepted in part, or rejected. In a re-review, the 
 - The user decides a point that allows more than one valid decision, a borderline call, and a point you would reject a second time. Collect these and ask them together before you change the document: with AskUserQuestion when you have it, else in your reply, and wait for the answer. Give each option with its pros and cons, and your recommendation.
 
 ## 4. Change the document
+
+In a nested repository, first commit the session folder as the reviewers saw it, when `git -C "$R" status --porcelain -- <session folder>` lists anything:
+
+```sh
+git -C "$R" add -A -- <session folder>
+git -C "$R" commit -q -m "<topic>: round <N> reviews" -- <session folder>
+```
+
+`<topic>` is the session folder's name without its date. The commit after §5 then holds only your changes, which the reviewer reads with `git log -p`.
 
 Apply each accepted point and each decision of the user. Answer each open question of the document that the reviews, your checks or the user now settle. Write each change in the document's own terms, as a decision with its reason. The document names no reviewer and no review.
 
@@ -62,6 +80,8 @@ Then append one line for each round you answered to the end of the ledger:
 echo "- $(date '+%Y-%m-%d %H:%M') · round <N> · author · feedback addressed · <response files, comma-separated>" >> <review subfolder>/ledger.md
 ```
 
+In a nested repository, commit the round with the same two commands as in §4, and the message `<topic>: round <N> responses: <the main changes to the document, in a few words>`.
+
 ## 6. Report
 
-Reply with, for each reviewer: the path of its response file, and in one or two sentences what you accepted and what you rejected. Then the next step: run `feedback-give` in each reviewer's session for the next round.
+Reply with, for each reviewer: the path of its response file, and in one or two sentences what you accepted and what you rejected. In a nested repository, add the hash and subject of each commit. Then the next step: run `feedback-give` in each reviewer's session for the next round.
