@@ -102,7 +102,7 @@ This document serves as the **input** for a future precise requirements or imple
 
 ## Artifact folder
 
-Every topic gets its own session folder, `{root}/{Y-m-d-session-name}/`. The artifact and every file made for it (probes, samples, captures) go there. One folder holds the topic's `brainstorm.md`, its `spec.md`, its implementation plan and their reviews (`review-brainstorm/`, `review-spec/`, `review-plan/`).
+Every topic gets its own session folder, `{root}/{Y-m-d}-{topic}/`: today's date, then kebab-case words for the topic, with a ticket id first when there is one. The artifact and every file made for it (probes, samples, captures) go there. One folder holds the topic's `brainstorm.md`, its `spec.md`, its implementation plan and their reviews (`review-brainstorm/`, `review-spec/`, `review-plan/`).
 
 When the request builds on a document that already lives in a session folder, such as an `issue.md`, a `brainstorm.md` or a `spec.md`, write into that folder. A file there with the name you are about to write is the earlier version of your artifact: revise it in place. Otherwise start a new session folder. Its root is the first of these that applies:
 
@@ -110,7 +110,7 @@ When the request builds on a document that already lives in a session folder, su
 2. An existing folder that holds the project's plans, specs or brainstorms, such as `docs/process/`, `docs/plans/` or `docs/specs/`. When it sorts them into one folder per kind (`docs/process/brainstorm/`, `docs/process/spec/`), the root is the folder above those, `docs/process/`. When several folders qualify, ask once which one to use, with your recommendation.
 3. `docs/process/`, created when missing.
 
-In a git worktree, look for these folders in the main checkout too: `git worktree list` prints it first. A `docs/process/` that the main repository ignores is a repository of its own, and a worktree does not contain it. Write into the main checkout's copy, never into a new `docs/process/` inside the worktree.
+In a git worktree, look for these folders in the main checkout too: `git worktree list` prints it first. A `docs/process/` that the main repository ignores is a repository of its own, and a worktree or a fresh clone does not contain it. Write into the main checkout's copy, never into a new `docs/process/` inside the worktree. When the main repository ignores `docs/process/` and the main checkout has no such folder, ask the user where that repository is before you create the folder.
 
 ## Output Template (you might change or expand this as needed)
 
