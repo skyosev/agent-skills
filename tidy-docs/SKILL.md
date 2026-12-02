@@ -1,13 +1,13 @@
 ---
 name: tidy-docs
-description: Use when a repository's docs folder mixes documentation of the current system with plans, specs, reviews, reports or tickets, when docs/process sorts its documents by kind (brainstorm/, specs/, reviews/) instead of one folder per topic, or when docs/process should become a git repository of its own, synced to a remote.
+description: Sort a repository's docs into living docs and docs/process, one session folder per topic, and make docs/process a git repository of its own, synced to a remote.
 argument-hint: "[repository path] [request]"
 disable-model-invocation: true
 ---
 
 # Tidy Docs
 
-Arguments: `$ARGUMENTS`. The first word is the repository; with none, use the current one. The rest is the request. An instruction in the request outranks this skill.
+Arguments: `$ARGUMENTS`. When the first word is a directory, it is the repository, and the rest is the request. Otherwise the repository is the current one, and every word is the request. An instruction in the request outranks this skill.
 
 A repository's documents have two homes:
 
@@ -16,9 +16,19 @@ A repository's documents have two homes:
 
 You analyse the repository, write a plan and stop. You carry the plan out after the user confirms it.
 
-## 1. Sort each document
+## 1. Read
 
 The scope is `docs/` and each folder at the repository root that holds plans, specs, issues or reports, such as `plans/`. A `docs/` folder of a subproject, such as `frontend/docs/`, is a follow-up: name it in the plan.
+
+- `git status` of the main repository and, when it exists, of `docs/process`. Both must be clean, apart from the tidy's own plan folder (section 6). Otherwise list the changes and ask the user to commit or stash them.
+- `git -C docs/process rev-parse --show-toplevel`: a path equal to `docs/process` means nested; the repository root means tracked by the main repository; nothing means not versioned.
+- `git check-ignore -v docs/process`: where the ignore rule lives, if there is one.
+- `git -C docs/process remote -v`: the remote of a nested repository, if it has one.
+- The current branch of the main repository.
+- Every file in the scope: its name, its first lines, and its date.
+- Every reference into process from outside it: `grep -rn 'process/'` over the living docs, `CLAUDE.md`, `AGENTS.md`, `README.md` and the code.
+
+## 2. Sort each document
 
 For each file and folder in the scope, ask: does a person or an agent in a fresh clone need it to understand, run or change the system as it is now?
 
@@ -28,19 +38,19 @@ For each file and folder in the scope, ask: does a person or an agent in a fresh
 Two cases are settled:
 
 - **ADRs are living**, in `docs/adr/`. The brainstorms, research and probes that led to an ADR are process.
-- **A process document that living docs send readers to for details is living.** A living doc links to it for details that the living doc does not give, or `CLAUDE.md`, `AGENTS.md` or `README.md` tells readers to read it before they work on an area. It stays in, or moves to, `docs/`, under a name without a date, beside the living doc that sends readers to it (`docs/stack.md` and `docs/stack/`). The rest of its topic folder stays in process. The plan adds a `BACKLOG.md` item to distill it into living docs. The rule applies to links from documents that are living before the tidy, not to links from the documents it makes living.
+- **A process document that living docs send readers to for details is living.** A living doc links to it for details that the living doc does not give, or `CLAUDE.md`, `AGENTS.md` or `README.md` tells readers to read it before they work on an area. It stays in, or moves to, `docs/`, under a name without a date, beside the living doc that sends readers to it (`docs/stack.md` and `docs/stack/`). The rest of its session folder stays in process. The plan adds a `BACKLOG.md` item to distill it into living docs. The rule applies to links from documents that are living before the tidy, not to links from the documents it makes living.
 
-Any other reference into process follows its target to the new place: a pointer to where work is tracked, or an ADR that cites the brainstorm behind it. The plan adds a `BACKLOG.md` item for the living docs that a fresh clone cannot follow.
+Any other reference into process, such as a pointer to where work is tracked or an ADR that cites the brainstorm behind it, leaves its target in process: `move.py` updates the path. The plan adds a `BACKLOG.md` item for the living docs that a fresh clone cannot follow.
 
 Sort by what a document is, not by whether it is still correct. A living doc that no longer matches the code stays living and gets a `BACKLOG.md` item.
 
-## 2. The layout of docs/process
+## 3. The layout of docs/process
 
 ```
 docs/process/
 ├── BACKLOG.md                 deferred work; implementation-plan writes it here
 ├── README.md                  optional: the conventions of the process repository
-└── {Y-m-d}-{topic}/           one folder per topic, holding everything made for it
+└── {Y-m-d}-{topic}/           one session folder per topic, holding everything made for it
     ├── issue.md               the ticket that starts the topic, when it is tracked here
     ├── brainstorm.md          grill-plan
     ├── spec.md                grill-spec, grill-reverse
@@ -49,33 +59,23 @@ docs/process/
     └── probes, research, reports, handoffs, under any name
 ```
 
-- **Folder name:** a topic folder that has this form already keeps its name. A new one takes the date of the topic's oldest document, then kebab-case words for the topic, with a ticket id first when there is one. Take a date from a file name when it has one, else from git: `git log --diff-filter=A --format=%ad --date=short -- <path> | tail -1`.
+- **Folder name:** a session folder that has this form already keeps its name. A new one takes the date of the topic's oldest document, then kebab-case words for the topic, with a ticket id first when there is one. Take a date from a file name when it has one, else from git: `git log --diff-filter=A --format=%ad --date=short -- <path> | tail -1`.
 - **One topic, one folder:** documents share a folder when they share a slug after the date, or a ticket id in their names or titles. Every other pairing is a decision for the user in the plan. Work made together, such as a batch of plans with one index, stays together as one topic.
-- **File names:** a file whose name carries its date and topic gives both to the folder and takes the name the tree shows for its kind: `brainstorm/2026-07-29-x.md` becomes `2026-07-29-x/brainstorm.md`. An issue file becomes `issue.md` in a topic folder of its own, also when no work has started on it. Every other file keeps its name, and a folder moves as one unit with its contents unchanged.
-- **Side folders:** a folder beside a document of the same name (`brainstorm/x/` beside `brainstorm/x.md`) holds that document's probes and samples. Its files go straight into the topic folder, where grill-plan puts them today. A name that clashes is a decision for the user.
+- **File names:** a file whose name carries its date and topic gives both to the folder and takes the name the tree shows for its kind: `brainstorm/2026-07-29-x.md` becomes `2026-07-29-x/brainstorm.md`. An issue file becomes `issue.md` in a session folder of its own, also when no work has started on it. Every other file keeps its name, and a folder moves as one unit with its contents unchanged.
+- **Side folders:** a folder beside a document of the same name (`brainstorm/x/` beside `brainstorm/x.md`) holds that document's probes and samples. Its files go straight into the session folder, where grill-plan puts them today. A name that clashes is a decision for the user.
 
-## 3. What a tidy changes
+## 4. What a tidy changes
 
 The plan changes these things, and only these:
 
-- where files and folders live, and the file names that section 2 sets;
-- the links and path mentions that a move breaks: `scripts/move.py` fixes them in markdown files. You fix by hand each mention of a folder whose files go to different places, and each path in another file under `docs/`, such as a probe script. A finished record that describes how things stood at its time keeps its words;
+- where files and folders live, and the file names that section 3 sets;
+- the links and path mentions that a move breaks: `scripts/move.py` fixes them in markdown files. You fix by hand each mention of a folder whose files go to different places, and each path in another file under `docs/`, such as a probe script. Make no hand fixes in a finished record, such as a dated report or a closed plan: its words describe how things stood then;
 - the git setup of `docs/process` (section 5);
-- new items at the end of `BACKLOG.md`, under `## From tidy-docs (<Y-m-d>)`.
+- new items at the end of `BACKLOG.md`, under `## From tidy-docs (<Y-m-d>)`, one `###` item each.
 
 Every other problem the analysis finds becomes one of those `BACKLOG.md` items: a living doc to distill or correct, an ADR without a status, a code comment that names a process file, a link that was broken before the tidy. Each item says what, why it waits, and what would start it.
 
 Nothing is deleted. A document that a newer one replaces moves to process.
-
-## 4. Read
-
-- `git status` of the main repository and, when it exists, of `docs/process`. Both must be clean, apart from the tidy's own plan folder (section 6). Otherwise list the changes and ask the user to commit or stash them.
-- `git -C docs/process rev-parse --show-toplevel`: a path equal to `docs/process` means nested; the repository root means tracked by the main repository; nothing means not versioned.
-- `git check-ignore -v docs/process`: where the ignore rule lives, if there is one.
-- `git -C docs/process remote -v`: the remote of a nested repository, if it has one.
-- The current branch of the main repository.
-- Every file in the scope: its name, its first lines, and its date.
-- Every reference into process from outside it: `grep -rn 'process/'` over the living docs, `CLAUDE.md`, `AGENTS.md`, `README.md` and the code.
 
 ## 5. Git setup of docs/process
 
@@ -87,7 +87,9 @@ The plan's Decisions offer what the setup of `docs/process` lacks:
   - **a repository of its own**, empty, at a URL the user gives;
   - **none**: the process repository lives on this disk only.
 
-  Check that the remote is private, for GitHub with `gh repo view <url> --json visibility`. When the main repository's remote has another owner than the remote the user names, say so in the decision: this project's process documents would leave its owner's hosting.
+  Check that the remote is private, for GitHub with `gh repo view <url> --json visibility`. When it is public, say so in the decision, and recommend a private one. When the main repository's remote has another owner than the remote the user names, say so in the decision: this project's process documents would leave its owner's hosting.
+
+**The ignore line:** when `git check-ignore` found a rule, it stays where it is. A shared repository keeps it in `.git/info/exclude`, outside its `.gitignore`. When there is no rule, add `docs/process/` to `.gitignore`.
 
 After the moves, stage them with `git add -A` in each repository. Both repositories were clean at the start, so this stages only the tidy. In the main repository, the ignore line comes first: a `git add -A` without it stages the nested repository as an embedded one.
 
@@ -107,7 +109,6 @@ After the moves, stage them with `git add -A` in each repository. Both repositor
   Git overwrites ignored files when it checks out a commit. So a checkout of a main-repository commit from before the split writes the old process files over `docs/process`, and the next checkout of a later commit deletes them. When the tidy sits on a branch of its own, bring the default branch up to it with `git fetch . <branch>:<default branch>` before you switch to the default branch. Other branches and worktrees from before the split meet the same problem: say so in the report, with the fix `git -C docs/process checkout .`.
 - **Nested:** a move within `docs/process` is a commit there. A move between the two repositories is a removal in one and an addition in the other.
 - **Not versioned:** `git -C docs/process init`, then add the ignore line.
-- **The ignore line:** when `git check-ignore` found a rule, it stays where it is. A shared repository keeps it in `.git/info/exclude`, outside its `.gitignore`. When there is no rule, add `docs/process/` to `.gitignore`.
 - Commit on the branch the plan names.
 
 Connect the remote after the last commit. With `P=docs/process` and the URL the user gave:
@@ -134,7 +135,7 @@ Then write `plan.md` in that folder, with these parts in this order:
 
 1. `# Tidy docs: <repository>`, then one paragraph: what moves where, the count of moves and of relinked files, and how many decisions wait for the user.
 2. `## Result`: the tree after the tidy, with `← <old path>` beside each item that moves. An unchanged folder is one line.
-3. `## Hand fixes`: each reference that `move.py` cannot fix (section 3), with its file and line and the new text.
+3. `## Hand fixes`: each reference that `move.py` cannot fix (section 4), with its file and line and the new text.
 4. `## Decisions`: each open question, such as an uncertain pairing or an unclear sort. Give its options with their costs, and your recommendation first.
 5. `## Git`: the setup steps of section 5 that apply, and each commit with its repository and branch.
 6. `## Backlog`: the items the tidy adds to `BACKLOG.md`.
