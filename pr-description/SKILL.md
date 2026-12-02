@@ -1,6 +1,6 @@
 ---
 name: pr-description
-description: Write or rewrite a pull request description that gives the overview of the PR in as few words as clarity allows. Opens with a TL;DR (Problem — the cause, then what the user sees; Solution; one Before / After Example), keeps only what a reader cannot get from the diff, folds reference that only some reviewers need into a <details> block, and reports what it cut. Use whenever you create a PR or MR, when the user asks to write, rewrite, tighten, shorten or clean up a PR description or body, or says a PR description is too long, vague or hard to scan.
+description: Write or rewrite a pull request description that gives the overview of the PR in as few words as clarity allows. Opens with a TL;DR (Problem — the cause, then what the user sees; one Before / After Example, optional for purely technical changes; Solution), keeps only what a reader cannot get from the diff, folds reference that only some reviewers need into a <details> block, and reports what it cut. Use whenever you create a PR or MR, when the user asks to write, rewrite, tighten, shorten or clean up a PR description or body, or says a PR description is too long, vague or hard to scan.
 ---
 
 # PR Description
@@ -32,10 +32,11 @@ Keep the repo's title format (look at its recent merged PRs). Do not change the 
 ## TL;DR
 
 **Problem:** …
-**Solution:** …
 **Example:** …
 - Before: …
 - After: …
+
+**Solution:** …
 
 <visible optional sections>
 
@@ -52,10 +53,12 @@ The visible part is the overview: a reviewer who never opens the fold must still
 ### TL;DR
 
 1. **Problem:** one or two sentences, general: the cause in plain words, then what the user sees because of it. Not a single case. When the PR changes something the reader may not know (test data, a tool, a convention), first say in one sentence what it is and what it is for. "The user" is then whoever uses it, such as the person who reads the test score.
-2. **Solution:** one or two sentences, general: what the system now does. State it as a rule, so the reader can predict any case from it.
-3. **Example:** one case with real values (times, names, amounts), as Before / After of what the user sees. Before shows the Problem and After shows the Solution: pick the case that shows this most clearly, and among such cases the one where a reader would guess wrong. A case that goes the other way belongs under Risk. Give only the values the case needs.
+2. **Example:** one case with real values (times, names, amounts), as Before / After of what the user sees. Before shows the Problem and After shows the Solution: pick the case that shows this most clearly, and among such cases the one where a reader would guess wrong. A case that goes the other way belongs under Risk. Give only the values the case needs.
+3. **Solution:** one or two sentences, general: what the system now does. State it as a rule, so the reader can predict any case from it.
 
-Problem and Solution alone must tell the reader the purpose of the PR. The Example only makes it concrete. A small `diff` sketch of the change belongs in the TL;DR; when a later screenshot shows the same, keep the sketch and let the screenshot carry the detail.
+The Example comes before the Solution, so the reader sees one concrete case before the general rule. Problem and Solution alone must still tell the reader the purpose of the PR. The Example only makes it concrete.
+
+The Example is optional for a purely technical change: one that changes no business logic and nothing the user sees, such as a refactor, a dependency upgrade, a build or CI change, or a performance fix with the same output. Leave it out when no Before / After of what a user sees exists. Keep it when the change alters a business rule or what the user sees. A small `diff` sketch of the change belongs in the TL;DR; when a later screenshot shows the same, keep the sketch and let the screenshot carry the detail.
 
 ### Optional sections
 
@@ -105,11 +108,11 @@ The top of a calculator PR, after the length pass:
 >
 > **Problem:** When the charter party (CP) says nothing about waiting for tide or mooring, the calculator counts that time in full, but the hub counts it only while cargo is worked. So a request with no value for these stoppages uses up laytime that the hub would not count.
 >
-> **Solution:** The calculator's default for `WAITING_FOR_TIDE` and `MOORING` becomes the hub's: laytime counts the time only while cargo is worked, and demurrage counts it in full.
->
 > **Example:** CFL Proud waits 3 hours for the tide after laytime started. The request has no value for `WAITING_FOR_TIDE`.
 > - Before: the 3 hours count as laytime. Demurrage is EUR 8,967.60.
 > - After: they do not count. Demurrage is EUR 8,248.85.
+>
+> **Solution:** The calculator's default for `WAITING_FOR_TIDE` and `MOORING` becomes the hub's: laytime counts the time only while cargo is worked, and demurrage counts it in full.
 
 Why it works:
 - The merge constraint comes first, because it asks the reader to act.
