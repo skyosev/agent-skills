@@ -24,6 +24,7 @@ The scope is `docs/` and each folder at the repository root that holds plans, sp
 - `git -C docs/process rev-parse --show-toplevel`: a path equal to `docs/process` means nested; the repository root means tracked by the main repository; nothing means not versioned.
 - `git check-ignore -v docs/process`: where the ignore rule lives, if there is one.
 - `git -C docs/process remote -v`: the remote of a nested repository, if it has one.
+- `.vscode/settings.json`, if it exists, and whether git ignores it (`git check-ignore -q .vscode/settings.json`).
 - The current branch of the main repository.
 - Every file in the scope: its name, its first lines, and its date.
 - Every reference into process from outside it: `grep -rn 'process/'` over the living docs, `CLAUDE.md`, `AGENTS.md`, `README.md` and the code.
@@ -88,6 +89,16 @@ The plan's Decisions offer what the setup of `docs/process` lacks:
   - **none**: the process repository lives on this disk only.
 
   Check that the remote is private, for GitHub with `gh repo view <url> --json visibility`. When it is public, say so in the decision, and recommend a private one. When the main repository's remote has another owner than the remote the user names, say so in the decision: this project's process documents would leave its owner's hosting.
+- **VS Code settings**, when `docs/process` is nested or becomes nested, and `.vscode/settings.json` lacks these keys. Recommend them: VS Code does not find a git repository that is two folders deep and ignored, and it can hide ignored folders in the Explorer.
+
+  ```jsonc
+  "git.scanRepositories": ["docs/process"],
+  // Keep gitignored paths visible in the Explorer, otherwise the nested repos
+  // disappear from the file tree entirely.
+  "explorer.excludeGitIgnore": false,
+  ```
+
+  Create the file when it does not exist. Otherwise add only the missing keys, add `docs/process` to an existing `git.scanRepositories` list, and keep the other keys and comments. Unless git ignores the file, the change is a commit in the main repository, and it reaches every user of the repository: say so in the decision.
 
 **The ignore line:** when `git check-ignore` found a rule, it stays where it is. A shared repository keeps it in `.git/info/exclude`, outside its `.gitignore`. When there is no rule, add `docs/process/` to `.gitignore`.
 
