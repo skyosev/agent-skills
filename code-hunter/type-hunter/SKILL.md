@@ -487,7 +487,7 @@ owning hunter.
 ### Phase 5: Produce Report
 
 Save as `YYYY-MM-DD-type-hunter-audit-{model-name}.md` — `{model-name}` is the executing model's short name (e.g.
-`fable-5`) — in `docs/` (or the repository root when there is no `docs/`). A caller-specified output path or return
+`fable-5`) — in the session folder of the work under review: the folder under `docs/process/` that holds its spec or plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A caller-specified output path or return
 mode (e.g. a party-mode orchestrator) overrides this default.
 
 Read `references/report-format.md` for the report template and per-category table schemas.
