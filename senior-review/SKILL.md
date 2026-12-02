@@ -22,7 +22,7 @@ An empty diff ends the review here. A diff finding must be caused by the diff: u
 ## 2. Load standards, spec and languages
 
 - **Standards**: every file in the repo that documents how code is written: `CLAUDE.md` / `AGENTS.md` at the root and in each directory holding reviewed files, `CONTRIBUTING.md`, `CODING_STANDARDS.md`, testing guides. A rule covers its own directory and below. A documented repo rule overrides the lens in step 3 where they conflict.
-- **Spec** (diff scope): issue references in commit messages, the PR title and body (`gh pr view`), a path the user passed, a spec under `docs/` matching the branch name. When none exists, the Spec section is skipped and Scope says so.
+- **Spec** (diff scope): issue references in commit messages, the PR title and body (`gh pr view`), a path the user passed, a spec under `docs/` matching the branch name (in a git worktree, also under the main checkout's `docs/process/`). When none exists, the Spec section is skipped and Scope says so.
 - **Languages**: hold each file to its own language's idioms and conventions. A language's verbose idioms (Go's explicit error checks, Java's checked exceptions) are idioms, not findings.
 
 ## 3. Apply the lens
@@ -101,7 +101,7 @@ Re-open the cited code and _refute_ the finding: search for the consumer you cla
 
 ## 5. Write the report
 
-Save as `YYYY-MM-DD-senior-review-{model}.md` in the project's `docs/` folder, or the project root when there is none. Write a heading, section or list only when it holds at least one item; a clean area is simply absent from the report.
+Save as `YYYY-MM-DD-senior-review-{model}.md` in the session folder of the work under review: the folder under `docs/process/` that holds its spec or plan, else a new `docs/process/YYYY-MM-DD-<what was reviewed>/`, in the main checkout when you run in a git worktree. Write a heading, section or list only when it holds at least one item; a clean area is simply absent from the report.
 
 ````md
 # Senior Review — {date}

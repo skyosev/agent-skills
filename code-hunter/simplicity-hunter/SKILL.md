@@ -578,7 +578,7 @@ states a condition prints only when the condition holds. The block prints on eve
 a tool can be set up with a rule off, and naming the rule costs one line.
 
 Save as `YYYY-MM-DD-simplicity-hunter-audit-{model-name}.md` — `{model-name}` is the executing model's short name
-(e.g. `fable-5`) — in `docs/` (or the repository root when there is no `docs/`). If the caller specifies
+(e.g. `fable-5`) — in the session folder of the work under review: the folder under `docs/process/` that holds its spec or plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. If the caller specifies
 an output path or return mode (e.g. a party-mode orchestrator), it overrides this default.
 
 ## Operating Constraints
