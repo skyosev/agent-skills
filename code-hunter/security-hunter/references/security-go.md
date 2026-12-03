@@ -1,6 +1,6 @@
 # Security Hunter — Go reference
 
-Contents: Applicability · Generated-code and test-path eligibility · Language facts and version gates · Not a finding on these grounds alone — Go · Boundary inventory · Delegated to tools · Phase 2 — security scans · Phase 4 — Go-specific evaluation
+Contents: Applicability · Generated-code and test-path eligibility · Language facts and version gates · Not a finding on these grounds alone — Go · Per-category Go content · Boundary inventory · Delegated to tools · Phase 2 — security scans · Phase 4 — Go-specific evaluation
 
 ## Applicability
 
@@ -54,6 +54,47 @@ judged by that version.
 - **A `go.mod` with no requirements**, and so no `go.sum`.
 - **`GOPRIVATE` / `GONOSUMDB` set to the organization's own namespace** that the module path shows: the expected
   configuration; a wider value is the finding.
+
+## Per-category Go content
+
+### Injection — Go forms
+
+- **Parameterized query:** `$1` or `?` placeholders, with the values passed as arguments to `Query` / `Exec`.
+- **Lexical path checks:** `filepath.IsLocal` on the name, or `filepath.Join` / `Clean` of the base and the name
+  followed by a prefix check against `base + string(filepath.Separator)`, on the same value the open uses. Under a
+  base that can hold attacker-created entries, a symlink defeats both (Language facts). `os.Root.Open` refuses to
+  leave its base on any base.
+- **Markup sinks:** a `template.HTML` conversion, and `text/template` output written to an `http.ResponseWriter`.
+  Escaping: `html/template`, which escapes every value it renders unless a conversion marks it safe. `template.JS`,
+  `template.URL`, `template.HTMLAttr`, and `template.Srcset` conversions are script, URL, and attribute sinks, not
+  markup sinks: an escaped value does not clear them.
+- **Action:** placeholders; one of the path checks above, and on a writable base `os.Root` (Go ≥ 1.24);
+  `html/template`. A distinct type for the validated string: a named string type the validating function returns.
+
+### Unvalidated Boundary Input — Go forms
+
+- A body decoded into a struct (`json.NewDecoder(r.Body).Decode(&req)`) and saved with no validation call.
+- Mass assignment: `copier.Copy(&model, &req)` or `mapstructure.Decode` of a whole request into a model, with no field
+  list. Action: copy the fields the route may set, one by one.
+- A CGO call whose argument comes from a boundary with no length or range check.
+- A numeric or enum conversion with no range check: `Status(n)` from a body.
+- Schema parse: struct validation via `validator` tags with a `Validate` call; protobuf validation.
+
+### Weak Cryptography — Go forms
+
+- `encryption`: Blowfish (`golang.org/x/crypto/blowfish`). DES, RC4, and a hard-coded IV or nonce are in Delegated to
+  tools.
+- Pinned verification: `jwt.WithValidMethods`, or a key func that checks `token.Method`.
+- **Action:** `crypto/rand` (`rand.Text` on Go ≥ 1.24); `subtle.ConstantTimeCompare`.
+
+### Resource Exhaustion — Go forms
+
+- `memory`: `io.ReadAll(r.Body)` with no `http.MaxBytesReader`; a multipart form with no `maxMemory` and no size check.
+- `cpu`: none from a regex; `regexp` is RE2 (Language facts).
+- `concurrency`: a goroutine per request item, bounded by a pool, a semaphore, or `errgroup.SetLimit`.
+- `time`: an `http.Server` with neither `ReadHeaderTimeout` nor `ReadTimeout` is in Delegated to tools.
+- **Action:** `http.MaxBytesHandler` / `http.MaxBytesReader`; `io.LimitReader` before decompression;
+  `golang.org/x/time/rate` on credential endpoints.
 
 ## Boundary inventory
 

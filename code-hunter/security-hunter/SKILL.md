@@ -50,8 +50,8 @@ Category names are canonical: the heading here, in What to Hunt, and in the repo
    source, read the path, and named the auth in front of the boundary (Phase 3 lists what a setting or a secret
    needs instead). Tracing starts with reachability: a sink in a
    function no recorded boundary reaches is closed without a trace, so the budget goes to the paths that exist.
-   Nominators are narrow for the same reason (a `go` statement inside a loop, not every `go`; Python `subprocess`
-   with a string command, not every `subprocess` call).
+   Nominators are narrow for the same reason (a spawn inside a loop, not every spawn; a command passed as one
+   string, not every process call).
 2. **Every finding names its attacker.** Who sends the input (anyone, an authenticated user, an admin, another
    service) and what they get. Severity follows that, never the pattern.
 3. **Content checks live at the boundary.** A value is parsed once where it enters, and typed code downstream trusts
@@ -68,35 +68,42 @@ Category names are canonical: the heading here, in What to Hunt, and in the repo
   stored is external too, but nothing inventories it, so second-order injection is a blind spot.
 - **Untrusted input** — a value that crosses a trust boundary, and every value derived from it before a content
   check.
-- **Content check** — a check on the *value*: a schema parse (Zod, Pydantic, struct validation), a range, a length, a
-  format, an allowlist, canonicalization plus a prefix check. A check ends untrustedness only for the property it
-  establishes: `z.string()` proves a string, not a safe SQL fragment, so a schema type never closes an Injection
-  candidate; only the sink's own remedy (parameterization, escaping, a path check) or a shape the sink cannot
-  misinterpret (digits, an enum, a UUID) does. A type guard alone (`typeof`, `isinstance`, a Go type assertion) is
-  not a content check; it is invariant-hunter's concern.
+- **Content check** — a check on the *value*: a schema parse (each language reference names its schema libraries), a
+  range, a length, a format, an allowlist, canonicalization plus a prefix check. A check ends untrustedness only for
+  the property it establishes: a schema's string type proves a string, not a safe SQL fragment, so a schema type never
+  closes an Injection candidate; only the sink's own remedy (parameterization, escaping, a path check) or a shape the
+  sink cannot misinterpret (digits, an enum, a UUID) does. A type test alone is not a content check; the Not-covered
+  paragraph routes type claims.
 - **Interpreting sink** — an operation that reads its argument as code, a query, a command, a path, a URL, markup,
-  or a serialized object: SQL or NoSQL query text, `exec`, `eval`, a deserializer, `os.Open`, `fetch(url)`,
-  `innerHTML`, a redirect target, a response header value.
+  or a serialized object: SQL or NoSQL query text, code evaluation, a deserializer, a file open, an outbound request
+  URL, a markup sink, a redirect target, a response header value.
 - **Storing sink** — an operation that persists or sends the value as data: an insert or update, a file write to a
   fixed path, a message publish, a business decision (`if amount > limit`).
 - **Credential endpoint** — a route that accepts a secret the caller proves possession of: login, password reset,
   OTP or 2FA verification, token or API-key issue, account recovery.
-- **Peer route** — a route registered by the same mechanism in the same file or router group (the same `router`, the
-  same controller class, the same `urlpatterns`).
+- **Peer route** — a route registered by the same mechanism in the same file or router group (the same router object,
+  the same controller class, the same route list).
 - **Protected action** — a route that mutates or returns a record selected by a client-supplied id where the record
   has an owner or tenant column, or that writes a privilege or money column.
 - **Credential literal** — a committed connection string with a password (`postgres://app:…@db`), or a committed
   `Authorization` header value (`Basic …`, `Bearer …`), that is not a placeholder or a published example. Liveness is
   never tested; it is inferred from the host and the use (Hardcoded Secrets, Severity).
 - **Effective in production** — a configuration value is effective when its file is the one the deployment loads
-  (`DJANGO_SETTINGS_MODULE` in a Dockerfile, compose file, or CI; `NODE_ENV` gating; an unconditional literal), or
-  when no gate separates it from production. With no deployment evidence in the repository, the cell says `unknown`.
+  (a settings-module or environment variable that a Dockerfile, compose file, or CI sets, as the Phase 1 step 5 scan
+  finds; an unconditional literal), or when no gate separates it from production. With no deployment evidence in the
+  repository, the cell says `unknown`.
 - **Reachability** — the traced path from a trust boundary to a sink: the boundary read, each hop, the sink, and the
   auth in front of the boundary.
 - **Target scope** — the files a finding may anchor at; every other file is read as context: the boundary, the
   middleware chain, the settings module, the deployment files (Phase 1 step 4, Two surfaces).
 
 ## What to Hunt
+
+Each category is stated here in terms every language shares: definition, signals, evidence bar, Severity, and
+Ownership. Its forms in each language — the syntax that signals it, the forms of its Action, a Severity a form
+fixes — are in that language reference's per-category section, Applicability table, and scans. The manifest and
+deployment forms of Hardcoded Secrets, Dependency and Supply-Chain Risks, and `public-env` stay here:
+`security-common.md` judges them in every run, also when no language reference is loaded.
 
 ### Hardcoded Secrets
 
@@ -111,7 +118,7 @@ documentation. The other secret forms (key formats, private keys, tokens, a lite
 **Not a finding:**
 
 - A placeholder: `changeme`, `password`, `xxx`, `<your-key>`, `TODO`, `example`, `dummy`, a string of one repeated
-  character, `${VAR}` / `os.environ[...]` / `process.env.X` interpolation.
+  character, `${VAR}` or an environment-variable read interpolated into the value.
 - A value a vendor's documentation prints as an example.
 
 **Evidence bar:** the Code cell shows the literal truncated to its recognizable prefix and four characters
@@ -133,42 +140,45 @@ never that the credential was tested.
 
 Untrusted input reaches an interpreting sink without a content check on the path.
 
-**Kinds** (the report's Sink column): `sql`, `nosql`, `command`, `code` (`eval`, `Function`, `exec`, `compile`, `vm`),
-`deserialization` (`pickle`, `marshal`, `yaml.load` with an unsafe loader, `jsonpickle`), `path`, `html` (server
-template, DOM sink, `mark_safe`, `template.HTML`), `header`, `redirect`, `ssrf`, `xxe` (lxml with entity
-resolution), `proto` (a recursive merge, a set-by-path, or an `Object.assign` whose result is read for inherited
-keys, fed untrusted keys). LDAP and XPath injection have no scan and no Phase 4 question, so they are not kinds.
+**Kinds** (the report's Sink column): `sql`, `nosql`, `command`, `code` (code evaluation), `deserialization` (an
+unsafe deserializer), `path`, `html` (a server template or a markup sink), `header`, `redirect`, `ssrf`, `xxe` (an XML
+parser that resolves external entities), `proto` (untrusted keys fed to a recursive merge, a set-by-path, or an object
+assign whose result is read for inherited keys). Each language reference's scans name the sinks of the kinds the
+language has. LDAP and XPath injection have no scan and no Phase 4 question, so they are not kinds.
 
 **Signals:** each language reference's scans nominate the sinks; the boundary inventory supplies the sources. Two
 shapes no scan names: a list-form command whose program accepts option-like arguments from input; a lexical path
-check (`IsLocal`, `is_relative_to`, a prefix check) under a base that can hold attacker-created entries (an upload
+check (each language reference names its forms) under a base that can hold attacker-created entries (an upload
 directory), which a symlink defeats.
 
 **Not a finding:**
 
-- A parameterized query (`$1`, `%s` with a tuple, `?`, a tagged `sql` template, an ORM call with a dict); query text
-  that is a literal or a constant; a table or column name chosen from an allowlist.
+- A parameterized query (placeholders with the values passed separately, in the forms the language reference names);
+  query text that is a literal or a constant; a table or column name chosen from an allowlist.
 - A command in list form whose program is a literal and takes no option-like argument from input.
-- A path checked with `filepath.IsLocal` (Go), `Path.resolve().is_relative_to(base)` (Python), or `path.resolve` plus
-  a `startsWith(base + sep)` check (TypeScript) on the same value the open uses, under a base that holds no entries
-  an attacker created; `os.Root.Open` on any base; a file name taken from an allowlist, or an id mapped to a path.
+- A path checked with a lexical check the language reference names, on the same value the open uses, under a base
+  that holds no entries an attacker created; an open that refuses to leave its base, on any base, where the language
+  reference names one; a file name taken from an allowlist, or an id mapped to a path.
 - A redirect to a URL validated against an allowlist of hosts or paths, or built from a path-only input with a
   leading `/` and no `//`, `\\`, or scheme.
 - SSRF: a URL whose host is literal or chosen from an allowlist; a client with an outbound allowlist the code shows.
-- `innerHTML` with a sanitized value (DOMPurify, bleach, `html.escape`) or a literal.
+- A markup sink (one that parses HTML) fed a sanitized or escaped value, or a literal; the language reference names its
+  markup sinks and sanitizers. A URL or attribute sink is not a markup sink: escaping does not stop a `javascript:`
+  URL there.
 
-**Evidence bar:** the Source cell names the boundary field (`req.query.id` at `file:line`); the Path cell lists each
-hop as `file:line`; the Sink cell names the kind and the call; the finding states the auth in front of the boundary
-(none, session, admin). No source traced → no finding.
+**Evidence bar:** the Source cell names the boundary field and its `file:line`; the Path cell lists each hop as
+`file:line`; the Sink cell names the kind and the call; the finding states the auth in front of the boundary (none,
+session, admin). No source traced → no finding.
 
-**Action:** parameterize; list-form commands with a literal program; the path checks above, and on a writable base
-`os.Root` (Go ≥ 1.24), `openat2` with `RESOLVE_BENEATH`, or a `realpath` check on the opened file; `html/template`,
-autoescape, `textContent`, a sanitizer; a host allowlist for outbound URLs; `yaml.safe_load`, or JSON instead of
-`pickle`; `Object.create(null)` maps, `hasOwnProperty` reads, and key allowlists for merges. A branded type for the
-validated string is an option the Action may name, never the finding.
+**Action:** parameterize; list-form commands with a literal program; the path checks above, and on a writable base an
+open that refuses to leave the base, or a `realpath` check on the opened file; an escaping template, a text-only
+assignment, or a sanitizer; a host allowlist for outbound URLs; a safe loader, or a data-only format in place of an
+object deserializer; for `proto`, maps with no prototype, own-property reads, and key allowlists for merges. The
+language reference names the forms for the kinds it scans. A distinct type for the validated string is an option the
+Action may name, never the finding.
 
-**Ownership:** an unguarded Python `cast` on the same path is invariant-hunter's (both findings stand at different
-sites); no hunter owns a TypeScript `as` or a Go bare type assertion there.
+**Ownership:** an unguarded type claim on the same path is routed as the Not-covered paragraph says; where it goes to
+invariant-hunter, both findings stand at different sites.
 
 ### Unvalidated Boundary Input
 
@@ -177,28 +187,23 @@ wrong-format, or unexpected-field value is persisted or acted on.
 
 **Signals:**
 
-- A body or query field written to storage or passed to a service without a schema parse on the path: Go
-  `json.NewDecoder(r.Body).Decode(&req)` then `repo.Save(req)` with no validation call; Python `request.json["n"]`
-  used in `Order(quantity=n)`; TypeScript `await Order.create(req.body)`.
-- Mass assignment: the whole body persisted (`create(req.body)`, `Model(**request.json)`, `update(id, req.body)`,
-  `copier.Copy(&model, &req)` with no field list), **and** the model has a named column the route must not set
-  (`price`, `status`, `balance`, `credits`, `verified`, `discount`) that the body can reach; the Reaches cell names
-  that column (routing rule 9). A model whose every column is meant to be client-settable (a profile with name and
-  bio) is not a finding.
+- A body or query field written to storage or passed to a service without a schema parse on the path.
+- Mass assignment: the whole body persisted (in the forms the language reference names), **and** the model has a named
+  column the route must not set (`price`, `status`, `balance`, `credits`, `verified`, `discount`) that the body can
+  reach; the Reaches cell names that column (routing rule 9). A model whose every column is meant to be
+  client-settable (a profile with name and bio) is not a finding.
 - A file upload stored with the client's content type or extension trusted (routing rule 10).
-- Python `assert` as the only check on external input (stripped under `-O`).
-- A CGO call whose argument comes from a boundary with no length or range check (Go).
-- A numeric or enum field converted with no range check at a boundary (`Status(n)` from a body; invariant-hunter keeps
-  the unchecked conversion, this category the content).
+- A numeric or enum field converted with no range check at a boundary (invariant-hunter keeps the unchecked
+  conversion, this category the content).
 - A schema that exists but is bypassed on one route while its peers parse.
+- A form the language reference adds.
 
 **Not a finding:**
 
 - A field that is only compared, returned, or logged (a wrong value changes nothing persisted).
-- A schema parse on the path (Zod, Joi, class-validator with `ValidationPipe`, a Pydantic model, marshmallow, Go
-  struct validation via `validator` tags with a `Validate` call, protobuf validation), even when its inferred type is
-  not used downstream (that is invariant-hunter's, if anything). A schema that admits a value the sink mishandles
-  (`z.number()` for a quantity the handler debits; `int` for a `limit` the query uses with no cap) is a finding only
+- A schema parse on the path, in the forms the language reference names, even when its inferred type is not used
+  downstream (that is invariant-hunter's, if anything). A schema that admits a value the sink mishandles (a number
+  type for a quantity the handler debits; an integer type for a `limit` the query uses with no cap) is a finding only
   when the Reaches cell names that value and what it does; "the schema could be stricter" is not.
 - Framework-level validation the code shows is applied (each language reference's Not-a-finding list).
 - A write of an opaque blob the service never interprets (a file body stored under a server-chosen name).
@@ -208,12 +213,10 @@ and what a wrong value does there (a negative quantity stored; an arbitrary `sta
 `VARCHAR`). The content check searched for and not found is named.
 
 **Action:** parse with a schema at the boundary and pass the parsed value inward; runtime field selection for
-persistence (`schema.pick(...)` / `.strict()`, `whitelist: true`, `extra = "forbid"`, lodash `pick`, a DTO the pipe
-strips to), never TypeScript's `Pick<T, K>`, which is a type and removes no property at runtime; reject, never coerce
-or default.
+persistence, in the form the language reference names, never a type that removes no field at runtime; reject, never
+coerce or default.
 
-**Ownership:** the unguarded type claim is invariant-hunter's in Python (`cast`) and in a Go type switch over an open
-interface; no hunter owns it otherwise. This category is the content.
+**Ownership:** the unguarded type claim is routed as the Not-covered paragraph says. This category is the content.
 
 ### Insecure Configuration
 
@@ -221,29 +224,29 @@ A permissive transport or framework setting that is effective in production.
 
 **Settings** (the report's Setting column):
 
-- `cors` — a wildcard or reflected origin with credentials; `origin: true`.
+- `cors` — a wildcard or reflected origin with credentials.
 - `cookie` — a session cookie without `Secure`, `HttpOnly`, or `SameSite`.
 - `csrf` — protection disabled or exempted on a state-changing route with cookie auth.
-- `debug` — debug mode, GraphQL introspection or playground, `maskedErrors: false`.
+- `debug` — debug mode, GraphQL introspection or playground, a switch that puts error detail in every response.
 - `perms` — a group- or other-readable mode (`0644`, `0640`, `0755`) on a file the code shows holds a secret, key, or
-  token; in TypeScript also any world-writable mode (`0666`, `0777`) on a file or directory the process creates.
-- `headers` — a CSP with `unsafe-inline` / `unsafe-eval`, or `contentSecurityPolicy: false`, on a page that renders
-  user content.
-- `trust-proxy` — `trust proxy: true` with no proxy, so a client can set `X-Forwarded-For`.
+  token; and a form the language reference adds.
+- `headers` — a CSP with `unsafe-inline` / `unsafe-eval`, or a CSP switched off, on a page that renders user content.
+- `trust-proxy` — forwarded headers trusted with no proxy in front, so a client can set `X-Forwarded-For`.
 - `ws-origin` — a WebSocket server with no origin check and cookie auth.
-- `hosts` — `ALLOWED_HOSTS = ['*']`.
+- `hosts` — a host allowlist that accepts every host.
 
 Binding `0.0.0.0` is not a setting here: every container, PaaS, and ingress requires it.
 
-**Signals:** each reference's scans; the Phase 1 deployment evidence decides the Effective In cell.
+**Signals:** each reference's scans and its per-category forms; the Phase 1 deployment evidence decides the Effective
+In cell.
 
 **Not a finding:**
 
-- A value in a dev-only settings module, behind `if app.debug` / `NODE_ENV !== 'production'`, or in a file the
-  deployment evidence shows is not loaded.
+- A value in a dev-only settings module, behind a debug or environment gate that keeps it out of production, or in a
+  file the deployment evidence shows is not loaded.
 - CORS `*` without credentials on a public read-only API.
 - A missing `SameSite` on a cookie that is not a session or CSRF cookie.
-- `trust proxy` set when the deployment evidence shows a reverse proxy.
+- Forwarded headers trusted when the deployment evidence shows a reverse proxy.
 
 **Evidence bar:** the Setting and Value cells; the Effective In cell names the file the deployment loads (or
 `unconditional`, or `unknown`). For `cookie`, the cookie's role (session, CSRF, preference).
@@ -251,7 +254,7 @@ Binding `0.0.0.0` is not a setting here: every container, PaaS, and ingress requ
 **Action:** an origin allowlist; `Secure; HttpOnly; SameSite=Lax` on session cookies; CSRF middleware or a non-cookie
 auth; debug and introspection off in production; `0600` for secret files, `0755` at most for anything else.
 
-**Ownership:** a permissive `#nosec` / `# nosec` suppression is slop-hunter's.
+**Ownership:** a permissive linter suppression is slop-hunter's.
 
 ### Auth Gaps
 
@@ -266,11 +269,11 @@ check the client controls.
   and used in a decision or persisted.
 - `idor` — an object loaded by a client-supplied id and returned or mutated with no ownership or tenant check, where
   peers check.
-- `fail-open` — an auth check whose error path grants access: `if err != nil { next() }`, `except Exception: pass`
-  around a token verify, a `try` / `catch` that falls through to the handler.
-- `unverified-signature` — `jwt.decode` / `decodeJwt` where a claim it returns is trusted; `algorithms` including
-  `none`; `verify: false`; a webhook handler with no signature check while the provider supplies one; a session
-  cookie read without the framework's signing.
+- `fail-open` — an auth check whose error path grants access: the error branch, or a catch around the token verify,
+  falls through to the handler.
+- `unverified-signature` — a token decoded without verification where a claim it returns is trusted; an algorithm
+  list that admits `none`; verification switched off; a webhook handler with no signature check while the provider
+  supplies one; a session cookie read without the framework's signing.
 - `session` — no expiry on an issued token; a session id not rotated at login where the framework does not do it.
 
 **Signals:** the route and auth inventories from Phase 1; the reference scans for JWT and webhook calls, privilege
@@ -278,12 +281,13 @@ fields, and fail-open shapes.
 
 **Not a finding:**
 
-- A route whose auth is applied globally (a global guard, `app.use(auth)` before the router, NestJS `APP_GUARD`,
-  Django middleware) and not repeated per route; a route marked public on purpose where the mechanism shows it
-  (`@Public()`, `AllowAny`, a documented health or login route).
+- A route whose auth is applied globally (a global guard or middleware registered before the routes; each language
+  reference's Boundary inventory names the mechanisms) and not repeated per route; a route marked public on purpose
+  where the mechanism shows it (a public marker, a documented health or login route).
 - A read of a public resource with no ownership concept (a product catalogue).
 - A role read from a *verified* token's claims; a tenant id taken from the session and compared with the record.
-- `jwt.decode` used only to read a non-security claim (a `kid` to pick the key) before `verify`.
+- A token decoded without verification only to read a non-security claim (a `kid` to pick the key) before it is
+  verified.
 - A webhook from a provider that offers no signature (the Action may name IP allowlisting).
 - With no authenticated peer and no protected action, a route public by nature (signup, login, contact,
   password-reset request, health, a webhook receiver, whose auth is its signature): the inherited decision is public.
@@ -296,10 +300,11 @@ continues. `unverified-signature`: the decode call, the library, and the claim t
 site and the missing field.
 
 **Action:** apply the peer's middleware; decide from the session or a verified token, never from the body; compare
-the record's owner or tenant with the session; deny on error; `jwt.verify` with pinned `algorithms`; the provider's
-signature verification with a constant-time compare; `expiresIn`; session regeneration at login.
+the record's owner or tenant with the session; deny on error; token verification with a pinned algorithm list; the
+provider's signature verification with a constant-time compare; an expiry on every issued token; session regeneration
+at login.
 
-**Ownership:** the handler shape of a fail-open catch (`except Exception: pass`) is not covered here; the access it
+**Ownership:** the handler shape of a fail-open catch (a catch that only passes) is not covered here; the access it
 grants is. A check-then-act race on auth or account state is reported by no hunter.
 
 ### Sensitive Data Exposure
@@ -310,10 +315,10 @@ A secret, credential, or personal datum leaves through a channel it should not.
 
 - `log` — a log call whose arguments include a password, token, cookie, authorization header, card number, national
   id, or a whole request or headers object.
-- `response` — an error body with `err.Error()`, a stack trace, a SQL statement, an internal path, or an object with
-  more fields than the client needs when one of them is sensitive.
+- `response` — an error body with the error's message text, a stack trace, a SQL statement, an internal path, or an
+  object with more fields than the client needs when one of them is sensitive.
 - `url` — a token, password, or personal datum in a query string or path, which servers and proxies log.
-- `client-storage` — a token or secret in `localStorage` / `sessionStorage` / a non-httpOnly cookie.
+- `client-storage` — a token or secret in browser storage or a non-httpOnly cookie.
 - `storage` — a password or secret stored in plaintext; a personal datum in a world-readable file.
 - `public-env` — a secret name under a bundler's public prefix: `NEXT_PUBLIC_`, `VITE_`, `REACT_APP_`, `EXPO_PUBLIC_`,
   `NUXT_PUBLIC_`, `PUBLIC_`.
@@ -344,13 +349,11 @@ A primitive that does not provide the property its use needs.
 **Primitives and uses** (the report's Primitive and Used For columns):
 
 - MD5, SHA-1, or unsalted or single-round SHA-2 for `password storage`; bcrypt cost below 10, or `argon2` with
-  parameters below the library's defaults, for `password storage`; Python `hashlib.md5(..., usedforsecurity=True)`
-  when the use is a password.
-- A non-cryptographic RNG (`math/rand`, `math/rand/v2`, Python `random`, `Math.random`, `uuid1`) for a `token`,
-  `session id`, `reset code`, `nonce`, or `salt`.
-- `==` / `===` / `bytes.Equal` on a `signature`, `hmac`, `token`, or `otp` (a timing leak).
-- For `encryption`: a static IV or nonce (Python, TypeScript); ECB mode, and `createCipher`, which derives the key from
-  a password with MD5 and uses no IV (TypeScript); Blowfish (Go). In every language, a hand-rolled hash or cipher.
+  parameters below the library's defaults, for `password storage`.
+- A non-cryptographic RNG for a `token`, `session id`, `reset code`, `nonce`, or `salt`.
+- A comparison that is not constant-time on a `signature`, `hmac`, `token`, or `otp` (a timing leak).
+- For `encryption`: the weak ciphers, modes, and IV handling the language reference names. In every language, a
+  hand-rolled hash or cipher.
 - JWT verification that lets the token choose between HMAC and a public key (`algorithm confusion`), at the library
   versions and key forms the language references' version gates name.
 
@@ -358,21 +361,20 @@ A primitive that does not provide the property its use needs.
 
 - MD5 or SHA-1 for a non-security checksum: a cache key, an ETag, a dedup key, a git object id, a content hash
   compared with no attacker-controlled input.
-- `math/rand` / `random` for shuffles, jitter, sampling, test data.
+- A non-cryptographic RNG for shuffles, jitter, sampling, test data.
 - Comparison of a *hash* with `==` where the hash is of a password the server computed and the comparison input is
-  not attacker-timed (judged; the library's `check_password` / `bcrypt.compare` is the Action anyway).
-- A verification with pinned algorithms (`algorithms: ['RS256']`, PyJWT `algorithms=[...]`, golang-jwt
-  `jwt.WithValidMethods`), and every unpinned form the version gates clear. Pinning without an exploit is not a row.
+  not attacker-timed (judged; the library's password-check function is the Action anyway).
+- A verification with a pinned algorithm list, in the form the language reference names, and every unpinned form the
+  version gates clear. Pinning without an exploit is not a row.
 - SHA-256 for a token the server stores and looks up (hashing a high-entropy token is fine).
 
 **Evidence bar:** the Primitive cell names the call; the Used For cell names the value's role, from its name, its
 source, or its consumer (the function stores it as `password_hash`; the value is sent as a reset link). Without a
 role, no finding.
 
-**Action:** `bcrypt` / `scrypt` / `argon2id` via the framework's hasher; `crypto/rand` (`rand.Text` on Go ≥ 1.24),
-`secrets.token_urlsafe`, `crypto.randomBytes` / `randomUUID`; `subtle.ConstantTimeCompare`, `hmac.compare_digest`,
-`crypto.timingSafeEqual`; AES-GCM or a library's authenticated encryption, with a random IV or nonce per message; a
-pinned algorithm list.
+**Action:** `bcrypt` / `scrypt` / `argon2id` via the framework's hasher; a CSPRNG and a constant-time comparison, in
+the forms the language reference names; AES-GCM or a library's authenticated encryption, with a random IV or nonce per
+message; a pinned algorithm list.
 
 **Ownership:** plaintext password storage is Sensitive Data Exposure (`storage`); routing rules 3 and 4 split the
 rest.
@@ -383,29 +385,28 @@ Work or allocation a request can grow without a bound the code or the framework 
 
 **Resources** (the report's Resource column):
 
-- `memory` — `io.ReadAll(r.Body)` with no `MaxBytesReader`; a multipart form with no `maxMemory` and no size check;
-  Flask with no `MAX_CONTENT_LENGTH`; Starlette / FastAPI `await request.body()` with no limit; an upload with no size
-  cap; decompression of client data with no size cap; an image decoded with no dimension cap.
-- `cpu` — a regex compiled from input in Python or TypeScript; a literal pattern with a nested or overlapping
-  quantifier (`(a+)+$`, `(\w+\s?)*$`, `(x|xy)*`) run on boundary input, which needs no pattern injection, even
-  behind a length cap (`re.fullmatch(r"(a+)+$", "a" * 25 + "!")` runs for about a second in Python), so the Action
-  is the rewrite or RE2; a GraphQL server with no depth or complexity limit; bcrypt on an unbounded password length.
-- `concurrency` — a goroutine, thread, or task per request item with no pool or semaphore;
-  `Promise.all(items.map(fetch))` on a client-sized list; a WebSocket server with no `maxPayload` or message rate
-  limit.
-- `time` — a Node server with the default `headersTimeout` behind no proxy (judged).
+- `memory` — a request body read with no size limit; a multipart form with no memory limit and no size check; an
+  upload with no size cap; decompression of client data with no size cap; an image decoded with no dimension cap.
+- `cpu` — a regex compiled from input, where the language's regex engine backtracks; a literal pattern with a nested
+  or overlapping quantifier (`(a+)+$`, `(\w+\s?)*$`, `(x|xy)*`) run on boundary input by such an engine, which needs
+  no pattern injection, even behind a length cap, so the Action is the rewrite or RE2; a GraphQL server with no depth
+  or complexity limit; bcrypt on an unbounded password length. The language reference says whether its engine
+  backtracks.
+- `concurrency` — concurrent work started per request item with no pool or semaphore; a WebSocket server with no
+  payload cap or message rate limit.
+- `time` — a server left at its default header-read timeout, behind no proxy (judged); the language reference names
+  its form where the language has one.
 - `attempts` — a credential endpoint with no limiter while its peers have one.
 
 **Not a finding:**
 
 - A body or message bounded by a framework default at the recorded version (each language reference's version
-  gates), or by `http.MaxBytesHandler` / `MaxBytesReader` on the path. A default or raised limit is a finding only
-  when the route's payloads have no reason to approach it.
-- A goroutine or task count bounded by a pool, an `errgroup.SetLimit`, a semaphore, `asyncio.Semaphore`, `p-limit`.
-- A literal pattern without a nested or overlapping quantifier. A regex from input run by Go `regexp` (linear time)
-  or by a library the code shows is RE2 (the `re2` npm package, Python `google-re2`).
-- GraphQL with persisted queries only, or with `graphql-armor` / `depthLimit` / complexity rules in the
-  `validationRules`.
+  gates), or by an explicit body limit on the path. A default or raised limit is a finding only when the route's
+  payloads have no reason to approach it.
+- Concurrent work bounded by a pool or a semaphore, in the forms the language reference names.
+- A literal pattern without a nested or overlapping quantifier. A regex from input run by a linear-time engine: the
+  language's own, or a library the code shows is RE2 (the language reference names it).
+- GraphQL with persisted queries only, or with depth or complexity rules applied.
 - A credential endpoint when the deployment evidence shows a gateway limiter (a `rate_limit` in an ingress
   annotation, a Cloudflare rule in the repository).
 - Rate limiting on any route that is not a credential endpoint; a missing timeout on an outbound client call
@@ -417,10 +418,9 @@ framework default the finding checked. For `attempts`, the peer route with a lim
 repository there is no row: one Low entry under Recommendations names the credential routes and says a gateway may
 provide the limit.
 
-**Action:** `http.MaxBytesHandler` / `MaxBytesReader`; `MAX_CONTENT_LENGTH`; a `limit` on body parsers where the default
-is wrong for the route; a size cap before decompression (`io.LimitReader`, a `zipfile` member size check);
-`server.headersTimeout` and `requestTimeout`; a pool or semaphore; depth and complexity limits; RE2 or a pattern
-allowlist; a limiter on credential endpoints (`express-rate-limit`, `slowapi`, `golang.org/x/time/rate`).
+**Action:** a body limit, where the framework default is missing or wrong for the route; a size cap before
+decompression; a header and request timeout; a pool or semaphore; depth and complexity limits; RE2 or a pattern
+allowlist; a limiter on credential endpoints. The language reference names the forms the language has.
 
 **Ownership:** a data race in the fan-out is invariant-hunter's. A worker pool more complex than its workload needs is
 simplicity-hunter's, which judges the structure; this category judges the bound.
@@ -468,7 +468,7 @@ outside the scope is read as context.
 ### Within-skill routing
 
 One site, one finding per unsafe property. One construction with two unsafe properties that two categories name
-gives two findings (`introspection: true` and no depth limit on one `ApolloServer`; a token inside a `git+https`
+gives two findings (GraphQL introspection on and no depth limit on one server; a token inside a `git+https`
 dependency URL). Where a rule below picks one category, it decides. The rules, in order:
 
 1. **A credential literal is Hardcoded Secrets wherever it sits** (a settings module, a settings-class default, a
@@ -481,12 +481,13 @@ dependency URL). Where a rule below picks one category, it decides. The rules, i
    Cryptography.
 4. **Settings vs primitives decide Insecure Configuration vs Weak Cryptography.** Cookie flags, CORS, CSRF, debug,
    file permissions → Insecure Configuration. Hash, RNG, cipher mode, comparison → Weak Cryptography.
-5. **A missing bound is Resource Exhaustion; a permissive value is Insecure Configuration.** A default `headersTimeout`
-   → Resource Exhaustion (`time`). `introspection: true` → Insecure Configuration (`debug`).
+5. **A missing bound is Resource Exhaustion; a permissive value is Insecure Configuration.** A default header-read
+   timeout → Resource Exhaustion (`time`). GraphQL introspection switched on → Insecure Configuration (`debug`).
 6. **The channel decides Sensitive Data Exposure vs Hardcoded Secrets.** A secret in a log, response, URL, or client
    storage → Sensitive Data Exposure at that line. The literal in source → Hardcoded Secrets at its line. Both can
    exist for one value.
-7. **Regex from input.** Python and TypeScript → Resource Exhaustion (`cpu`). Go → not a finding. Never Injection.
+7. **Regex from input.** On a backtracking engine → Resource Exhaustion (`cpu`). On a linear-time engine → not a
+   finding. The language reference says which its engine is. Never Injection.
 8. **Deserializers and XML.** An unsafe deserializer on untrusted bytes → Injection (`deserialization`); external
    entities → Injection (`xxe`); entity expansion as a denial of service → Resource Exhaustion (`memory`), only for a
    parser the version gate marks vulnerable.
@@ -501,8 +502,8 @@ dependency URL). Where a rule below picks one category, it decides. The rules, i
     it lacks; another cookie that carries a token or secret without `HttpOnly` (a reset token) → Sensitive Data
     Exposure (`client-storage`). A world-readable file of personal data → Sensitive Data Exposure (`storage`); every
     other mode `perms` names → Insecure Configuration. A framework switch that puts error detail in every
-    response (`DEBUG = True`, `maskedErrors: false`) → Insecure Configuration (`debug`); a handler that writes error
-    detail into its own body → Sensitive Data Exposure (`response`).
+    response → Insecure Configuration (`debug`); a handler that writes error detail into its own body → Sensitive
+    Data Exposure (`response`).
 13. **A reflected origin is Insecure Configuration.** An `Access-Control-Allow-Origin` value taken from the
     request → Insecure Configuration (`cors`), judged by its credentials; never Injection (`header`). A
     `Location`, `Set-Cookie`, or `Content-Disposition` value from input stays Injection.
@@ -510,7 +511,7 @@ dependency URL). Where a rule below picks one category, it decides. The rules, i
 ## Applicability
 
 All nine categories apply in Go, Python, and TypeScript. Each language reference's Applicability table states the
-language's markers and the ones it lacks: Go has no ReDoS (`regexp` is RE2); Go and Python have no DOM sinks.
+language's markers and the ones it lacks.
 
 ## Test-code scope
 
@@ -530,8 +531,8 @@ which evidence moves a finding up it.
 - **Reachability governs Injection, Auth Gaps, and Unvalidated Boundary Input.**
   - **Critical** — the finding names the boundary, the path, and the sink, and no authentication stands in front of
     the boundary; or an auth bypass on a protected action (`no-auth` with the protected-action evidence,
-    `unverified-signature` on a session token, `fail-open`). Examples: `db.Query(fmt.Sprintf(…,
-    r.URL.Query().Get("id")))` on a public route; `pickle.loads(request.body)`; `jwt.decode(token)` whose `sub`
+    `unverified-signature` on a session token, `fail-open`). Examples: query text formatted from a request field on
+    a public route; an unsafe deserializer on the request body; a token decoded without verification whose subject
     selects the account.
   - **High** — the path needs an authenticated user or a precondition the finding names (a feature flag, a tenant
     role, a file the attacker must first upload); an `idor` on another user's record; a `client-claim` that escalates
@@ -542,22 +543,22 @@ which evidence moves a finding up it.
 - **Effective-in-production and missing-control govern Insecure Configuration, Sensitive Data Exposure, Weak
   Cryptography, and Dependency and Supply-Chain Risks.** High at most.
   - **High** — the value is effective in the deployed configuration, or the control is missing on the production
-    path, and the consequence is a credential or a session that leaves the system's control: `DEBUG = True` in the
-    deployed settings module; `math/rand` for a session id; MD5 for password storage; a secret under a public env
-    prefix (shipped to every browser).
+    path, and the consequence is a credential or a session that leaves the system's control: debug mode on in the
+    deployed settings module; a non-cryptographic RNG for a session id; MD5 for password storage; a secret under a
+    public env prefix (shipped to every browser).
   - **Medium** — the consequence is bounded, or the deployment evidence is `unknown`: a session cookie without
-    `SameSite`; `err.Error()` in a response body; a password in a log; a token in `localStorage`; CORS `origin: true`
-    with credentials on an API that also uses bearer tokens; `no-lockfile`; `local-replace`;
+    `SameSite`; an error's message text in a response body; a password in a log; a token in browser storage; a
+    reflected CORS origin with credentials on an API that also uses bearer tokens; `no-lockfile`; `local-replace`;
     `checksum-bypass`; `remote-install`.
   - **Low** — hygiene: `unpinned`; a `cdn-script`; a log at a debug level the production config the
-    repository shows disables (the Action still asks for redaction); a short-lived token in `sessionStorage` for a
-    pure SPA with no cookie option, when a comment states the trade-off and the code shows the lifetime.
-- **Resource Exhaustion is High at most:** High on a public boundary (`io.ReadAll(r.Body)` on a public route; `new
-  RegExp(req.query.q)`); Medium with a partial bound or an authenticated boundary, and for `time` and `attempts` (a
-  slow client holds connections; one credential route lacks the limiter its peers have); Low for `time` behind a
-  reverse proxy whose config in the repository names this listener's host or port as its upstream (nginx reads the
-  whole header before it connects upstream), with the Bound cell noting that direct reachability of the backend is
-  not established and the Action still naming `headersTimeout`. A denial of service is never Critical.
+    repository shows disables (the Action still asks for redaction); a form the language reference marks Low.
+- **Resource Exhaustion is High at most:** High on a public boundary (an unbounded body read on a public route; a
+  regex compiled from a query parameter); Medium with a partial bound or an authenticated boundary, and for `time`
+  and `attempts` (a slow client holds connections; one credential route lacks the limiter its peers have); Low for
+  `time` behind a reverse proxy whose config in the repository names this listener's host or port as its upstream
+  (nginx reads the whole header before it connects upstream), with the Bound cell noting that direct reachability of
+  the backend is not established and the Action still naming the header timeout. A denial of service is never
+  Critical.
 - **Hardcoded Secrets** follow their own rule: host and use (the category's Severity paragraph).
 
 Outside Hardcoded Secrets, Critical needs the traced path. A traced path whose boundary auth could not be determined
@@ -662,10 +663,10 @@ history); a per-route middleware fix on one of forty routes is Low; a global bod
    reading.
 
 5. **Record the security context** per language (report-format.md says which Scope lines print):
-   - **Language versions:** the `go` directive; `requires-python`; the Node major from `engines.node` or `.nvmrc`, else
-     `unknown`. Library versions are resolved in Phase 3, only for candidates that depend on them. A remedy is proposed
-     only when the recorded version supports it; with a version `unknown`, a default is judged by the reference's stated
-     default and the Action names the version the remedy needs.
+   - **Language versions:** from the sources each reference's Language facts and version gates name; a version that
+     cannot be read is `unknown`. Library versions are resolved in Phase 3, only for candidates that depend on them. A
+     remedy is proposed only when the recorded version supports it; with a version `unknown`, a default is judged by
+     the reference's stated default and the Action names the version the remedy needs.
    - **Boundaries** and **Auth:** the boundaries each loaded reference's Boundary inventory lists, found with its
      inventory scans, with counts and files; and how auth is applied to them (global, per route, a framework default,
      or none found), with the files that apply it.
@@ -678,7 +679,7 @@ history); a per-route middleware fix on one of forty routes is Low; a global bod
      ```
 
 6. **Read repository instructions** (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`) for a stated security policy: a
-   trusted internal boundary, a sanctioned `text/template` use, an allowlisted outbound host list. A policy changes
+   trusted internal boundary, a sanctioned unescaped template, an allowlisted outbound host list. A policy changes
    no Severity and deletes no row; `references/report-format.md` (Policy line) says how covered rows are marked. An
    allowlist or a sanctioned use is a claim Phase 3 verifies in the code. A network restriction the deployment
    evidence shows (an ingress or network-policy file that names the service) is a precondition, priced by the

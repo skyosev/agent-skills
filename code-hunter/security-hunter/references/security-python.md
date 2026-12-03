@@ -1,6 +1,6 @@
 # Security Hunter — Python reference
 
-Contents: Applicability · Generated-code and test-path eligibility · Language facts and version gates · Not a finding on these grounds alone — Python · Boundary inventory · Delegated to tools · Phase 2 — security scans · Phase 4 — Python-specific evaluation
+Contents: Applicability · Generated-code and test-path eligibility · Language facts and version gates · Not a finding on these grounds alone — Python · Per-category Python content · Boundary inventory · Delegated to tools · Phase 2 — security scans · Phase 4 — Python-specific evaluation
 
 ## Applicability
 
@@ -66,8 +66,52 @@ remedy is proposed only when that version supports it; a default is judged by th
   Effective In `unknown` (SKILL.md Terms).
 - **FastAPI path and query parameters typed in the signature** with constraints (`conint(gt=0, le=100)`,
   `Query(le=…)`); Django forms and serializers with `is_valid()`.
-- **`hashlib.md5(..., usedforsecurity=False)`** or any MD5 / SHA-1 whose role is a checksum.
-- **`subprocess.run([...])`** in list form with a literal program.
+- **MD5 / SHA-1 whose role is a checksum**, with or without `usedforsecurity=False`. For a password the flag is a
+  claim, judged like a comment, and changes nothing.
+- **`subprocess.run([...])`** in list form with a literal program and no option-like argument from input.
+
+## Per-category Python content
+
+### Injection — Python forms
+
+- **Parameterized query:** `%s` or `?` placeholders with a tuple passed to `execute`, or an ORM call with a dict.
+- **Lexical path check:** `Path.resolve().is_relative_to(base)` (3.9) on the same value the open uses. Under a base
+  that can hold attacker-created entries, a symlink defeats it.
+- **Markup sinks:** `Markup(...)`, `mark_safe(...)`, `format_html` given an f-string, `render_template_string`, a
+  template with autoescape off. Escaping and sanitizing: Jinja2 or Django autoescape, `html.escape`, bleach. A value
+  placed in a URL attribute (`href="{{ url }}"`) is not in a markup sink: escaping leaves a `javascript:` URL working.
+- **Action:** placeholders; the path check above, and on a writable base `openat2` with `RESOLVE_BENEATH`, or a
+  `realpath` check on the opened file; autoescape, `html.escape`, or bleach; `yaml.safe_load`, or JSON instead of
+  `pickle`. A distinct type for the validated string: `NewType`.
+
+### Unvalidated Boundary Input — Python forms
+
+- Mass assignment: `Model(**request.json)` and the other `**` constructions from request data.
+- `assert` as the only check on external input: it is removed under `-O`.
+- Schema parse: a Pydantic model, marshmallow, and the framework validation in Not a finding above.
+- **Action**, runtime field selection: a model with `extra = "forbid"`.
+
+### Insecure Configuration — Python forms
+
+- `hosts`: `ALLOWED_HOSTS = ['*']`.
+- A gate that keeps a value out of production: `if app.debug`, or a dev-only settings module (Not a finding above).
+
+### Weak Cryptography — Python forms
+
+- `password storage`: MD5 or SHA-1 is a finding whatever `usedforsecurity` says.
+- `encryption`: a static IV or nonce. A broken cipher and ECB mode are in Delegated to tools.
+- Pinned verification: PyJWT `jwt.decode(..., algorithms=[...])`.
+- **Action:** `secrets.token_urlsafe`; `hmac.compare_digest`.
+
+### Resource Exhaustion — Python forms
+
+- `memory`: Flask with no `MAX_CONTENT_LENGTH`; Starlette / FastAPI `await request.body()` with no limit (Language
+  facts).
+- `cpu`: `re` backtracks, so a regex compiled from input is a finding, and a length cap does not close a nested
+  quantifier: `re.fullmatch(r"(a+)+$", "a" * 25 + "!")` runs for about a second. `google-re2` is linear time.
+- `concurrency`: a thread or task per request item, with no pool or `asyncio.Semaphore`.
+- **Action:** `MAX_CONTENT_LENGTH`; a `zipfile` member size check before extraction; `asyncio.Semaphore`; `slowapi`
+  on credential endpoints.
 
 ## Boundary inventory
 

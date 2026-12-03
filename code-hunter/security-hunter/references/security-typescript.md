@@ -1,6 +1,6 @@
 # Security Hunter — TypeScript reference
 
-Contents: Applicability · Generated-code and test-path eligibility · Language facts and version gates · Not a finding on these grounds alone — TypeScript · Boundary inventory · Delegated to tools · Phase 2 — security scans · Phase 4 — TypeScript-specific evaluation
+Contents: Applicability · Generated-code and test-path eligibility · Language facts and version gates · Not a finding on these grounds alone — TypeScript · Per-category TypeScript content · Boundary inventory · Delegated to tools · Phase 2 — security scans · Phase 4 — TypeScript-specific evaluation
 
 ## Applicability
 
@@ -69,6 +69,65 @@ judged by that version.
   Input.
 - **A missing `helmet`**: absence has no nominator.
 - **`JSON.parse` of input without a `try` / `catch`**: not a security property.
+
+## Per-category TypeScript content
+
+### Injection — TypeScript forms
+
+- **Parameterized query:** `$1` or `?` placeholders with a values array, or a tagged `sql` template.
+- **Lexical path check:** `path.resolve` followed by a `startsWith(base + path.sep)` check, on the same value the open
+  uses. Under a base that can hold attacker-created entries, a symlink defeats it.
+- **Markup sinks:** `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `dangerouslySetInnerHTML`,
+  `v-html`. Sanitizer: DOMPurify; for text, `textContent`. A URL or attribute sink (`href`, `src`, `location`) is not
+  a markup sink: a sanitized or escaped string there can still be a `javascript:` URL.
+- **Action:** placeholders; the path check above, and on a writable base `openat2` with `RESOLVE_BENEATH`, or a
+  `realpath` check on the opened file; `textContent` or DOMPurify; for `proto`, `Object.create(null)` maps,
+  `hasOwnProperty` reads, and key allowlists for merges. A distinct type for the validated string: a branded type.
+
+### Unvalidated Boundary Input — TypeScript forms
+
+- Mass assignment: `create(req.body)`, `update(id, req.body)`, and the other whole-body writes.
+- Schema parse: Zod, Joi, class-validator with `ValidationPipe`. A schema can admit a value the sink mishandles:
+  `z.number()` for a quantity the handler debits.
+- `ValidationPipe` is a content check. Only `whitelist: true` strips undeclared fields, so mass assignment needs it,
+  `schema.pick(...)` / `.strict()`, or a stripping DTO in front.
+- **Action**, runtime field selection: `schema.pick(...)` / `.strict()`, `whitelist: true`, lodash `pick`, a DTO the
+  pipe strips to. `Pick<T, K>` is a type and removes no property at runtime.
+
+### Insecure Configuration — TypeScript forms
+
+- `cors`: `origin: true`, or a function that reflects the origin.
+- `debug`: `maskedErrors: false`; GraphQL introspection under the Apollo gate (Language facts).
+- `headers`: `contentSecurityPolicy: false`.
+- `trust-proxy`: `app.set('trust proxy', true)`.
+- `perms`: also any world-writable mode (`0666`, `0777`) on a file or directory the process creates.
+- A gate that keeps a value out of production: `NODE_ENV !== 'production'`.
+
+### Auth Gaps — TypeScript forms
+
+- `fail-open`: a `try` / `catch` around the verify whose catch falls through to `next()` or the handler.
+- `unverified-signature`: `jwt.decode` / `decodeJwt` where a claim it returns is trusted; `verify: false`.
+- **Action:** `jwt.verify` with pinned `algorithms`; `expiresIn` on every issued token.
+
+### Sensitive Data Exposure — TypeScript forms
+
+- `client-storage`: `localStorage`, `sessionStorage`. Severity Low: a short-lived token in `sessionStorage` for a pure
+  SPA with no cookie option, when a comment states the trade-off and the code shows the lifetime.
+
+### Weak Cryptography — TypeScript forms
+
+- `encryption`: a static IV or nonce; ECB mode; `createCipher`, which derives the key from a password with MD5 and uses
+  no IV. DES, RC4, and Blowfish are in Delegated to tools.
+- Pinned verification: `jwt.verify` with `algorithms: ['RS256']`, under the `jsonwebtoken` gate (Language facts).
+- **Action:** `crypto.randomBytes` / `randomUUID`; `crypto.timingSafeEqual`.
+
+### Resource Exhaustion — TypeScript forms
+
+- `cpu`: V8's `RegExp` backtracks, so a regex compiled from input is a finding. The `re2` package is linear time.
+- `concurrency`: `Promise.all(items.map(fetch))` on a client-sized list, bounded by `p-limit` or a batch.
+- `time`: a Node server with the default `headersTimeout` behind no proxy (judged).
+- **Action:** a `limit` on `express.json()` and the other body parsers where the default is wrong for the route;
+  `server.headersTimeout` and `requestTimeout`; `express-rate-limit` on credential endpoints.
 
 ## Boundary inventory
 
