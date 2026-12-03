@@ -96,8 +96,10 @@ the dominant forms of both. Enumerate the exported surface by **reading declarat
 Forms:
 
 - `zero consumers` — no package outside imports the identifier, and the unit is closed.
-- `package-local only` — the identifier is used, but only inside its own package. The Action is the lowercase rename.
+- `package-local only` — the identifier is used, but only inside its own package.
 - `test only` — the only importer is a `*_test.go` file (including `package foo_test`).
+
+The Action of every form is the lowercase rename.
 
 ### Leaked Internals — Go forms
 
@@ -107,17 +109,20 @@ its own behavior.
 
 **Not here:** a struct *embedding* `sync.Mutex`, which promotes `Lock` / `Unlock` — type-hunter's Embedding
 Antipatterns judges the promoted method set. An exported `Config` struct a consumer reads passes the rewrite test: the
-configuration *is* the unit's promise.
+configuration *is* the unit's promise. An exported field no consumer touches is no finding: struct fields are never
+Dead Exports candidates, so the member-granularity Dead Exports row reaches exported methods only.
 
 ### Deep Imports — Go forms
 
 - `crossing` — an import of an implementation sub-package from outside its parent: `service/impl`, `handler/private`,
   `pkg/auth/tokens` where `pkg/auth` is the entry. Under `internal/` this form cannot occur; the compiler rejects it,
   and a package that *is* reachable is by definition not protected. The Public entry cell names the parent package.
+  Action: import from the parent, exposing the symbol there; enforce it by moving the sub-package under the parent's
+  `internal/`.
 - `exposure` — a sub-package imported only by its parent or the parent's siblings, not under `internal/`, with no
   outside importer yet, in **any** module. Action: move it under the `internal/` of the nearest
   common parent of all its importers — `pkg/crypto/internal/impl` when only `pkg/crypto` imports it,
-  `pkg/internal/impl` when `pkg/auth` imports it too. Public entry cell: `none yet — exposure`.
+  `pkg/internal/impl` when `pkg/auth` imports it too. Public entry cell: `none yet — exposure`. Severity Low.
 
 A Go sub-package of a package that is itself the entry (a package with no parent API, imported directly by design) is
 not a deep import.
@@ -133,8 +138,8 @@ lower layer".
 ### External Type Leaks — Go content
 
 - `signature` — an exported func, method, field, or type in an inward package whose signature names an external type:
-  `func (r *Repo) Save(ctx context.Context, tx pgx.Tx) error`. `context.Context` and `time.Time` are stdlib and never
-  leaks; `pgx.Tx` is.
+  `func (r *Repo) Save(ctx context.Context, tx pgx.Tx) error`, or a `gin.Context` / `echo.Context` parameter.
+  `context.Context` and `time.Time` are stdlib and never leaks; `pgx.Tx` is.
 - `re-export` — `type User = pb.User`, or an exported type whose definition is an external type, declared in an
   inward package.
 - `mapper output` — `func toDomain(u pb.User) domain.User` whose result still carries `pb.Status` in a field, or
@@ -151,7 +156,8 @@ refuses it (no consolidation path that keeps the external out), and there is no 
   string helpers only is not a finding.
 
 A package spanning persistence, HTTP, and pricing across ten files is **solid-hunter's** Responsibility Sprawl, not a
-finding here; this category judges the name.
+finding here; this category judges the name. A generic-named *file* (`helpers.go`) and file placement inside a package
+are nobody's: smell-hunter marks God Module n/a for Go.
 
 ## Delegated to tools
 

@@ -115,6 +115,9 @@ the rewrite test.
 - **Not deep:** an import through a root wildcard (`@/auth/internal/tokens` with `@/*` → `src/*`) when `src/auth` has
   no barrel; any import from a directory with no barrel, no `exports`, and no unit-named alias.
 
+A barrel or a unit-named alias names the entry and enforces nothing, so the Action of the relative and alias forms is
+the import from the entry alone.
+
 ### Dependency Direction Violations — TypeScript content
 
 **File edges.** A workspace package is not the unit here: `src/domain/order.ts → src/infra/postgres.ts` inside one

@@ -81,12 +81,15 @@ stated policy, whoever owns the schema.
 ### Dead Exports — Python forms
 
 - `zero consumers` — the `__all__` entry or `__init__` re-export has no importer outside the package, no string
-  reference, and the unit is closed. Action: remove it from `__all__` / the `__init__`.
+  reference, and the unit is closed. An export consumed only by sibling modules inside its package is not a finding:
+  that is how modules share.
 - `test only` — the only importer is a test path.
 - `consolidated barrel` — `from .impl import *` in an `__init__.py` exposing N symbols nothing outside imports is
-  **one** row: a representative symbol, `Occurrences: N`, Action "explicit named re-exports of the public API". A
-  consumed `_name` coming through the same wildcard — possible only when the submodule's `__all__` lists it, since
-  `import *` otherwise skips `_` names — gets its own Leaked Internals row.
+  **one** row: a representative symbol, `Occurrences: N`, Action "explicit named re-exports of the public API",
+  Severity Low. A consumed `_name` coming through the same wildcard — possible only when the submodule's `__all__`
+  lists it, since `import *` otherwise skips `_` names — gets its own Leaked Internals row.
+
+The Action of `zero consumers` and `test only` is to remove the name from `__all__` / the `__init__`.
 
 **Enumeration caveat:** `import *`, `importlib.import_module`, `getattr(mod, name)`, and aliased imports defeat name
 grep. Read the importers; search the bare name in `pyproject.toml`, settings modules, templates, and configuration.
@@ -209,7 +212,8 @@ rg -n 'INSTALLED_APPS|MIDDLEWARE|AUTH_USER_MODEL' --glob '**/settings*.py' --glo
 For each `__all__` entry and `__init__` re-export:
 
 - Importers outside the package, read (not grepped), string references included? None and the unit **closed** →
-  Dead Exports. Only tests → `test only`. Unit **open** → withdraw with a `Limitation` line.
+  Dead Exports, unless sibling modules inside the package import it: then no finding. Only tests → `test only`. Unit
+  **open** → withdraw with a `Limitation` line.
 - Consumed, and does a member fail the rewrite test with a statable reason? → Leaked Internals. A re-exported `_name` with an external consumer → Leaked Internals; the Exposed member reason is
   `marked private by its own _ prefix`, and no further rewrite test applies.
 

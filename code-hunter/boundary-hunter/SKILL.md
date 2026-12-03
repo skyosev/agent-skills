@@ -33,9 +33,9 @@ marks a category that is n/a in some language; each language reference's Applica
 
 | Category | Core signal | Action |
 | -------- | ----------- | ------ |
-| Dead Exports *(conditional)* | An export with no external consumer | Unexport; drop from `__all__`; replace the wildcard with named re-exports |
+| Dead Exports *(conditional)* | An export with no external consumer | Take the symbol off the unit's public surface |
 | Leaked Internals | A consumed export exposing *how* the unit works | Unexport the member; expose the behavior through a method or an owned type |
-| Deep Imports | A consumer reaching past the unit's public entry | Import from the entry; expose the symbol there; `internal/` or `exports` to enforce |
+| Deep Imports | A consumer reaching past the unit's public entry | Import from the entry; expose the symbol there; enforce with the language's mechanism where it has one |
 | Dependency Direction Violations | A module edge pointing outward against the layer map, or an edge an explicit prohibition names | Move the type to its owner; inject from the composition root; invert only where the language leaves no other break |
 | Cyclic Dependencies *(conditional)* | A runtime import cycle whose module-level read fails from an entry | Extract the shared concept into a third module, or invert the edge |
 | External Type Leaks | An external type crossing inward | An owned type or interface declared in the inward unit, implemented and converted at the edge |
@@ -43,38 +43,35 @@ marks a category that is n/a in some language; each language reference's Applica
 
 ## Core Principles
 
-1. **Scans and counts nominate; reading decides.** `rg 'export \*'`, `go list`, and every other scan find candidates;
-   fan-in, fan-out, and occurrence counts nominate and set Impact. Nothing is a finding until the consumers have been
-   enumerated by reading, the tier has been read from a recorded source, the cycle's edges have been classified, and the
-   rewrite test has been answered in words.
+1. **Scans and counts nominate; reading decides.** Scans and the graph source find candidates; fan-in, fan-out, and
+   occurrence counts nominate and set Impact. Nothing is a finding until the consumers have been enumerated by reading,
+   the tier has been read from a recorded source, the cycle's edges have been classified, and the rewrite test has been
+   answered in words.
 
 2. **Interfaces at two sites only.** The skill asks for an interface only when it is declared in an inward unit to
    keep an external type at the edge, or as the last-resort inversion where the language leaves no other way to break
    an outward import. A concrete type imported across a boundary is fine; the edge is Dependency Direction Violations
    only when it points outward against the layer map or a prohibition names it.
 
-3. **Respect the language.** Calibrate every remedy to the language's own enforcement: Go `internal/`; TypeScript
-   `exports` or a unit-named alias; Python convention and `import-linter` contracts. The loaded reference carries the
-   calibration.
+3. **Respect the language.** Calibrate every remedy to the language's own enforcement. The loaded reference carries
+   the calibration.
 
 ## Terms
 
-- **Import graph** — one file-level (module-level) import graph, built project-wide. Nodes are Go packages, Python
-  modules, TypeScript and JavaScript files; edges are import statements (`import`, `from … import`, `require`,
-  `export … from`), each tagged **erased** (type-only: `import type`, a `TYPE_CHECKING` block, an import the compiler
-  elides) or **runtime**. Boundary units and layer tiers are annotations on nodes. **Cyclic Dependencies and
-  Dependency Direction Violations are judged on module edges** — a cycle is a cycle of files; a direction violation is
-  an edge whose endpoints carry different tiers, even inside one workspace package (`src/domain/x.ts →
-  src/infra/y.ts`). Dead Exports, Leaked Internals, Deep Imports, and Generic Boundary Names concern a unit's public
-  surface and are judged on the projection onto units. JavaScript files (`.js`, `.jsx`, `.mjs`, `.cjs`) are nodes so a
-  mixed repository's graph is correct; they are never finding anchors.
+- **Import graph** — one file-level (module-level) import graph, built project-wide. Nodes are modules and edges are
+  import statements, as each language reference's graph build defines them; each edge is tagged **erased** (type-only,
+  by the language reference's erasure rules) or **runtime**. Boundary units and layer tiers are annotations on nodes.
+  **Cyclic Dependencies and Dependency Direction Violations are judged on module edges** — a cycle is a cycle of files;
+  a direction violation is an edge whose endpoints carry different tiers, even when both endpoints sit in one unit.
+  Dead Exports, Leaked Internals, Deep Imports, and Generic Boundary Names concern a unit's public surface and are
+  judged on the projection onto units. JavaScript files (`.js`, `.jsx`, `.mjs`, `.cjs`) are nodes so a mixed
+  repository's graph is correct; they are never finding anchors.
 - **Boundary unit**, **public entry**, **export** — the construct whose exports form an API and whose imports form
   edges; the path a consumer is meant to import from; the members the unit offers outside itself. Each language
   defines all three, and the members that are never Dead Exports candidates, in its reference's "Boundary unit,
   public entry, export, publication" section.
 - **External consumer** — a use of the export from outside the boundary unit, in a non-test file. Imports are the
-  usual form; **string references also count** (Python entry points in `pyproject`, Django settings strings, plugin
-  registries, template names, Go `//go:linkname`, TypeScript dynamic `import()` with a literal). A test-file import is
+  usual form; **string references also count** (the forms each language reference lists). A test-file import is
   recorded (`test only: {file}`) and never counts.
 - **Published unit** — a unit whose exports may have consumers outside the tree. **Any evidence of documented import
   use opens the set** (mixed → open → withdrawn). **Closed** (judged in tree): Go — a `main` package; an `internal/`
@@ -92,41 +89,37 @@ marks a category that is n/a in some language; each language reference's Applica
   Type Leaks are positive observations and are reported in open units.
 - **Layer map** — an ordering of units inward. Sources, in precedence: (1) repository instructions and ADRs
   (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`, `docs/**/adr*/`, `docs/**/*adr*.md`, `docs/architecture/` — named files,
-  never the whole `docs/` tree); (2) an `import-linter` `layers` contract, the one contract type that *is* an
-  ordering; (3) conventional directory names from the fixed inner / middle / edge vocabulary in each reference's
-  "Layer map" section — requiring two or more tiers present as **sibling directories under one parent** (`src/domain`
-  and `src/infra`) and no name used in two tiers. `service`, `services`, `api`, `app`, and `models` are deliberately
-  absent: `service/` names a microservice as often as a middle tier, `api/` holds domain contracts as often as
-  transport, `app/` is Next.js's router, `models/` is generic. Recorded as `Layer map: {source} — {mapping}`. Tiers
-  annotate nodes by directory, so two files of one workspace package can carry different tiers. Tiers are read from a
-  recorded source — never inferred from the graph, from fan-in, or from who imports an external.
+  never the whole `docs/` tree); (2) a contract the language reference names as an ordering; (3) conventional
+  directory names from the fixed inner / middle / edge vocabulary in each reference's "Layer map" section — requiring
+  two or more tiers present as **sibling directories under one parent** (`src/domain` and `src/infra`) and no name used
+  in two tiers. `service`, `services`, `api`, `app`, and `models` are deliberately absent: `service/` names a
+  microservice as often as a middle tier, `api/` holds domain contracts as often as transport, `app/` is Next.js's
+  router, `models/` is generic. Recorded as `Layer map: {source} — {mapping}`. Tiers annotate nodes by directory, so
+  two files of one package can carry different tiers. Tiers are read from a recorded source — never inferred from the
+  graph, from fan-in, or from who imports an external.
 - **Boundary source** — what a Dependency Direction Violations or External Type Leaks finding needs before it exists:
-  either the layer map (an ordering violated) or an **explicit prohibition** naming the edge or the external — an
-  `import-linter` `forbidden` / `independence` contract, a dependency-cruiser `forbidden` rule, an
-  eslint-plugin-boundaries `boundaries/dependencies` rule, an Nx module-boundary constraint, a go-arch-lint
-  `mayDependOn` set that excludes the target, a golangci-lint `depguard` `deny` entry, a repository instruction. **No
+  either the layer map (an ordering violated) or an **explicit prohibition** naming the edge or the external — a
+  contract rule from the prohibition sources each language reference lists, or a repository instruction. **No
   boundary source → both categories are withdrawn** with a Scope line. A prohibition is evidence for the edge it names;
   it never becomes a tier for any other edge.
 - **Policy** — an explicit dependency rule the repository already states: instructions, or a contract configuration
-  (`.dependency-cruiser.{js,cjs,mjs,json}`, `dependency-cruiser.config.*`, `eslint-plugin-boundaries` and Nx
-  `@nx/enforce-module-boundaries` tags, `[tool.importlinter]` / `.importlinter` contracts of every type,
-  `.go-arch-lint.yml`, `depguard` rules in `.golangci.*`). Policy is evaluated on edges, not turned into tiers: an edge
-  a contract **explicitly permits** is withdrawn with a `Policy:` line; an edge a contract **explicitly forbids** is a
-  Dependency Direction Violations finding with the rule as its boundary source; an edge no rule mentions is neither
-  permitted nor forbidden. An edge instructions forbid and a configuration permits is a finding whose Evidence names the
-  conflict; instructions outrank configuration.
+  each language reference names. Policy is evaluated on edges, not turned into tiers: an edge a contract **explicitly
+  permits** is withdrawn with a `Policy:` line; an edge a contract **explicitly forbids** is a Dependency Direction
+  Violations finding with the rule as its boundary source; an edge no rule mentions is neither permitted nor forbidden.
+  An edge instructions forbid and a configuration permits is a finding whose Evidence names the conflict; instructions
+  outrank configuration.
 - **Inward** — toward the layer map's inner tier. Edge layers *are* the wrapping layer; external types in their own
   signatures are not leaks.
-- **External type** — a type whose shape the project does not own. First-party is the whole workspace (every
-  repository module, workspace package, and declared package — per-language sets in each reference's "External types"
-  section). External is outside that set — third-party and framework packages — **and, as this skill's stated
-  policy, code generated from a schema whether or not the project owns the schema** (`.pb.go`, `_pb2`, OpenAPI and
-  GraphQL clients, the Prisma client, ORM models). This is an opinion the skill enforces, not a technical fact: a
-  generated declaration can be a plain record of the project's own canonical schema, and the policy costs a mirror, a
-  mapper, and their upkeep. The skill takes it because the *generator*, not the project, controls the representation —
-  wire enums, getters, nullability, optional semantics — and a repository that wants its generated types in the domain
-  says so once in instructions (`Policy:`). Not external: the standard library, as each reference defines it.
-  Generated files are ineligible for findings and read as context.
+- **External type** — a type whose shape the project does not own. First-party is the whole workspace, as each
+  reference's "External types" section defines it. External is outside that set — third-party and framework packages —
+  **and, as this skill's stated policy, code generated from a schema whether or not the project owns the schema**
+  (protobuf messages, OpenAPI and GraphQL clients, ORM clients and models; each reference lists its forms). This is an
+  opinion the skill enforces, not a technical fact: a generated declaration can be a plain record of the project's own
+  canonical schema, and the policy costs a mirror, a mapper, and their upkeep. The skill takes it because the
+  *generator*, not the project, controls the representation — wire enums, getters, nullability, optional semantics —
+  and a repository that wants its generated types in the domain says so once in instructions (`Policy:`). Not
+  external: the standard library, as each reference defines it. Generated files are ineligible for findings and read
+  as context.
 - **Edge** — one import statement from node A to node B, at `file:line`. Cycles, direction violations, and deep
   imports are judged per edge; one finding per edge (see Within-skill precedence).
 - **Rewrite test** — the Leaked Internals evidence bar: would a reimplementation of the unit from its *promised
@@ -135,11 +128,16 @@ marks a category that is n/a in some language; each language reference's Applica
   parser library whose documented product is its AST passes with that AST; a domain type, a result, an option struct
   pass. The Exposed member cell states the reason; a member whose reason cannot be stated is not a finding.
 - **Form** — a labelled variant inside one category, carried in the report's Form cell: Dead Exports `zero consumers`
-  / `package-local only` (Go) / `test only` / `consolidated barrel` (Python); Deep Imports `crossing` / `exposure`
-  (Go); External Type Leaks `signature` / `re-export` / `mapper output`. Dependency Direction Violations
-  has one form and no Form cell; its Basis cell says whether the map or a prohibition is the boundary source.
+  / `test only`; Deep Imports `crossing`; External Type Leaks `signature` / `re-export` / `mapper output`; and the forms
+  a language reference adds. Dependency Direction Violations has one form and no Form cell; its Basis cell says whether
+  the map or a prohibition is the boundary source.
 
 ## What to Hunt
+
+Each category is stated here in terms shared by every language it applies in: definition, signals, evidence bar,
+Severity, and Ownership. Its forms in each language — the syntax that signals it, the members that are never
+candidates, the Action's edits and enforcement, a Severity a form fixes — are only in that language reference. Where a
+category applies is in each reference's Applicability table.
 
 ### Dead Exports *(conditional)*
 
@@ -149,31 +147,22 @@ An export with no external consumer, in Go and Python.
 
 - An exported function, type, or constant with zero import sites outside its unit
 - An exported constructor for a type nothing outside the unit uses
-- An `__init__` re-export no external module imports
-- `from .impl import *`
+- A re-export no external module imports
+- A wildcard re-export
 - An exported symbol imported only by test files
 
-**Evidence bar:** enumerate consumers project-wide **by reading, not by regex alone** — Go methods and grouped
-`const (…)` / `var (…)` blocks defeat line-anchored patterns; Python `import *` defeats name grep. Search string
-references (entry points, settings, registries, templates) and mark them as consumers. Mark test-file consumers
-`test only`. Struct fields and reflection-protocol methods are never candidates; an interface-named method is a
-candidate only when no site uses the type as that interface. Confirm the unit is closed, else withdraw with a
-`Limitation` line. Go form: an exported identifier used only inside its own package. Python consolidated form: a
-wildcard re-export exposing N dead symbols is **one** row with a representative symbol and `Occurrences: N`; a consumed
-member the rewrite test fails (Python: a `_name` the submodule's `__all__` lists, the only way `import *` carries one)
-gets its own Leaked Internals row.
+**Evidence bar:** enumerate consumers project-wide **by reading, not by regex alone** — the language reference names
+the declaration and import forms that defeat a scan. Search string references and mark them as consumers. Mark
+test-file consumers `test only`. A member the language reference excludes is never a candidate. Confirm the unit is
+closed, else withdraw with a `Limitation` line. A form the language reference adds states its own evidence.
 
-**Not a finding:** a Python export consumed only by sibling modules inside the package — that is how modules share. Go's
-analogue, an exported identifier used only package-locally, *is* the `package-local only` form.
+**Action:** take the symbol off the unit's public surface, by the edit the language reference names. Test-only: the
+export exists for the test alone, and the Action names the public behavior the test should assert after unexporting.
+After unexporting, a symbol with no callers at all is reported by the unused-code tools, not by a hunter.
 
-**Action:** unexport; remove from `__all__`; replace the wildcard with named re-exports of the public API. Test-only:
-the export exists for the test alone, and the Action names the public behavior the test should assert after
-unexporting. After unexporting, a symbol with no callers at all is reported by the unused-code tools, not by a hunter.
-
-**Ownership:** an *exported* symbol with no external consumer is here. An unused *unexported* function or constant, and
-a Python non-`__all__` name with no importers anywhere, are no hunter's; unused imports and bindings are not covered
-here. A member exposed but untouched by any consumer is this category at member granularity, Low; a member a consumer
-touches is Leaked Internals.
+**Ownership:** an *exported* symbol with no external consumer is here. An unused *unexported* function or constant is
+no hunter's; unused imports and bindings are not covered here. A member exposed but untouched by any consumer is this
+category at member granularity, Low; a member a consumer touches is Leaked Internals.
 
 ### Leaked Internals
 
@@ -184,13 +173,12 @@ A consumed export exposing *how* the unit works, not *what* it provides.
 - An exported type with implementation-specific fields — caches, memoization keys, AST nodes, mutexes
 - A type whose structure reveals how the unit works rather than what it produces
 - A consumer that makes decisions on the imported unit's internal state
-- Python: an `__init__.py` re-exporting a `_name`
+- A form the language reference adds
 
 **Evidence bar:** the exposed member fails the **rewrite test** with the reason stated, **and** at least one external
-consumer reads it (Medium) or mutates it (High), named `file:line`. Python judges any consumed non-underscore name,
-whatever `__all__` says; for an `__init__.py` re-exporting a `_name`, the stated reason is `marked private by its own _
-prefix`, and no further rewrite test applies. Exposed but untouched → Dead Exports at member granularity, Low (Go,
-Python). Reported in open (published) units too — the consumer is in the tree.
+consumer reads it (Medium) or mutates it (High), named `file:line`. A form the language reference adds states its own
+reason. Exposed but untouched → Dead Exports at member granularity, Low (Go, Python). Reported in open (published)
+units too — the consumer is in the tree.
 
 **Action:** unexport the member; expose the behavior it served through a method or an owned type. The consumer's
 dependence is the reason, cited.
@@ -198,9 +186,8 @@ dependence is the reason, cited.
 **Ownership:** this category judges the *producer's surface*; smell-hunter's Feature Envy judges the *consumer's
 placement*. A consumer reaching an exported member that fails the rewrite test is one finding here, anchored at the
 export; members that pass the rewrite test leave the placement question to smell-hunter. smell-hunter's Primitive
-Obsession points at the same remedy — owned domain types — so the two never conflict. An exported struct
-*embedding* `sync.Mutex` promotes `Lock` / `Unlock` — type-hunter's Embedding Antipatterns judges that promoted method
-set; an exported mutex *field* (`Mu sync.Mutex`) read or locked by an external consumer is here.
+Obsession points at the same remedy — owned domain types — so the two never conflict. A method set an embedding
+promotes is type-hunter's Embedding Antipatterns; an exported field an external consumer touches is here.
 
 ### Deep Imports
 
@@ -208,28 +195,18 @@ A consumer reaching past the unit's public entry.
 
 **Signals:**
 
-- `from package._internal import x`, `package.internal.helper`
-- `module/internal/helper` bypassing the barrel; `@org/pkg/src/internal/x` bypassing `exports`
-- A deep path through a unit-named alias
-- Go: a reached implementation sub-package (`service/impl/`, `handler/private/`)
-- Go: a sub-package used only by its parent or the parent's siblings (exposure form)
+- An import that bypasses the unit's public entry
+- An import of a path the language marks private
+- A form the language reference adds
 
-**Evidence bar:** *crossing* form — the consumer's import line, the entry it bypassed (barrel, `exports`, the
-`__init__` surface, a unit-named alias, the parent Go package) or the private path reached (`pkg._x`,
-`pkg.internal.x`), and the symbol reached. *Exposure* form (Go, any module, Low) — a sub-package consumed only by its
-parent or the parent's siblings, importable from the rest of the module because it is not under `internal/`, with no
-outside importer yet. `internal/` restricts import to the tree rooted at its parent, so in-module packages are exactly
-what it protects against.
+**Evidence bar:** *crossing* form — the consumer's import line, the entry it bypassed or the private path reached, as
+the language reference names them, and the symbol reached. A form the language reference adds states its own evidence.
 
-**Not a finding:** an import from a unit with no public entry (a TypeScript directory with no barrel, no `exports`,
-and no unit-named alias), an import through a root wildcard alias (`@/…`), or an import of a Go sub-package of a
-package that is itself the entry — where every file is the entry, nothing is deep. A Python `_module` or `internal`
-package is deep whatever its `__init__` says.
+**Not a finding:** an import from a unit with no public entry — where every file is the entry, nothing is deep. The
+language reference names the forms.
 
-**Action:** import from the entry; expose the needed symbol there. Enforcement vocabulary per language: Go
-`internal/`; TypeScript `package.json` `exports`, or a unit-named alias; Python has none — convention and
-`import-linter` contracts. Exposure form: move the sub-package under the `internal/` of the nearest common parent of
-all its importers.
+**Action:** import from the entry; expose the needed symbol there. The language reference names the enforcement, where
+the language has one, and the Action of each form it adds.
 
 **Ownership:** unshared. A deep import that is also an outward edge under a boundary source is Dependency Direction
 Violations by precedence, with the deep import named in Evidence.
@@ -247,14 +224,12 @@ A module edge pointing outward against the layer map, or an edge an explicit pro
 
 **Evidence bar:** the edge at `file:line`; its **Basis** — both endpoints' tiers per the recorded layer map with the
 map's source, **or** the prohibition (contract type, file, rule) that names this edge; and that no policy permits it.
-Judged on **module edges**, so `src/domain/a.ts → src/infra/b.ts` inside one workspace package is a finding. A
-type-only cycle edge crossing layers inward is reported here with the cycle named. **Withdrawn without a boundary
-source.**
+Judged on **module edges**, so an edge between two tiers inside one unit is a finding. A type-only cycle edge crossing
+layers inward is reported here with the cycle named. **Withdrawn without a boundary source.**
 
 **Action:** stop the outward import — move the type to the unit that owns it (the Action when the outward import
 fetches a domain type defined in an edge unit); pass the value in from the composition root; and only where the
-language cannot otherwise break the import (Go, typically) define the interface *in the inward unit* and implement it
-at the edge.
+language cannot otherwise break the import define the interface *in the inward unit* and implement it at the edge.
 
 **Ownership:** solid-hunter's Concrete Dependency Chains is type-level wiring — self-instantiation, a module-level
 singleton read; import direction between layers is here, and the last-resort interface is declared in the inward unit,
@@ -271,20 +246,19 @@ A runtime import cycle on the module graph whose module-level read of a partner 
   runtime plus `B → A` type-only is not a runtime cycle, because after erasure nothing points back. A type-only cycle
   cannot fail at import and is not judged here. A cycle's **Kind** is this classification: `runtime` or `type-only`.
 - **Provable failure** — a runtime cycle's Failure value decided by reading: module `b` has, at module level, a read
-  of a binding from cycle partner `a` — `from a import X`, `a.X`, or a call at module level into a function whose body
-  reads `a.X` (one hop) — and `a` defines `X` *after* the statement that imports `b`. From the entry that starts at
-  `a`, `b` runs while `a` is partially initialized and the read fails (`ImportError` / `AttributeError`; TypeScript
-  ESM: a TDZ `ReferenceError` on a `const` or `class` binding). Recorded `provable from {entry}: {site}`. Reads inside
-  functions never called at module level are not traced. No interpreter and no bundler runs.
-- **Production entry** — an import order production actually uses: the entry module named by `[project.scripts]`,
-  `__main__.py`, `manage.py` / `wsgi.py`, a `package.json` `main` / `bin`, a framework's module discovery order, or a
-  package `__init__` whose import sequence fixes which partner loads first. A provable failure from a production entry
-  is failing today; from any other entry it is order-sensitive and working by luck.
+  of a binding `X` from cycle partner `a` — directly, or through a call at module level into a function whose body
+  reads it (one hop) — and `a` defines `X` *after* the statement that imports `b`. From the entry that starts at `a`,
+  `b` runs while `a` is partially initialized and the read fails, in the form the language reference names. Recorded
+  `provable from {entry}: {site}`. Reads inside functions never called at module level are not traced. No interpreter
+  and no bundler runs.
+- **Production entry** — an import order production actually uses; each language reference lists its entries. A
+  provable failure from a production entry is failing today; from any other entry it is order-sensitive and working by
+  luck.
 
 **Signals:**
 
 - A → B → A; A → B → C → A
-- A barrel or `__init__` that closes a cycle by re-exporting
+- A unit's entry that closes a cycle by re-exporting
 - A circular-reference error at runtime or from a bundler
 - An import deferred inside a function
 
@@ -296,7 +270,7 @@ init hazard. Cross-layer type-only edges route to Dependency Direction Violation
 **Action:** extract the shared concept into a third module, or invert the edge. A provable cycle's Action names the
 entry and the statement that fails.
 
-**Ownership:** unshared. A provable or observed `ImportError` is reported here at Critical with the failing site;
+**Ownership:** unshared. A provable or observed import failure is reported here at Critical with the failing site;
 exception-hunter does not score it.
 
 ### External Type Leaks
@@ -311,18 +285,17 @@ An external type crossing inward.
 
 **Signals:**
 
-- `gin.Context`, `echo.Context`, `django.http.HttpRequest`, `flask.Request`, `sqlalchemy.Session`, `Express.Request`,
-  `pgx.Tx` in an inward signature
+- A third-party request, session, or transaction type in an inward signature
 - A unit re-exporting a third-party type as its own API
 - Switching the library would require changing inward consumers
 
 **Evidence bar:** a **boundary source** for the unit whose API carries the type — its tier per the layer map, or a
 prohibition naming that external for that unit's path. `signature` form: an inward unit's exported signature carries
-the external type. `re-export` form: an inward unit re-exports or aliases an external type as its own API (`type User
-= pb.User`, `export type { User } from '@prisma/client'`). `mapper output` form: a conversion into an inward type
-whose result still carries the external type or its enum values. Edge-layer units using, re-exporting, or converting
-between external types are the wrapping layer and never a finding — which is why no form runs without a boundary
-source. **Exported API only:** an inward unit's private use of an external is not this category.
+the external type. `re-export` form: an inward unit re-exports or aliases an external type as its own API. `mapper
+output` form: a conversion into an inward type whose result still carries the external type or its enum values.
+Edge-layer units using, re-exporting, or converting between external types are the wrapping layer and never a finding
+— which is why no form runs without a boundary source. **Exported API only:** an inward unit's private use of an
+external is not this category.
 
 **Action:** first ask whether the external concept belongs in the inward signature at all — transaction plumbing
 usually does not. If it does: an owned type or interface **declared in the inward unit**, implemented and converted at
@@ -351,11 +324,10 @@ not a finding. Never a file.
 
 **Action:** name the unit after the capability; split by capability where two or more were enumerated.
 
-**Ownership:** the *file* unit is smell-hunter's God Module in Python and TypeScript (`utils.ts`, `helpers.py`), and so
-is file placement inside a unit; in Go a file and its placement are nobody's — smell-hunter marks God Module n/a for
-Go. The *name* of a package or module directory is here. Responsibility and change analysis
-of a package — named actors, independent reasons to change, "multiple files spanning unrelated concerns" — is
-solid-hunter's Responsibility Sprawl, including the split's design.
+**Ownership:** a generic-named *file*, and file placement inside a unit, are not here; the language reference names
+their owner. The *name* of a package or module directory is here. Responsibility and change analysis of a package —
+named actors, independent reasons to change, "multiple files spanning unrelated concerns" — is solid-hunter's
+Responsibility Sprawl, including the split's design.
 
 ### Within-skill precedence
 
@@ -398,14 +370,14 @@ Every finding carries **both**. They answer different questions and routinely di
   External Type Leak in an inner-tier API; a Leaked Internals member an external consumer mutates.
 - **Medium** — the default for a finding that clears its bar: dead exports with zero consumers, leaked internals a
   consumer reads, deep imports (crossing form), external type leaks in the middle tier.
-- **Low** — generic boundary names, the Go exposure form, test-only exports, a dead export at member granularity, a
-  consolidated barrel row whose symbols are all unconsumed.
+- **Low** — generic boundary names, test-only exports, a dead export at member granularity, a form the language
+  reference marks Low.
 
 A candidate that fails its evidence bar or matches a Not-a-finding line produces **no finding at any severity**.
 Severity is never a confidence scale: a consumer set that could not be closed, a tier that could not be assigned, a
-publication status left mixed, a cycle Kind that depends on an emit setting that could not be read — **withdrawn** with
-a `Limitation` line, never downgraded. When precedence consolidates two readings of one edge, the strongest
-demonstrated consequence sets Severity; that is why a provable cycle outranks a direction violation.
+publication status left mixed, a cycle Kind that could not be established — **withdrawn** with a `Limitation` line,
+never downgraded. When precedence consolidates two readings of one edge, the strongest demonstrated consequence sets
+Severity; that is why a provable cycle outranks a direction violation.
 
 **Impact — how much the change is worth:** contextual; the affected unit's fan-in is the primary evidence, cited in
 the Evidence cell, or in the Action cell where the table has none. A leak in a unit thirty units import is High
@@ -508,16 +480,14 @@ impact at Medium severity; a dead export in a leaf is Low.
    and judge the other five categories.
 
 6. **Read the emit settings** when TypeScript is in scope, per the TypeScript reference's "Emit and erasure" section,
-   and record the `Emit:` line. Where the emit pipeline cannot be established, cycle Kind is withdrawn per candidate
-   with a `Limitation` line, never guessed.
+   and record the `Emit:` line.
 
 ### Phase 2: Build the Import Graph
 
-Project-wide, whatever the scope. One file-level graph, each edge tagged **erased** or **runtime** per the language
-reference: Go from `go list` (or the import scan on failure); Python and TypeScript from import scans. Graph scans run
-on `.` — never on the step-4 lists — and keep generated files, which are context and can be consumers. Annotate nodes
-with their boundary unit and, where a layer map exists, their tier. Record
-`Graph: {N nodes, M edges, E erased, U units} from {source}` in Scope.
+Project-wide, whatever the scope. One file-level graph, built from the graph source each language reference names,
+each edge tagged **erased** or **runtime** per that reference. Graph scans run on `.` — never on the step-4 lists — and
+keep generated files, which are context and can be consumers. Annotate nodes with their boundary unit and, where a
+layer map exists, their tier. Record `Graph: {N nodes, M edges, E erased, U units} from {source}` in Scope.
 
 ### Phase 3: Scan and Nominate
 
@@ -533,7 +503,7 @@ Done when every scan in each loaded reference's Phase 3 block has run and every 
 For each nominated candidate, project-wide:
 
 - **Exports**: every consumer — imports read, not grepped; string references searched; test-file consumers marked
-  `test only`; Go package-local uses counted; the interface-named-method search for a use-as-interface site.
+  `test only`; the searches the language reference adds.
 - **Units**: the unit's public entry, and its **publication** per the Published-unit rule, with the signals read.
 - **Edges**: both endpoints' tiers from the recorded map, or the prohibition that names the edge; any policy that
   permits it.
@@ -559,9 +529,9 @@ Assign **Severity and Impact** to every finding. One finding per edge and per ex
 **`Audit completed: 0 findings` needs every candidate resolved** (the Done line below). On a run with candidates, the
 `Limitation` and `Policy:` lines name what was withdrawn. On a run without candidates, no category had one — no export,
 no runtime module-graph cycle, no module edge between different tiers or named by a prohibition, no deep import, no
-external type in an exported signature, no generic-named unit. Candidates are never keyed on cross-unit edges: two files
-inside one barrel directory importing each other are a cycle candidate although the projection onto units shows no edge
-at all.
+external type in an exported signature, no generic-named unit. Candidates are never keyed on cross-unit edges: two
+modules inside one unit importing each other are a cycle candidate although the projection onto units shows no edge at
+all.
 
 Done when every candidate is a reported finding, a withdrawal (`Limitation` or `Policy:` line), a drop (failed
 evidence bar or a Not-a-finding line), or a hand-off to its owning hunter.
