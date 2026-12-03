@@ -9,7 +9,7 @@ Contents: Applicability · Generated-code and test-path eligibility · Doc-comme
 | Unexplained Business Rules | **yes** | Thresholds in comparisons and in `const` declarations; a source comment on the `const` covers its uses |
 | Non-Obvious Algorithms | **yes** | `RegExp` constructors and regex literals; bit operations are found by reading |
 | Unexplained Workarounds | **yes** | `setTimeout`, `requestAnimationFrame`, `queueMicrotask`; `navigator.userAgent` and `process.platform` branches |
-| Undocumented Contracts | **yes** | A `throw` that callers catch (`@throws`); `process.env` reads outside entry files. `undefined` returned for an error is exception-hunter's (Swallowed Errors) |
+| Undocumented Contracts | **yes** | A `throw` that callers catch (`@throws`); `process.env` reads outside entry files and configuration modules; no concurrency form. `undefined` returned for an error is exception-hunter's (Swallowed Errors) |
 | Misleading Comments and Names | **yes** | `@see` to removed symbols; mapping objects as mapping sites; expiry against the lockfile |
 
 ## Generated-code and test-path eligibility
@@ -25,6 +25,7 @@ are also ineligible.
 
 ## Doc-comment form
 
+- **Convention:** TSDoc, or JSDoc where the project uses it.
 - **Attachment:** a doc comment is a `/** … */` block immediately before a declaration. A `//` comment is never a doc
   comment.
 - **Tags:** TSDoc `@param name -`, `@returns`, `@throws`, `{@link Name}`; JSDoc `@param {Type} name`.
@@ -32,11 +33,12 @@ are also ineligible.
 
 ## Public symbol and Library unit
 
-A public symbol is exported (`export`). A Library unit's public symbols are those exported from its entry source
-files.
+A public symbol is exported (`export`).
 
-Library unit: SKILL.md Terms. The `outDir` mapping, for example: `dist/index.js` → `src/index.ts` for
-`outDir: dist`, `rootDir: src`.
+**Library unit:** a workspace package without `"private": true`. Its public symbols are those exported from the source
+files that its `exports`, `main`, or `types` entries map to. A target under the package tsconfig's `outDir` maps to the
+same path under `rootDir`, with the source extension: `dist/index.js` → `src/index.ts` for `outDir: dist`,
+`rootDir: src`. A target that maps to no source file leaves the unit closed, with a Scope note.
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" || exit 1

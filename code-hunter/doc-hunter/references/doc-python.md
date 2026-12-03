@@ -9,7 +9,7 @@ Contents: Applicability · Generated-code and test-path eligibility · Doc-comme
 | Unexplained Business Rules | **yes** | Thresholds in comparisons and in module constants; a source comment on the constant covers its uses |
 | Non-Obvious Algorithms | **yes** | `re` patterns and bit operations (`<<`, `>>`, `^`, `~`) |
 | Unexplained Workarounds | **yes** | `time.sleep`, `asyncio.sleep`, `timeout=`; `sys.version_info` and `sys.platform` branches |
-| Undocumented Contracts | **yes** | Exceptions that callers catch (`Raises:`); a class used from threads; `os.environ` and `contextvars` reads. `None` returned for an error is exception-hunter's (Swallowed Errors) |
+| Undocumented Contracts | **yes** | Exceptions that callers catch (`Raises:`); a class used from threads; `os.environ` and `contextvars` reads outside a settings module or a pydantic `BaseSettings` class. `None` returned for an error is exception-hunter's (Swallowed Errors) |
 | Misleading Comments and Names | **yes** | Pydantic `alias=` and SQLAlchemy `Column("…")` as mapping sites; expiry against the lockfile |
 
 ## Generated-code and test-path eligibility
@@ -32,10 +32,13 @@ Markdown-only inputs are also ineligible.
   Sphinx).
 - **Parameters and exceptions:** Google `Args:` / `Raises:`, NumPy `Parameters` / `Raises` sections, Sphinx
   `:param name:` / `:raises X:`.
+- **References:** Python has no doc-link syntax. A Sphinx role (`:func:`, `:class:`) names a symbol; when the project
+  builds its docs with Sphinx autodoc, a role that does not resolve is in Delegated to tools.
 
 ## Public symbol and Library unit
 
-Python has no Library unit (SKILL.md Terms).
+Python has no Library unit: no in-tree signal separates a library from an application packaged as a wheel, because a
+uv or FastAPI service has `[project]` and often `[build-system]`.
 
 ## Delegated to tools
 

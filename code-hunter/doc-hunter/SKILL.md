@@ -32,7 +32,7 @@ Hunter names are unsuffixed. A hunter not installed under that name is installed
 ## Quick Reference
 
 Category names are canonical: the heading here, in What to Hunt, and in the report are identical. Every category
-applies in every supported language; each language reference holds its scans and remedies.
+applies in every supported language; each language reference holds its forms of each category, scans, and remedies.
 
 | Category | Core signal | Required evidence | Action |
 | -------- | ----------- | ----------------- | ------ |
@@ -104,10 +104,8 @@ two or more statements or a compound condition sits over non-trivial code.
   the origin of a value. It is not *what* the code does.
 - **Missing-why categories** — Unexplained Business Rules, Non-Obvious Algorithms, and Unexplained Workarounds. Their
   findings carry a Why-search result.
-- **Doc comment** — Go: a comment immediately before a top-level `package`, `const`, `func`, `type`, or `var`
-  declaration, with no blank line between (go.dev/doc/comment). Python: a docstring, the first statement of a module,
-  class, or function. TypeScript: a `/** … */` block immediately before a declaration; a `//` comment is never a doc
-  comment.
+- **Doc comment** — the comment a language attaches to a declaration as its documentation, as each language
+  reference's Doc-comment form defines it.
 - **Contract** — what a caller must know that the name and the signature do not state: side effects, hidden inputs,
   ownership and lifetime, concurrency safety, the errors or exceptions callers are meant to handle, the inputs it
   rejects, and units or ranges that the name does not state.
@@ -119,18 +117,12 @@ two or more statements or a compound condition sits over non-trivial code.
   dependency version is past the one named, the named flag or symbol is gone, the named date has passed.
 - **Why-search** — the fixed procedure whose result every missing-why finding records as evidence (Phase 5).
 - **Library unit** — a unit with strong evidence that code outside the repository imports it. Every other unit is
-  closed.
-  - Go: a package outside `internal/`, in a module that has no `main` package and whose module path's first element
-    contains a dot (fetchable by `go get`). Each `go.mod` is judged on its own.
-  - TypeScript: a workspace package without `"private": true`. Its public symbols are those exported from the source
-    files that its `exports`, `main`, or `types` entries map to. A target under the package tsconfig's `outDir` maps to
-    the same path under `rootDir`, with the source extension. A target that maps to no source file leaves the unit
-    closed, with a Scope note.
-  - Python: none. No in-tree signal separates a library from an application packaged as a wheel: a uv or FastAPI
-    service has `[project]` and often `[build-system]`.
+  closed. Each language reference's Public symbol and Library unit section names that evidence and the unit's public
+  symbols, or states that the language has no Library unit.
 
   It is narrower than boundary-hunter's Published unit, because here an open unit raises a finding's severity and
-  prints a tooling line: `doc.go`, `examples/`, and a README import path open nothing here.
+  prints a tooling line: `examples/`, a README import path, and a documentation file the language reference names
+  open nothing here.
 - **Critical code** — code whose wrong result is silent and costly: calculations (money, quantities, time),
   validation and authorization decisions together with the wiring that applies them (the middleware attached to a
   route), state transitions, persistence mappings, parsers of external input, idempotency and deduplication (a
@@ -154,23 +146,28 @@ Applies to every category; each category adds its own **Not a finding:** line.
 
 ## What to Hunt
 
+Every category is stated here in terms every language shares: definition, signals, evidence bar, Severity, and
+Ownership. Its forms in each language (the syntax that signals it, a form that is not a finding, the constructs an
+Action names) are only in that language reference: its Applicability table, Doc-comment form, Expiry paragraph, and
+Remedies.
+
 ### Unexplained Business Rules
 
 A domain threshold, eligibility, rate, or exclusion with no stated source.
 
 **Signals:**
 
-- A comparison against a literal or a named constant whose name gives no source: `if hours > 6`,
-  `const minNotice = 26` with no clause.
+- A comparison against a literal or a named constant whose name gives no source: `if hours > 6`, a constant
+  `minNotice = 26` with no clause.
 - An eligibility check that combines several conditions, and no comment states the rule they implement.
 - A rate, percentage, or deadline in a calculation on critical code.
-- A comment that gives the rule an outside origin but no source a reader can look up: `// contractual minimum`,
-  `// per regulation`. A source is a clause, an article, a policy document, or a ticket.
+- A comment that gives the rule an outside origin but no source a reader can look up: "contractual minimum", "per
+  regulation". A source is a clause, an article, a policy document, or a ticket.
 
 **Not a finding:**
 
-- The source is stated at the declaration (`const noticeHours = 26 // SUPPLYTIME 2017 cl. 12`). Its uses are not
-  findings.
+- The source is stated at the declaration (the comment "SUPPLYTIME 2017 cl. 12" on `noticeHours = 26`). Its uses are
+  not findings.
 - A rule whose name states it fully (`isWeekendOrHoliday`).
 - Domain vocabulary that the repository defines (glossary, README).
 
@@ -243,7 +240,7 @@ on OS, browser, runtime, or library version). A platform branch or a delay that 
   <dependency> fixes <defect>" is a removal condition. A tracker link is quoted when the Why-search finds one; it is
   never required, because a vendor defect may have no public issue.
 - An order the dependency documents as standard use (flush before close, unlock after lock).
-- Build-constraint files that are the normal per-platform split (`file_linux.go`).
+- A form the language reference lists as not a finding.
 
 **Ownership:** an order of the project's own API is smell-hunter's Temporal Coupling. A workaround for the project's
 own design is smell-hunter's Comments as Deodorant. Vague `TODO` / `FIXME` / `XXX` comments that do not call the code
@@ -271,28 +268,26 @@ the code could).
 - **Hidden inputs**: the function reads a context value, an environment variable, or a global that callers must set.
 - **Ownership and lifetime**: the caller must close the result, or must not keep or mutate a returned slice, buffer,
   or map.
-- **Concurrency**: Go — an exported type whose methods lock a mutex or use atomics, with no statement of what is safe
-  for concurrent use. Python — a class used from threads.
-- **Errors and exceptions** that callers are meant to handle: a Go sentinel or typed error that callers match; a
-  Python exception that callers catch; a TypeScript `throw` that callers catch. These count only when the error design
-  itself is sound.
+- **Concurrency**: a type in a concurrency form the language reference names, with no statement of what is safe for
+  concurrent use. A language may have no such form.
+- **Errors and exceptions** that callers are meant to handle: a failure that callers match or catch, in the forms the
+  language reference names. These count only when the error design itself is sound.
 - **Boundary handling and rejected inputs** with a caller-visible effect: empty input returns all rows, not none; the
   end date is inclusive; a negative amount, which the type allows, returns an error. A doc whose sentence covers that
   input and states another result is a Misleading Comments and Names finding (`false`): "returns body truncated to
   maxBytes" over a `maxBytes <= 0` branch that returns the whole body.
-- **Interface contracts**: two implementations of an owned interface differ on a caller-visible point (one returns
-  `ErrNotFound`, the other `nil, nil`), and no doc states which is the contract.
+- **Interface contracts**: two implementations of an owned interface differ on a caller-visible point (one reports
+  not-found, the other returns an empty result), and no doc states which is the contract.
 - **Units or ranges** of a parameter or a return that the name does not state, when a line in the body fixes them
   (`p / 100`, `metres / 1852`). That line is Established At.
 - **Enforceable** (kind `enforceable`): a comment or doc states an invariant that no check enforces, and a type, a
-  check at construction, or an assertion could: `// ids is never empty`, `// pct is 0–100`.
+  check at construction, or an assertion could: "ids is never empty", "pct is 0–100".
 
 **Not a finding:**
 
 - A side effect that the name's verb states (`Save`, `Delete`, `Send`, `Close`), or a write by a method of a type whose
   name names the store (`UserRepo`).
-- A hidden input read in an entry point or a configuration module: Go `package main`, a TypeScript entry file, a
-  Python settings module or a pydantic `BaseSettings` class.
+- A hidden input read in an entry point or a configuration module.
 
 **Ownership:**
 
@@ -335,25 +330,26 @@ A comment, doc, or name claims what a cited line contradicts.
 
 **Signals:**
 
-- A comment or doc that describes behavior the code does not have: "rounds up" over code that rounds down; "returns
-  ErrNotFound" over `return nil, nil`.
-- A reference to a symbol that no longer exists: a Go doc link `[Name]`, a `Name()` mention, a TypeScript `@see Name`.
+- A comment or doc that describes behavior the code does not have: "rounds up" over code that rounds down; "reports
+  not-found" over a branch that returns an empty result.
+- A reference to a symbol that no longer exists: a doc link or reference tag, in the form the language reference
+  names, or a `Name()` mention.
 - An expired `TODO` or workaround comment: it names a version or a date that the repository shows is past.
-- A usage or dependency claim that a repository search refutes: `// used by the billing job`, `// IMPORTANT: the
-  importer relies on this order`, when no such use exists.
+- A usage or dependency claim that a repository search refutes: "used by the billing job", "IMPORTANT: the importer
+  relies on this order", when no such use exists.
 - A doc that is true for only some of the cases it covers: it names one cause of an error that two paths return, or
   describes one branch of a function that has two.
 - A name whose claim the body contradicts:
   - a query verb (`get`, `find`, `is`, `has`) on a function with an effect beyond the read: it persists a record,
     sends a command (an email, a published event, a request that changes remote state), or mutates an input
-    argument. Part of the read, so no contradiction: a request that only reads (`http.Client.Get` sends a GET), an
-    output argument the signature shows (`out *User`), a cache fill, lazy initialization, logging, metrics.
+    argument. Part of the read, so no contradiction: a request that only reads (an HTTP GET), an output argument the
+    signature shows, a cache fill, lazy initialization, logging, metrics.
   - a plural name with a singular result, or the reverse.
   - a boolean whose polarity its assignments invert (`disabled` set `true` when active).
   - a unit suffix the value contradicts (`timeoutMs` that holds seconds).
-- One concept under two names at a mapping site, where both names sit on one line: a Go struct tag, a pydantic
-  `alias=`, a SQLAlchemy `Column("…")`, a TypeScript mapping object. Example: `IsDisabled` with `db:"is_hidden"` and
-  `json:"archived"`. Contradicted At is that line.
+- One concept under two names at a mapping site, where both names sit on one line; the language reference names its
+  mapping sites. Example: a field `IsDisabled` stored as `is_hidden` and sent as `archived`. Contradicted At is that
+  line.
 
 **Not a finding:**
 
@@ -375,8 +371,8 @@ A comment, doc, or name claims what a cited line contradicts.
 - Stuttering → no hunter.
 
 **Evidence bar:** the Claim, quoted, and Contradicted At, the line or lines that contradict it. For `expired`, the
-repository fact (the `go.mod` line, the lockfile version, the date). In diff mode, the change that made the text
-untrue.
+repository fact: the version line that the language reference's Expiry paragraph compares with, or the date. In diff
+mode, the change that made the text untrue.
 
 **Action:**
 
@@ -393,7 +389,7 @@ decides" and names the callers that rely on the text.
 One site, one finding. The first matching rule wins:
 
 1. Text (comment, doc, or name) is present and contradicted by the code or by the repository → Misleading Comments
-   and Names, unless the text states only an invariant on a value (`// ids is never empty`) and the contradiction is
+   and Names, unless the text states only an invariant on a value ("ids is never empty") and the contradiction is
    a path that passes or admits that value → rule 6 (`enforceable`). Text that says a check enforces the invariant
    ("already validated") stays here.
 2. The code is shaped by a dependency, platform, or protocol → Unexplained Workarounds.
@@ -537,8 +533,8 @@ diff an exception to the empty-scope stops, and holds the Phase 3 diff reading.
    repository docs, and git history. Diff and path scope narrow the manifest, never the context reading.
 
 5. **Record the documentation context** per language, in Scope:
-   - **Doc style:** Go godoc; Python, ruff's `[tool.ruff.lint.pydocstyle] convention`, else the dominant style in
-     nearby docstrings (Google, NumPy, Sphinx); TypeScript, TSDoc or JSDoc.
+   - **Doc style:** the convention each language reference's Doc-comment form names; where it names more than one, it
+     says which applies.
    - **Library units:** classify each unit in scope as `library` or `closed`, with its evidence (Terms; the
      reference's Public symbol section). Scope lists each library unit and each unit that holds an Undocumented
      Contracts candidate.
@@ -576,8 +572,8 @@ then the rest, and record the files left as `not read: <n> files — context bud
 
 1. Each comment and doc comment against its code; each claim in it against the repository; each invariant it states
    against the checks that enforce it.
-2. Each function, boolean, and unit-suffixed name against its body and assignments; each mapping site (a struct tag,
-   an alias, a column name) for one concept under two names.
+2. Each function, boolean, and unit-suffixed name against its body and assignments; each mapping site the language
+   reference names, for one concept under two names.
 3. Each literal and comparison in a condition or calculation, single digits included.
 4. Each formula, bit operation, regular expression, and comparator.
 5. Each delay, retry, platform branch, and order of calls on a third-party object.

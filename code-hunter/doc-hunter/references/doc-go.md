@@ -9,8 +9,8 @@ Contents: Applicability · Generated-code and test-path eligibility · Doc-comme
 | Unexplained Business Rules | **yes** | Thresholds in comparisons and in `const` declarations; a source comment on the `const` covers its uses |
 | Non-Obvious Algorithms | **yes** | `regexp` patterns and bit operations (`<<`, `>>`, `&^`, `^`) |
 | Unexplained Workarounds | **yes** | `time.Sleep` and timers, `runtime.GOOS` branches; build-constraint files that are the normal per-platform split (`file_linux.go`) are not findings |
-| Undocumented Contracts | **yes** | Sentinel and typed errors that callers match; exported types whose methods lock a mutex or use atomics; `ctx.Value` and environment reads outside `package main`. Nil semantics and zero-value contracts are invariant-hunter's; reachable panics are exception-hunter's |
-| Misleading Comments and Names | **yes** | Doc links `[Name]`; struct tags as mapping sites (`IsDisabled` with `db:"is_hidden" json:"archived"`); expiry against `go.mod` |
+| Undocumented Contracts | **yes** | Sentinel and typed errors that callers match; exported types whose methods lock a mutex or use atomics; `ctx.Value` and environment reads outside `package main` and configuration packages. Nil semantics and zero-value contracts are invariant-hunter's; reachable panics are exception-hunter's |
+| Misleading Comments and Names | **yes** | Doc links `[Name]`; struct tags as mapping sites (`IsDisabled` with `db:"is_hidden" json:"archived"`); expiry against `go.mod`. A query verb does not contradict a request sent with `http.Client.Get` (a GET), nor a pointer parameter the function fills (`out *User`): both are part of the read |
 
 ## Generated-code and test-path eligibility
 
@@ -26,6 +26,7 @@ Vendored trees (`vendor/`), `testdata/`, lockfiles, and Markdown-only inputs are
 
 From go.dev/doc/comment:
 
+- **Convention:** godoc, the one convention Go has.
 - **Attachment:** a doc comment is the comment immediately before a top-level `package`, `const`, `func`, `type`, or
   `var` declaration, with no blank line between. A comment separated by a blank line documents nothing.
 - **Starts with the name:** `// Parse returns …` above `func Parse`.
@@ -40,9 +41,11 @@ From go.dev/doc/comment:
 
 A public symbol is a capitalized (exported) identifier. The package comment counts once per package.
 
-Library unit: SKILL.md Terms. A `main` package counts only when `go build` builds it: files under `testdata/`,
-`vendor/`, or a directory starting with `_`, and files tagged `//go:build ignore` (a `go:generate` program) are not
-packages of the module. Attribute each hit to its nearest `go.mod`:
+**Library unit:** a package outside `internal/`, in a module that has no `main` package and whose module path's first
+element contains a dot (fetchable by `go get`). Each `go.mod` is judged on its own. A `doc.go` opens nothing. A `main`
+package counts only when `go build` builds it: files under `testdata/`, `vendor/`, or a directory starting with `_`,
+and files tagged `//go:build ignore` (a `go:generate` program) are not packages of the module. Attribute each hit to
+its nearest `go.mod`:
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" || exit 1
