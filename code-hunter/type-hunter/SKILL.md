@@ -38,10 +38,10 @@ whether it applies and why.
 | -------- | ----------- | ------ |
 | Duplicated Type Declarations | One shape declared twice by hand, where one declaration could follow the other, a runtime value, or a schema | Derive with the named mechanism, or delete one copy and use the survivor |
 | Generics That Never Vary | A type parameter bound to one concrete production type across every instantiation | Remove the parameter; use the concrete type |
-| Loose Type Parameter Constraints | A constraint that does not express what the body does with `T` | Tighten to the operation the body performs; Go type switch → concrete functions, an interface, or a union constraint; TypeScript → `const` type parameter |
+| Loose Type Parameter Constraints | A constraint that does not express what the body does with `T` | Tighten to the operation the body performs |
 | Over-Powered Type Constructs *(Python, TypeScript)* | A type-level construct more powerful than any existing use needs | Replace with the simpler construct at equal precision |
-| Enum Construct Mechanics | An existing constant group or enum built with the wrong construct, with a consumer that pays for it | Go: named type, `String()`; TypeScript: string-literal union or `as const` object with the derived union; Python: member comparison |
-| Alias vs Named Type Mechanics *(Go, Python)* | An alias where a distinct type was meant | Go: named type, or delete the alias; Python: `NewType` |
+| Enum Construct Mechanics | An existing constant group or enum built with the wrong construct, with a consumer that pays for it | The language reference's fix for the defect |
+| Alias vs Named Type Mechanics *(Go, Python)* | An alias where a distinct type was meant | A distinct type |
 | Embedding Antipatterns *(Go)* | An embedding that promotes API surface the outer type's consumers should not have | Unexported field; delegate the used methods |
 | Reinvented Utility Types *(TypeScript)* | A hand-rolled type equal to a built-in utility | Replace with the built-in |
 
@@ -60,16 +60,13 @@ whether it applies and why.
   `TypedDict`, Pydantic model, enum, union — are this skill's Duplicated Type Declarations, whatever the language. A
   hand-written union parallel to a runtime array is a declaration duplicating a value, so it is here.
 - **Source kind** — where the canonical declaration lives: *sibling type* (the other hand-written declaration),
-  *runtime value* (`as const` array or object), *schema* (Zod, io-ts, Valibot, ArkType, TypeBox, Pydantic, msgspec —
-  whatever the project already has). Named in the report's Source cell.
+  *runtime value* (a constant array or object), *schema* (a model of a schema library the project already has).
+  Named in the report's Source cell.
 - **Consolidation path** — the concrete fix a Duplicated Type Declarations finding must name; one of two. (a) A
-  *type-level derivation* that preserves the shape: TypeScript `Pick` / `Omit` / `Partial` / `Readonly` /
-  intersection, `(typeof arr)[number]`, the installed schema library's inference type in the right role; Go embedding
-  a shared struct where the outer type should carry its method set, otherwise an explicit field where the wire or
-  storage shape allows it; Python inheritance of `TypedDict`, dataclass, or Pydantic model, `Required` / `NotRequired`
-  for omittable-key variants. (b) *Delete and use*: one copy is deleted and the other used directly, which requires that
-  every former site of the deleted copy accepts the surviving one. **A finding requires one of the two**; where neither
-  exists for the variant at hand, the candidate is dropped.
+  *type-level derivation* that preserves the shape, by a mechanism the language reference names. (b) *Delete and
+  use*: one copy is deleted and the other used directly, which requires that every former site of the deleted copy
+  accepts the surviving one. **A finding requires one of the two**; where neither exists for the variant at hand, the
+  candidate is dropped.
 - **Cross-layer mirror** — a hand-written declaration mirroring a generated, ORM, SDK, or protobuf type, with or
   without a mapper and whatever the mapper does. Never duplication here, because the only "fix" this skill could name
   puts the external type where boundary-hunter says it must not go. boundary-hunter's External Type Leaks judges the
@@ -78,8 +75,7 @@ whether it applies and why.
   as context to identify a mirror. Duplication is between two *hand-written* declarations whose consolidation path
   exists.
 - **Instantiation** — one concrete binding of a type parameter, found project-wide by reading call sites and
-  declarations, not by regex: TypeScript and Python infer arguments without writing them, Go writes them rarely at
-  call sites.
+  declarations, not by regex: call sites rarely write type arguments, because the compiler or checker infers them.
 - **Closed consumer set** — invariant-hunter's per-symbol rule, reused for every usage-based narrowing (Generics That
   Never Vary, Over-Powered Type Constructs, Embedding Antipatterns' used-subset argument, Duplicated Type
   Declarations' delete-and-use of an exported copy). An exported symbol whose unit is closed is judged in tree, export
@@ -106,13 +102,17 @@ whether it applies and why.
 - **Existence vs construct** — the smell/type ownership test for enums and aliases. No named construct yet (raw
   string compared, bare `str` parameter) → smell-hunter's Primitive Obsession, whose reference names the remedy. A
   constant group, enum, or alias *exists* and is built with the wrong construct → here. Because this skill fires only
-  where a construct exists, it never contradicts smell-hunter's remedy on the same site. TypeScript aliases are the
-  exception: smell-typescript's brand-or-withdraw rule keeps the alias question there.
+  where a construct exists, it never contradicts smell-hunter's remedy on the same site.
 - **Equal precision** — the bar every "simpler form" must clear (Over-Powered Type Constructs, Reinvented Utility
   Types, and Duplicated Type Declarations' derivation): on every enumerated use the replacement accepts the same
   inputs, rejects the same inputs, and produces the same or a narrower result. If any use needs the power, no finding.
 
 ## What to Hunt
+
+A category that more than one language has is stated here in terms every language shares: definition, signals,
+evidence bar, Severity, and Ownership. Its forms in each language — the syntax that signals it, the consolidation
+paths, the Action's constructs, version gates — are in that language reference's per-category section. A
+one-language category points to its reference for all of it.
 
 Each category's **Not a finding:** line, and the per-category not-findings in each language reference, list what does
 **not** justify a finding on those grounds alone and, where one exists, what would.
@@ -123,14 +123,12 @@ One shape declared twice by hand, where one declaration could follow the other, 
 
 **Signals** — every one of them *nominates*; none is a threshold:
 
-- Two interfaces, structs, dataclasses, `TypedDict`s, or models with matching member names and types in different
-  files
+- Two type declarations with matching member names and types in different files
 - Create / update / summary / patch variants hand-listed from an entity; a readonly variant added field by field
-- An `as const` array or object beside a hand-written union (TypeScript)
+- A runtime array or object beside a hand-written union of its values
 - A schema beside a manual type of the same shape
-- Parallel `const` blocks or enums for one value set; a `Literal` beside an `Enum`
-- The same complex inline type expression (nested generic, long `Callable`, Go func type) repeated at independent
-  sites
+- Two declarations of one value set: parallel constant groups or enums, a literal union beside an enum
+- The same complex inline type expression (a nested generic, a long function type) repeated at independent sites
 
 **Evidence bar:** name the concept both declare; map every member of the derived declaration onto the source (subset,
 superset, or a modifier change: optional, readonly, nullable) — the Overlap cell says `mapped/total`; name the
@@ -142,12 +140,8 @@ naming it once reduces concepts.
 tags, or consumer — *is* a finding when both are hand-written, live in one layer serving one boundary, and a
 consolidation path at equal precision exists. Two types sharing some members, each with its own members.
 
-**Action:** derive from the source with the named mechanism — the utility type, `(typeof arr)[number]`, the schema
-library's inference type in the right role, inheritance, `Required` / `NotRequired` — or delete the copy and use the
-survivor. For repeated inline expressions: name it once — an alias; a callable `Protocol` only when keyword arguments
-or overloads need it. In Go: embed only where the outer type should carry the method set, an explicit field where the
-wire or storage shape allows it, delete-and-use where one struct stands in for the other at every site; when none
-fits, drop.
+**Action:** derive from the source with the mechanism the language reference names, or delete the copy and use the
+survivor; when no consolidation path fits, drop. For a repeated inline expression: name it once.
 
 **Severity:** High when the copies have already diverged for the same concept with both live (a member present in
 one, absent or differently typed in the other, both consumed); the divergence is named in Evidence.
@@ -155,10 +149,7 @@ one, absent or differently typed in the other, both consumed); the divergence is
 **Ownership:** the declaration-vs-value test (see Terms). simplicity-hunter keeps repeated logic and repeated runtime
 values, and its own rule "duplication derivable from an existing source of truth" for values; two declared types of one
 shape, a declared union beside a runtime array, and a manual type beside a schema are here. Values travelling together
-with no type are smell-hunter's Data Clumps. Any cross-layer mirror is out of scope here (see Terms). `as const`
-recommended to make a value the *derivation source* of a declared union is this category's Action; `as const` for a
-value with no parallel declaration stays invariant-hunter's Runtime Checks Promotable to Types; no hunter owns
-`satisfies` in place of an `as T`.
+with no type are smell-hunter's Data Clumps. Any cross-layer mirror is out of scope here (see Terms).
 
 ### Generics That Never Vary
 
@@ -166,8 +157,8 @@ A type parameter bound to one concrete type across every instantiation.
 
 **Signals:**
 
-- `Cache[T]` always `Cache[User]`; `Store<T>` with one instantiation
-- `Generic[T]` where `T` appears in one field; a parameter used in one position only (return only; one field only)
+- A generic type that every use instantiates with the same type
+- A parameter used in one position only (return only; one field only)
 - "Future-proofing" parameters with no second instantiation
 - A generic function whose single call site fixes the type
 
@@ -187,33 +178,26 @@ A constraint that does not express what the body does with `T`.
 
 **Signals:**
 
-- `[T any]` whose body bridges through `any` to compare or call a method (`any(a) == any(b)`, `any(v).(X)`);
-  `switch any(v).(type)` inside `func F[T any]`
-- `<T>` / `<T extends unknown>` / `<T extends any>` used as an object
-- `TypeVar("T")` where only `int | str` is passed (constraints) or a base class is assumed (`bound=`); PEP 695 `[T]`
-  with the same defects
-- TypeScript only: a parameter receiving array or object literals whose tuple or literal types a downstream consumer
-  re-narrows, and no `const` modifier
+- An unconstrained type parameter whose body compares, indexes, keys a map, calls a method, or type-switches on `T`
+- A bridge inside a generic body — an assertion, a cast, a conversion to `any` / `Any` — that a tighter constraint
+  removes
+- A form the language reference adds
 
 **Evidence bar:** name the operation the body performs on `T` that the constraint does not permit — it compares,
-indexes, calls methods, type-switches, or bridges with an assertion (`any(v).(fmt.Stringer)`, `(x as any)[k]`,
-`cast`); state the tightest constraint every existing instantiation satisfies. Go form: a generic body that
-type-switches on `T` — the constraint is `any` and the body enumerates types. TypeScript `const` form: the
-re-narrowing consumer, and that the parameter type is an array or object (a scalar `T extends string` already
-preserves the literal).
+indexes, calls methods, type-switches, or bridges with an assertion or a cast; state the tightest constraint every
+existing instantiation satisfies. A form the language reference adds states its own evidence.
 
-**Not a finding:** `[T any]` / `<T>` / an unbounded `TypeVar` where the body treats `T` as *opaque* — stores, returns,
-passes it through, ranges over `[]T` without touching elements. The constraint matches the use, however many callers
+**Not a finding:** an unconstrained type parameter whose body treats `T` as *opaque* — stores, returns, passes it
+through, iterates a collection of `T` without touching elements. The constraint matches the use, however many callers
 pass one shape; that question is Generics That Never Vary.
 
-**Action:** tighten to the stated constraint. Go type switch: concrete functions, an interface, or a union constraint.
-TypeScript: add `const` to the parameter (TS 5.0+, read from the lockfile).
+**Action:** tighten to the stated constraint, in the form the language reference names.
 
 **Severity:** Low on a generic with a single caller.
 
 **Ownership:** `any` / `Any` as a *constraint* is here; `any` / `Any` as a *value type* is no hunter's. A bypass inside
-a generic body (`(o as any)[k]`, `cast(T, x)`, `any(v).(X)`) that a tightened constraint removes is **one** Loose Type
-Parameter Constraints finding here; invariant-hunter does not score the same cast.
+a generic body (an assertion or a cast) that a tightened constraint removes is **one** Loose Type Parameter
+Constraints finding here; invariant-hunter does not score the same cast.
 
 ### Over-Powered Type Constructs *(Python, TypeScript)*
 
@@ -221,10 +205,8 @@ A type-level construct more powerful than any existing use needs.
 
 **Signals:**
 
-- TypeScript: a conditional type nested deep; recursion where a flat union suffices; mapped `as` remapping where
-  `Pick` suffices; type-level string arithmetic a runtime function replaces; template-literal metaprogramming
-- Python: `ParamSpec` / `Concatenate` decorator typing for one decorated signature where a `Protocol` suffices;
-  `@overload` towers with one input→output mapping
+- A conditional, recursive, remapped, overloaded, or signature-forwarding construct whose power no enumerated use
+  needs
 - Many type parameters (nomination only)
 
 **Evidence bar:** name the simpler construct and show it types every enumerated instantiation at equal precision.
@@ -235,8 +217,6 @@ boundaries often do.
 **Action:** replace with the simpler construct.
 
 **Ownership:** type-level only; simplicity-hunter's Reinvented Primitives is runtime code.
-Template literal *overuse* is here; a template literal type *missing* for a structured string domain is
-smell-hunter's Primitive Obsession.
 
 ### Enum Construct Mechanics
 
@@ -245,51 +225,36 @@ not a defect.
 
 **Signals:**
 
-- Go: an `iota` group with no named type (untyped constants accepted anywhere an `int` is); a named constant type
-  formatted, logged, or serialized (`%v`, `%d`, `fmt.Sprint`, JSON) with no `String()`
-- TypeScript: an `enum` whose members are only ever compared or serialized (a union suffices; supporting evidence:
-  value imports of the enum across modules that a type-only union would erase); a numeric `enum` for unordered
-  non-flag values that is serialized; `enum` members compared to raw literals with `===`; a single-member `enum`
-- Python: members compared by `.value` against raw strings; a single-member `Enum`
+- A constant group with no named type, whose members are accepted anywhere the underlying primitive is
+- Members compared to raw values, formatted with no readable string form, or serialized as meaningless integers
+- An enum whose members are only ever compared or serialized, where a lighter construct carries the same values
+- A single-member enum
 
-**Evidence bar:** anchor at the group; name the defect and the consumer that pays for it — the site that accepts the
-untyped constant, the formatting site with no `String()`, the comparison, the serialization.
+**Evidence bar:** anchor at the group; name the defect and the consumer that pays for it — the site that accepts a
+raw primitive, the formatting site, the comparison, the serialization.
 
-**Action:** Go: a named type, a `String()` method (`stringer` as vocabulary, never run). TypeScript: a string-literal
-union, or an `as const` object with the union derived from it, with the serialization / non-TS-consumer risk named
-where the value crosses a boundary and `erasableSyntaxOnly` named where the project sets it. Python: member
-comparison (`StrEnum` as vocabulary at 3.11+); drop the single member.
+**Action:** the language reference's fix for the defect.
 
-**Severity:** Low for a missing `String()` on a formatted constant type, and for a single-member enum.
+**Severity:** Low for a single-member enum, and for a form the language reference marks Low.
 
 **Ownership:** the existence-vs-construct test (see Terms). smell-hunter owns raw values compared with no constant group
-and names the remedy per language; this category owns the construct of an existing group and states no Enum-vs-`Literal`
-preference for Python beyond the mechanical markers. Validation of external input into an enum is invariant-hunter's
-(Go: an unchecked `T(n)` conversion, Zero-Value Traps; Python: a `cast`, Unguarded Type Assertions) or security-hunter's
-(content); no hunter owns a TypeScript `as` into an enum. A zero sentinel never checked is invariant-hunter's Zero-Value
-Traps. Value imports of an enum across modules are supporting evidence here, never a standalone finding and not
-boundary-hunter's.
+and names the remedy per language; this category owns the construct of an existing group. Validation of external
+input into an enum is invariant-hunter's or security-hunter's (content); the language reference names the form and any
+exception. A zero sentinel never checked is invariant-hunter's Zero-Value Traps.
 
 ### Alias vs Named Type Mechanics *(Go, Python)*
 
-An alias where a distinct type was meant.
+An alias where a distinct type was meant. Signals: the language reference's forms.
 
-**Signals:**
+**Evidence bar:** the alias, and the code that shows a distinct type was meant, as the language reference's form
+names it.
 
-- Go: `type X = Y` with no migration or compatibility comment and no second name in live use
-- Python: two aliases of one primitive (`UserId: TypeAlias = str`, `OrderId: TypeAlias = str`) with a site where one is
-  passed where the other is declared — the mixing the alias was meant to prevent
-
-**Evidence bar:** Go: the alias, and the absence of a migration comment and of a second live name. Python: both
-aliases and the mixing site.
-
-**Action:** Go: a named type for distinction, or delete the alias. Python: `NewType`.
+**Action:** a distinct type, in the language reference's form.
 
 **Severity:** Low for an alias cleanup.
 
 **Ownership:** identity types with no alias at all (a bare `str` / `string` parameter) are smell-hunter's Primitive
-Obsession — this category needs an existing alias. TypeScript aliases stay with smell-typescript's brand-or-withdraw
-rule.
+Obsession — this category needs an existing alias.
 
 ### Embedding Antipatterns *(Go)*
 
@@ -305,11 +270,11 @@ A hand-rolled type equal to a built-in utility. Forms, gates, Action, Severity, 
 
 One finding per site. On one type parameter: Generics That Never Vary first — removing the parameter
 retires every constraint question; otherwise Over-Powered Type Constructs beats Loose Type Parameter Constraints. A
-`Literal` beside an `Enum` is Duplicated Type Declarations, cross-referenced from Enum Construct Mechanics. A generic
-declaration copied by hand is Duplicated Type Declarations where its Path deletes that copy, cross-referenced from
-Generics That Never Vary. Generics That Never Vary on the survivor counts the deleted copy's instantiations. On a
-generic alias (`type X[T …] = …`), Generics That Never Vary first; its Action also carries the alias fix: a named
-type, or delete the alias.
+literal union beside an enum of the same members is Duplicated Type Declarations, cross-referenced from Enum Construct
+Mechanics. A generic declaration copied by hand is Duplicated Type Declarations where its Path deletes that copy,
+cross-referenced from Generics That Never Vary. Generics That Never Vary on the survivor counts the deleted copy's
+instantiations. On a generic alias (`type X[T …] = …`), Generics That Never Vary first; its Action also carries the
+Alias vs Named Type Mechanics fix.
 
 ## Test-code scope
 
@@ -459,7 +424,7 @@ For each nominated candidate, project-wide (see Two surfaces):
   whether the package publishes it to consumers outside the tree.
 - **Type-level constructs**: every instantiation and what each needs of the construct.
 - **Constant groups and enums**: the consumers that accept, compare, format, serialize, or import the members.
-- **Aliases**: Go, the comments and the second live name; Python, the sites where the two aliases meet.
+- **Aliases**: the evidence the language reference's form names.
 - **Embeddings**: the promoted method set, the outer type's own methods, and the subset every consumer in the
   repository calls; exportedness.
 

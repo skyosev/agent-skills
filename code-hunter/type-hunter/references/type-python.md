@@ -6,7 +6,7 @@ Contents: Applicability of the universal categories · Generated-code and test-p
 
 | Category | Applicable | Reason |
 | -------- | ---------- | ------ |
-| Duplicated Type Declarations | **yes** | Sibling type: `TypedDict`, dataclass, or Pydantic model inheritance; `Required` / `NotRequired` for omittable-key variants; delete-and-use for a `Literal` beside an `Enum` and for duplicate aliases. Schema only where the model itself can replace the copy at every site. No runtime-value derivation: a `Literal` beside a tuple of the same strings is Not a finding |
+| Duplicated Type Declarations | **yes** | Sibling type: `TypedDict`, dataclass, or Pydantic model inheritance; `Required` / `NotRequired` for omittable-key variants; delete-and-use for a `Literal` beside an `Enum` and for duplicate aliases. Schema (a Pydantic model, a msgspec `Struct`) only where the model itself can replace the copy at every site. No runtime-value derivation: a `Literal` beside a tuple of the same strings is Not a finding |
 | Generics That Never Vary | **yes** | `TypeVar` / `Generic[T]` and PEP 695 `class C[T]` / `def f[T]`; type arguments are inferred at call sites and read, not scanned |
 | Loose Type Parameter Constraints | **yes** | An unbounded `TypeVar` whose body compares, calls methods, or bridges with `cast`; missing `bound=` or constraints |
 | Over-Powered Type Constructs | **yes** | `ParamSpec` / `Concatenate` where a callable `Protocol` suffices; an `@overload` tower where a union or a bound `TypeVar` keeps every input→output mapping |
@@ -87,9 +87,9 @@ project-wide. Closed and open units follow the Python rows of **Closed consumer 
 - **A single-member `Enum`** — a constant, not an enumeration. Action: a module constant.
 - **A `Literal[...]` parallel to an `Enum`** → Duplicated Type Declarations (above), cross-referenced here.
 - **Not findings:** `class Color(str, Enum)` by itself — `StrEnum` changes `str()` and `format()` of members, and
-  availability does not justify the swap; an `Enum` member validated from external input with no guard
-  (→ invariant-hunter / security-hunter); raw strings compared with no `Enum` anywhere (→ smell-hunter Primitive
-  Obsession, which names `Enum` / `StrEnum` / `Literal` as remedy).
+  availability does not justify the swap; external input turned into an `Enum` member with no guard (a `cast` →
+  invariant-hunter's Unguarded Type Assertions; content → security-hunter); raw strings compared with no `Enum`
+  anywhere (→ smell-hunter Primitive Obsession, which names `Enum` / `StrEnum` / `Literal` as remedy).
 
 ### Alias vs Named Type Mechanics — Python forms
 

@@ -85,7 +85,7 @@ production type.
 - **Named constant type with no `String()`, formatted somewhere.** `type Status int` with `iota` and a
   `log.Printf("%v", s)`, `fmt.Sprint(s)`, `%d` in a user-facing message, or JSON encoding of the raw integer. The
   paying consumer is the formatting or serialization site. Action: a `String()` method; `stringer` is vocabulary
-  (`//go:generate stringer -type=Status`), never run. No formatting site → no finding.
+  (`//go:generate stringer -type=Status`), never run. Severity Low. No formatting site → no finding.
 - **Not findings:** gaps or manual values inside an `iota` block (the specification's own examples do both); a zero
   sentinel `Unknown = 0` never checked (→ invariant-hunter Zero-Value Traps); `Status(n)` from a request body with no
   range check (→ invariant-hunter Zero-Value Traps; content → security-hunter); a raw `if s == "active"` with no

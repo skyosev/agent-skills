@@ -80,20 +80,21 @@ in SKILL.md Terms.
 ### Over-Powered Type Constructs — TypeScript forms
 
 - **Conditional types** nested where a union or an overload-free signature types every use
-- **Recursive types** (`DeepMerge`, `DeepReadonly`) where every instantiation is flat → `A & B`, `Readonly<T>` — only
-  when no instantiation has a key present in both with different types (the intersection yields `never` there) or a
-  nested object the recursion handles
+- **Recursive types** (`DeepMerge`, `DeepReadonly`) where every instantiation is flat → `A & B`, `Readonly<T>`, or a
+  flat union — only when no instantiation has a key present in both with different types (the intersection yields
+  `never` there) or a nested object the recursion handles
 - **Mapped types with `as` key remapping** where `Pick` / `Omit` / `Record` types every use
 - **Template-literal metaprogramming** (type-level string splitting, case conversion) where a runtime function with a
   typed return, or a plain union, types every use; a template literal *missing* for a structured string is
-  smell-hunter's
+  smell-hunter's Primitive Obsession
 
 ### Enum Construct Mechanics — TypeScript forms
 
 - **`enum` whose members are only compared or serialized** — no reverse mapping used, no bitwise combination, no
   non-TS consumer named. The paying consumers are the comparison and serialization sites; value imports of the enum
-  across modules that a type-only union would erase are supporting evidence. Action: `type Status = 'active' |
-  'inactive'`, or `const Status = { … } as const` with the union derived, when runtime access to the set is wanted.
+  across modules that a type-only union would erase are supporting evidence, never a finding on their own and not
+  boundary-hunter's. Action: `type Status = 'active' | 'inactive'`, or `const Status = { … } as const` with the union
+  derived, when runtime access to the set is wanted.
   The Action names two things where they apply: the **serialization risk** where the value crosses a boundary (a
   numeric enum serializes as numbers; a string enum as its strings — a union of the same strings serializes
   identically), and **`erasableSyntaxOnly`** (TS 5.8) or Node's type stripping where the project sets or targets them,
@@ -101,11 +102,12 @@ in SKILL.md Terms.
 - **Numeric `enum` for unordered, non-flag values that is serialized** — the wire carries meaningless integers.
 - **`enum` members compared to raw literals with `===`** (`if (s === 'active')` beside `enum Status`) — the enum
   defeats itself; the comparison site pays.
-- **Single-member `enum`** — a constant.
+- **Single-member `enum`** — a constant. Action: a `const`.
 - **Not findings:** reverse mapping in use (`Status[0]`), bitwise flags (`Perm.Read | Perm.Write`), a non-TS consumer
-  named in the code or its serialization; `const enum` as such — its problems (`isolatedModules`, ambient declarations,
-  `erasableSyntaxOnly`) are build configuration, named in the Action above as context, not a defect. `const enum`
-  whose value is logged → the compiler inlines the value and logging works; no finding.
+  named in the code or its serialization; external input cast into an `enum` with `as` — no hunter owns it;
+  `const enum` as such — its problems (`isolatedModules`, ambient declarations, `erasableSyntaxOnly`) are build
+  configuration, named in the Action above as context, not a defect. `const enum` whose value is logged → the
+  compiler inlines the value and logging works; no finding.
 
 ## TypeScript-only category
 
