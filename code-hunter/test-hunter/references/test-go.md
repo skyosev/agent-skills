@@ -51,9 +51,19 @@ rg -H -n --pcre2 '(stretchr/testify|gotest\.tools|google/go-cmp|onsi/ginkgo/v2|o
 
 ## Language-specific signals
 
+- **Assertions:** a `t.Fatal` call is an assertion, also inside a helper the test calls.
 - **`NotNil` on a value that cannot be nil** (Weak): `assert.NotNil(t, v)` or Gomega `NotTo(BeNil())` when the static
   type of `v` is a struct, not a pointer, interface, map, slice, channel, or function. It always passes. Accepted
   Defect: any result. testifylint does not report it; reading the type decides.
+- **Conditional checks** (Never executes): `if got != nil { if got.Total != 1750 { t.Errorf(…) } }` skips the check
+  when `got` is nil. An `if` whose body is the failure call (`t.Errorf`, `t.Fatal`) is the check itself.
+- **Skips** (Never executes): an unconditional `t.Skip`, `t.Skipf`, or `t.SkipNow`. A skip under a condition
+  (`testing.Short()`, a platform or environment check) is not a finding.
+- **Error checks** (Weak): `err != nil`, or a `wantErr` table row that only calls `require.Error`, when the error kind
+  is the contract; a check of `err == nil` that ignores the result. Not a finding: `require.Error(t, err); return`
+  when rejection is the whole contract.
+- **Table loops:** `t.Fatal` in a table loop without `t.Run` is not a finding: a failing row still turns the test red.
+  Only the later rows' diagnostics are lost.
 - **Build-tagged test files** (Never executes): a test file with a custom build constraint (`//go:build
   integration`) runs only when a command passes the tag (`-tags integration`). A tag that no command in the repository
   passes is the collection case.
@@ -61,10 +71,29 @@ rg -H -n --pcre2 '(stretchr/testify|gotest\.tools|google/go-cmp|onsi/ginkgo/v2|o
   `Example` without an output comment, and a fuzz target with no `f.Add` and no `testdata/fuzz/<Name>/` corpus, never
   run their body under `go test`: no coverage, and no finding by themselves. A fuzz campaign (`-fuzz`) runs one named
   target, outside the normal test command.
+- **Private state** (Brittle): an unexported field read by a same-package test, or through `reflect` / `unsafe`, when
+  an exported method shows the same outcome. Not a finding: a same-package test that reads unexported state that no
+  exported behavior shows.
+- **Bound doubles** (Test Double Misuse): the compiler checks interface satisfaction, so a Go double of owned code is
+  always bound; the unbound signal has no Go form.
 - **testify suites** (Flaky, shared state): fields that `SetupSuite` sets and test methods change.
+- **Iteration order** (Flaky): a check on the order of a result built by ranging over a map; Go randomizes map
+  iteration order.
+- **Environment reads** (Flaky): `os.Getenv` of a variable the test does not set, in the test or in the production
+  code it drives.
+- **Parallel tests** (Flaky): `t.Parallel()` in tests that share state. Also `t.Parallel()` subtests under a parent
+  that tears down with `defer`: the deferred calls run when the parent's function returns, before the parallel
+  subtests do.
 - **goleak:** `goleak.VerifyTestMain` for the package, or `goleak.VerifyNone` in that test, clears a goroutine-leak
   candidate when no ignore option (`IgnoreTopFunction`, `IgnoreCurrent`) matches the goroutine. A check in another
   test, or goleak in `go.mod` alone, clears nothing.
+- **No `-race` in the test command** (Flaky): in-scope code starts goroutines, but the project's test command never
+  passes `-race`. One row per in-scope test file that drives that code, because the command file is outside the
+  target scope. The Test cell is the file path; the Nondeterminism Source is `no -race in <command file:line>`, or
+  `no -race: no test command found`; the Pattern cell is `policy: no -race`. It is a policy row: a missing flag fails
+  no run and shows no nondeterminism, so its evidence is the command line and the code that starts goroutines.
+- **Property-based generators:** rapid, `testing/quick`, and Go fuzzing are random on purpose and report the failing
+  input; they are not a Flaky source.
 - **Retries:** `gotestsum --rerun-fails` in a test command is suite-wide.
 
 ## Ginkgo and Gomega
@@ -164,7 +193,8 @@ texts, then the `It` or `Entry` text), with its `file:line`: `Order Total applie
 
 ## Phase 2 — test scans
 
-Go has no coverage pragma. When the Ginkgo gate holds, also run the block in Ginkgo and Gomega.
+Go has no coverage pragma and no coverage-exclusion setting. When the Ginkgo gate holds, also run the block in Ginkgo
+and Gomega.
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" || exit 1

@@ -26,7 +26,8 @@ Hunter names are unsuffixed. A hunter not installed under that name is installed
 ## Quick Reference
 
 Category names are canonical: the heading here, in What to Hunt, and in the report are identical. Every category
-applies in every supported language; each language reference holds its scans, gates, and remedies.
+applies in every supported language; each language reference holds its forms of each category, scans, gates, and
+remedies.
 
 | Category | Core signal | Action |
 | -------- | ----------- | ------ |
@@ -43,8 +44,8 @@ applies in every supported language; each language reference holds its scans, ga
 1. **A test earns its place when a real bug turns it red.** Every finding clears its category's evidence bar (What to
    Hunt).
 
-2. **Scans and counts nominate; reading decides.** A `time.Sleep`, a `Mock()`, a mock count, a file size, a production
-   file with no test file beside it is a location to read, never evidence. No hit count, mock count, or file size is a
+2. **Scans and counts nominate; reading decides.** A sleep, a mock, a mock count, a file size, a production file with
+   no test file beside it is a location to read, never evidence. No hit count, mock count, or file size is a
    criterion.
 
 3. **Static by default.** Evidence is reasoned from code. The tests run only when the prompt asks (Phase 5); mutation
@@ -52,14 +53,11 @@ applies in every supported language; each language reference holds its scans, ga
 
 ## Terms
 
-- **Test paths** — the shared list every hunter uses, unchanged: Go `*_test.go`; Python `test_*.py`, `*_test.py`,
-  `tests/`, `conftest.py`; TypeScript `*.test.*`, `*.spec.*`, `*.e2e.*`, `__tests__/`. Per language, the eligible
-  list splits into a **test list** (`$GO_TESTS`, `$PY_TESTS`, `$TS_TESTS`) and a **production list** (`$GO_PROD`,
-  `$PY_PROD`, `$TS_PROD`).
+- **Test paths** — the shared list every hunter uses, unchanged, as each language reference lists it. Per language,
+  the eligible list splits into a **test list** and a **production list** (Phase 1 step 4).
 - **Subject** — the code under test.
 - **Assertion** — any call that fails the test on a wrong result: a framework assertion, a query or request
-  expectation that throws (Testing Library `getBy*` / `findBy*`, a Playwright locator action, supertest
-  `.expect(201)`), or a helper that reaches one (`t.Fatal`, `pytest.fail`, a helper's `assert`).
+  expectation that throws, or a helper that reaches one. Each language reference names its forms.
 - **Unit** — the function, method, or handler that owns a branch, limit, error path, or state transition.
 - **Target scope** — the files a finding may anchor at; every other file is read as context (Phase 1 step 4, Two
   surfaces).
@@ -83,29 +81,29 @@ applies in every supported language; each language reference holds its scans, ga
   mirror computation), Absent, Never executes, Weak, or driving that behavior through a double that diverges from the
   real code on it.
   A test is blind for a behavior only when the defect escapes every check the test makes on that behavior:
-  `expect(r).toBeDefined()` followed by `expect(r.total).toBe(1750)` is not blind for the total.
+  an existence check on a result followed by an exact check of its total is not blind for the total.
 - **Breaking refactor** — a behavior-preserving change that turns the test red.
 - **Double** — any test stand-in: mock, stub, fake, spy. A **bound double** is one the type system or a spec ties to
-  the real type's members and signatures: Go interface satisfaction, a TypeScript double typed as the real interface
-  (`satisfies Repo`, `mock<Repo>()`) in a file that a command type-checks (Phase 1 step 5), Python `create_autospec` /
-  `autospec=True`. Python `spec` / `spec_set` bind attribute names only; call signatures stay unchecked. A TypeScript
-  type assertion (`as Repo`, `as Partial<Repo>`) binds nothing: it compiles on an object that lacks members. A
+  the real type's members and signatures; each language reference names what binds a double and what does not. A
   **divergent double** is a double of owned code that does something the real code cannot: returns
   a value or shape the real code never returns, omits an error or validation the real code has, or accepts a call the
   real code rejects.
   An object that holds only data (no functions), such as a partial theme or config, is fixture data, not a double,
-  also when a cast such as `as unknown as T` builds it.
+  also when a cast builds it.
 
 ## Not a finding on these grounds alone
 
 - **Style that leaves detection unchanged.** Test names, table layout, a single-entry table, a table field that holds
-  one value in every row, and assertion style (`if got != want { t.Errorf(…) }` or an assertion library) are not
-  judged.
+  one value in every row, and assertion style (a hand-written comparison or an assertion library) are not judged.
 - **A committed snapshot or golden file, by itself.** Whether someone reviewed it cannot be proven from the code. Only
   a mechanism that rewrites it is Tautological (self-written oracle); a snapshot of private structure, or one too large
   to review for meaning, is Brittle.
 
 ## What to Hunt
+
+Every category is stated here in terms every language shares: definition, signals, evidence bar, Severity, and
+Ownership. Its forms in each language (the syntax that signals it, a form that is not a finding, a form's own
+evidence, the remedies) are only in that language reference.
 
 ### Coverage Gaps
 
@@ -113,14 +111,13 @@ A branch, limit, error path, or state transition in critical code that no test d
 
 **Signals:**
 
-- A branch of critical code that no test drives: an error return, an `except` / `catch` branch, an authorization deny
-  path, a state transition (each valid one and at least one invalid one).
-- A boundary that the code itself defines: a `len == 0` branch, a maximum constant, a rounding rule, the last and the
-  empty page, a cancelled context that the code checks.
-- A coverage pragma on critical code (`# pragma: no cover`; `/* istanbul ignore … */`, `/* c8 ignore … */`,
-  `/* v8 ignore … */`) nominates its lines. The pragma hides lines from the coverage report, not from the tests. A
-  coverage exclusion in config (each language reference lists its settings) nominates the critical code its patterns
-  match, under the same rules.
+- A branch of critical code that no test drives: an error branch, an authorization deny path, a state transition
+  (each valid one and at least one invalid one).
+- A boundary that the code itself defines: an empty-input branch, a maximum constant, a rounding rule, the last and
+  the empty page, a cancellation that the code checks.
+- A coverage pragma on critical code nominates its lines. The pragma hides lines from the coverage report, not from
+  the tests. A coverage exclusion in config nominates the critical code its patterns match, under the same rules.
+  Each language reference lists its pragmas and settings, or says it has none.
 - Diff mode: changed production behavior (Phase 4) that no test would detect if the change were reverted, including a
   test added with a fix that does not pin the fix.
 - Critical code whose only tests are blind and lie outside the target scope (Within-skill routing).
@@ -136,8 +133,8 @@ row per untested branch. A language with no test files anywhere in the repositor
 
 **Not a finding:** a generic edge-case checklist (nil, empty, Unicode, maximum, timeout for every function); thin
 wrappers, logging, and configuration values with no named consequence; generated code; dependency internals; a
-coverage pragma on code that is not critical (`__repr__`), or on lines a test drives; a unit whose tests cannot be
-traced, which goes to Scope as `unresolved coverage` (Phase 3).
+coverage pragma on code that is not critical (a debug string form), or on lines a test drives; a unit whose tests
+cannot be traced, which goes to Scope as `unresolved coverage` (Phase 3).
 
 **Action:** name the test to add: its input and the outcome it asserts. A production defect suspected while tracing is
 named in the Action by its cause and its effect ("suspected: refund rounds before tax at `refund.go:88`; the missing
@@ -163,12 +160,12 @@ defects.
    code makes, or a copy of the production algorithm. Hidden Defect: a rule that both copies get wrong. The test still
    catches a later change to either copy, so a mirror is never High.
 3. **Arrangement echo** — asserts a value the test set, carried to the assertion only by mechanics that are not owned
-   code: assignment, a struct or dataclass literal, the framework, a double.
+   code: assignment, a record or object literal, the framework, a double.
 4. **Double echo** — asserts the value a double was configured to return, when the test calls the double directly, or
    when the double is a partial mock that replaces the subject's own member that computes the asserted value.
-5. **Self-written oracle** — the code under test rewrites the expected file on every run: the project's test command
-   or runner config turns on an update (each language reference lists its runners' flags and settings), a Go golden
-   update flag defaults to true, a script that runs the production code regenerates a fixture before the tests. A
+5. **Self-written oracle** — the code under test rewrites the expected file on every run: the project's test command,
+   runner config, or an update flag's default turns on an update (each language reference lists its runners' flags
+   and settings), a script that runs the production code regenerates a fixture before the tests. A
    helper that writes a missing golden file is the normal bootstrap: it is a finding only when git ignores the
    expected file, so every fresh checkout writes it again. Check each snapshot and golden file the scans found with
    `git check-ignore -- <path>`; it takes paths, not globs.
@@ -201,74 +198,67 @@ A test that cannot fail on a wrong result: it has no assertion, it never runs, i
 assertion accepts the result a plausible defect produces. The Kind cell takes one of four values; each language
 reference maps its own forms to them:
 
-- **Absent** — no assertion (Terms). A Python test whose only check is a `return`ed value (`return result == 1`),
-  which pytest only warns about.
+- **Absent** — no assertion (Terms), or a form the language reference adds.
 - **Never executes**:
-  - An assertion inside a `try` whose handler swallows the assertion error (`except Exception`,
-    `except AssertionError`, a bare `catch`).
-  - An assertion inside an `except` block for an exception the code may not raise: with no exception, it never runs.
-  - An assertion in a goroutine or callback that the test does not wait for.
-  - A conditional assertion: a check nested under a guard on the result
-    (`if got != nil { if got.Total != 1750 { t.Errorf(…) } }`), so a nil result skips it. An `if` whose body is the
-    failure call is the check itself.
+  - An assertion inside a guarded block whose handler swallows the assertion's own failure (a broad or bare catch,
+    or one for the assertion error).
+  - An assertion inside a handler for a failure the code may not raise: with no failure, it never runs.
+  - An assertion in concurrent work or a callback that the test does not wait for.
+  - A conditional assertion: a check nested under a guard on the result, so an empty result skips it. A conditional
+    whose body is the failure call is the check itself.
   - An assertion in a loop that is the test's only check, when the test never asserts the collection's length or
     non-emptiness.
-  - A test that never runs: an unconditional skip (`t.Skip()`, `@pytest.mark.skip`), or a form the language
-    reference lists (a Ginkgo pending spec, a Python async test that no plugin handles).
+  - A test that never runs: an unconditional skip, or another form the language reference lists.
   - A test file that no command in the repository runs, when the repository shows the exclusion: a runner config
-    pattern excludes the file (`testPathIgnorePatterns`, Vitest `exclude`, pytest `norecursedirs`), or a command
-    deselects its build tag or marker and no command selects it. The commands are those the repository holds: build
+    pattern excludes the file, or a command deselects its tag or marker and no command selects it (the language
+    reference names the forms). The commands are those the repository holds: build
     files, package scripts, CI workflows. One row per exclusion, listing its files. A job outside the repository may
     still run them, so the Accepted Defect cell states that boundary: `no command in the repository runs it — read:
     <files>`. Collection that depends on anything else (a config computed in code, a workspace or project file, a
     command the repository does not show) fails closed: the tests count as live, and Scope records `collection not
     resolved: <pattern or files>`. Runner configs are read, never simulated.
 - **Weak**:
-  - An existence, truthiness, or type-only check (`is not None`, `toBeDefined()`, `NotNil`) when a specific value is
-    determined.
-  - A check of `err == nil` that ignores the result.
-  - An error path that checks only that some error happened (`err != nil`, `pytest.raises(Exception)`, a bare
-    `toThrow()`, a `wantErr` row that only calls `require.Error`) when the error kind is the contract.
-  - An interaction assertion without arguments (`toHaveBeenCalled()`, `assert_called()`, `mock.Anything`) when the
-    arguments are the contract.
+  - An existence, truthiness, or type-only check when a specific value is determined.
+  - A check that only the call succeeded, ignoring its result.
+  - An error path that checks only that some error happened when the error kind is the contract.
+  - An interaction assertion without arguments when the arguments are the contract.
   - An absence check on an effect that the subject produces asynchronously, with no wait, flush, or timer advance
-    before it (`expect(sendEmail).not.toHaveBeenCalled()` right after a click whose handler awaits first): the check
-    runs before the effect can happen. The Accepted Defect is the effect happening after the check, and it cites the
+    before it (a check that no email was sent, right after a click whose handler awaits first): the check runs
+    before the effect can happen. The Accepted Defect is the effect happening after the check, and it cites the
     line where the subject defers the effect.
   - A non-discriminating double: one fake serves both the success and the failure path, or answers any input, so the
     wrong branch or a wrongly forwarded argument also satisfies the assertion.
-  - A table or parametrize row that branches into no assertion.
+  - A table row or parameterized case that branches into no assertion.
   - A check of a proxy that does not decide the claimed property: the end points of a path for "the outline stays
     inside the box", when an arc between two inside end points can leave it.
 - **Weakened in diff** — diff mode only. The change removed an assertion or a whole test (a deleted test file
-  included, Location `<path> (deleted)`), replaced a matcher with a weaker one (`toEqual(x)` → `toBeDefined()`), or
-  added a skip, while the behavior the assertion checked still exists and no remaining test checks it. A skip or a
-  weaker matcher that the diff added is Weakened in diff when it clears that bar; when another test still checks the
-  behavior, judge it as Never executes or Weak. Phase 2's nomination of the same line merges into whichever row
-  results.
+  included, Location `<path> (deleted)`), replaced a matcher with a weaker one (an exact match → an existence
+  check), or added a skip, while the behavior the assertion checked still exists and no remaining test checks it. A
+  skip or a weaker matcher that the diff added is Weakened in diff when it clears that bar; when another test still
+  checks the behavior, judge it as Never executes or Weak. Phase 2's nomination of the same line merges into whichever
+  row results.
 
 **Evidence bar:** the **Accepted Defect** — the result a plausible defect in the subject produces that still passes
-(`Total returns 0: NotNil passes`). Never executes: why the assertion does not run. Weakened in diff: the line at the
-merge base, the working-tree code that still has the behavior it checked, and the search that shows no remaining test
-checks it.
+(`Total returns 0: the existence check passes`). Never executes: why the assertion does not run. Weakened in diff: the
+line at the merge base, the working-tree code that still has the behavior it checked, and the search that shows no
+remaining test checks it.
 
 **Not a finding:**
 
-- A conditional skip (platform, environment variable, `testing.Short()`).
-- A test whose contract is "does not raise or panic": a Go fuzz target, a parser's accept-any-input test.
-- `require.Error(t, err); return` when rejection is the whole contract.
-- `t.Fatal` in a table loop without `t.Run`: a failing row still turns the test red. Only the later rows' diagnostics
-  are lost.
-- A loose check next to a specific check on the same value (`toBeDefined()`, then `toBe(1750)` on its total), in the
-  same test or in a sibling test that shares its action. Tests that share one action (a Ginkgo `JustBeforeEach`, a
-  `beforeEach` or fixture that calls the subject) are judged together: `It("succeeds")` that checks only the error is
-  not Weak when a sibling `It` checks the result. The test still counts as coverage of that value.
+- A conditional skip (platform, environment variable, a short-run flag).
+- A test whose contract is "does not raise or panic": a fuzz target, a parser's accept-any-input test.
+- A check that only some error happened, when rejection is the whole contract.
+- A loose check next to a specific check on the same value (an existence check, then an exact check of its total), in
+  the same test or in a sibling test that shares its action. Tests that share one action (a setup hook or fixture that
+  calls the subject) are judged together: a test that checks only the error is not Weak when a sibling checks the
+  result. The test still counts as coverage of that value.
+- A form the language reference lists as not a finding.
 - Weakened in diff, when the change also removed the behavior the assertion checked.
 
 **Action:** assert the specific outcome; un-skip, or delete the test and name the test that replaces it.
 
-**Ownership:** Go and Python skipped tests, and a skip a diff added in any language, are here, with or without a reason;
-slop-hunter does not report them.
+**Ownership:** a skipped test is here, with or without a reason, unless the language reference delegates its form to a
+tool; a skip a diff added is here in every language. slop-hunter does not report them.
 
 ### Brittle Tests
 
@@ -277,14 +267,12 @@ A test that a behavior-preserving change turns red, because it asserts on implem
 **Signals:**
 
 - Call-count or call-order assertions on internal calls.
-- Assertions on private state when the same outcome is observable through the public API: Go unexported fields (a
-  same-package read, or `reflect` / `unsafe`); Python `_attr` on the subject; TypeScript `(x as any).priv` or
-  `x['priv']`.
-- Exact message text when the message is not a contract: a Go `err.Error()` string compare instead of `errors.Is` /
-  `errors.As`, `pytest.raises(match=…)` on an internal message, `toThrow('exact text')`.
+- Assertions on private state when the same outcome is observable through the public API, in the forms the language
+  reference names.
+- Exact message text when the message is not a contract.
 - Log output or a string representation used as a proxy for behavior.
 - Generated SQL text.
-- DOM structure or CSS selectors where a role-based query exists (TypeScript).
+- A form the language reference adds.
 - A snapshot or golden file of private structure, or one so large that a change cannot be reviewed for meaning.
 - **Change-detector tests**: the test reads a source file and asserts on its text, or asserts that a removed symbol,
   file, or import stays absent.
@@ -292,8 +280,8 @@ A test that a behavior-preserving change turns red, because it asserts on implem
 **Evidence bar:** a **Breaking Refactor** — `inline applyDiscount into Total: the call-count assertion fails`.
 
 **Not a finding:** call counts at a boundary that the business cares about (one email, one charge, the number of
-attempts a retry policy makes); a same-package Go test that reads unexported state that no exported behavior shows; a
-call to a private function whose result is checked against an independent oracle; a message that users see, which is a
+attempts a retry policy makes); a test that reads private state that no public behavior shows; a call to a private
+function whose result is checked against an independent oracle; a message that users see, which is a
 contract; a log that is the contract (an audit log); SQL text when producing it is the unit's job (a query builder); a
 test's imports, whatever they reach.
 
@@ -306,21 +294,17 @@ binds it to the real type, or the subject never reaches it.
 
 **Signals:**
 
-- A divergent double. Example: a fake repository returns `nil, nil` where the real one returns `ErrNotFound`, so the
+- A divergent double. Example: a fake repository returns an empty result where the real one reports not-found, so the
   subject's not-found path is never exercised.
-- A double not bound to the real type: TypeScript `as any`, `as unknown as T`, `as Repo`, or `as Partial<Repo>` on a
-  double, an `@ts-expect-error` or `@ts-ignore` above one, an untyped `vi.fn()`, and a typed double in a file that no
-  command type-checks (Phase 1 step 5); Python `Mock()` / `MagicMock()`, or `patch()` without `autospec=True`, with no
-  `spec` standing in for a project type. Go needs nothing here: the compiler checks interface satisfaction.
-- A signature drift that exists now behind a `spec`-only or unbound double, which is a divergence.
+- A double not bound to the real type, in the forms the language reference names (Terms: bound double).
+- A signature drift that exists now behind a double bound by attribute names only, or behind an unbound double, which
+  is a divergence.
 - An unreached double: the patch or spy replaces a name the subject never looks up, so the real collaborator runs.
-  Python `patch("pkg.billing.charge")` when the subject did `from pkg.billing import charge`; TypeScript
-  `vi.spyOn(mod, "fn")` on an ESM export that the subject calls inside its own module.
 
-**Evidence bar:** the Divergence cell cites the real implementation's lines (`repo.go:52 returns ErrNotFound; the fake
-returns nil, nil`). The auditor resolves the implementation behind the replaced interface or module; when it cannot,
-there is no row. Unreached: the subject's import or call line, and the patch or spy target. An unbound double is a row
-only with a drift that exists now; unbound doubles with no drift go to Scope as one line per language
+**Evidence bar:** the Divergence cell cites the real implementation's lines (`repo.go:52 reports not-found; the fake
+returns an empty result`). The auditor resolves the implementation behind the replaced interface or module; when it
+cannot, there is no row. Unreached: the subject's import or call line, and the patch or spy target. An unbound double
+is a row only with a drift that exists now; unbound doubles with no drift go to Scope as one line per language
 (`unbound doubles without drift: <n> files — <dir> (<n>), …`).
 
 **Which category judges a double:**
@@ -357,8 +341,7 @@ step that the code under test reads.
 
 **Signals:**
 
-- Identical or near-identical setup across tests or files: Go helpers, Python fixtures duplicated across
-  `conftest.py` files, TypeScript `beforeEach` blocks.
+- Identical or near-identical setup across tests or files: helpers, fixtures, setup hooks.
 - Test bodies that differ in one value → a parameterized case.
 - Fixture builders duplicated across packages.
 - **Data Clumps in test helpers**: the same three or more domain values passed together through several helpers → a
@@ -368,15 +351,15 @@ step that the code under test reads.
 `(context)`.
 
 **Not a finding:** repeated values that each case depends on — the reader must see what matters; test infrastructure
-parameters (`t`, `ctx`, a database handle, a client), which are never a clump; size alone.
+parameters (the test handle, a context, a database handle, a client), which are never a clump; size alone.
 
 **Action:** a builder with defaults, a fixture, or a parameterized case.
 List the differences between the copies first. The builder holds only what every copy does; each difference stays at
 its call site, and a diverged one (above) is named in the row.
 
 **Ownership:** simplicity-hunter routes test-code duplication here. smell-hunter routes Data Clumps in test helpers
-here. Duplication inside a test-support package outside test paths (Go `internal/testutil`) is simplicity-hunter's,
-as production code. Shared mutable state between tests is Flaky Test Indicators.
+here. Duplication inside a test-support package outside test paths is simplicity-hunter's, as production code. Shared
+mutable state between tests is Flaky Test Indicators.
 
 ### Flaky Test Indicators
 
@@ -385,34 +368,26 @@ A test whose result depends on time, order, shared state, a real service, or a l
 **Signals:**
 
 - Fixed sleeps used to synchronize.
-- Wall-clock, timezone, or locale dependence; unseeded randomness; an ambient environment read (`os.Getenv`,
-  `os.environ.get`, `process.env`) that the test does not set. The source may sit in production code that the test
-  drives: the trace (evidence bar) reaches it there.
+- Wall-clock, timezone, or locale dependence; unseeded randomness; an ambient environment read that the test does not
+  set. The source may sit in production code that the test drives: the trace (evidence bar) reaches it there.
 - Generated test data (Faker-style factories) when the asserted result depends on the generated value: a unique
-  constraint, or a relative date (`faker.date.past()`) that moves with the wall clock.
-- Iteration-order dependence: Go map iteration; Python set iteration (string hashing is randomized per process).
-- Shared mutable state between tests: package-level variables, module globals, environment variables set without
-  restore (`os.Setenv` instead of `t.Setenv`, `os.environ[...]` instead of `monkeypatch.setenv`, `process.env` without
-  restore), singletons, session-wide fixtures that tests mutate. Also double state that outlives a test (a
-  module-level `vi.fn()` that a test configures, a global assigned directly, a Python patcher started without
-  `stop()`), and suite or container state that tests change (testify suite fields, objects built in `beforeAll` or
-  `setUpClass`, a Ginkgo variable initialized in a container node). A cleanup setting clears a candidate only for the
-  constructs it covers (language reference).
-- Parallel execution combined with shared state: Go `t.Parallel()`, Jest and Vitest `concurrent`, pytest-xdist,
-  Ginkgo `--procs` (each language reference lists its forms). In Go, also `t.Parallel()` with a `defer` teardown in
-  the parent test, which runs before the parallel subtests do.
-- Calls to real services from tests that the project marks as unit tests (build tags, markers, file naming).
-- Resources that are never released: temp files outside `t.TempDir()` / `tmp_path`, servers and clients that are not
-  closed, async sessions in fixtures without teardown, goroutine leaks.
-- Go: in-scope code starts goroutines, but the project's test command never passes `-race`: one row per in-scope test
-  file that drives that code, because the command file is outside the target scope. The Test cell is the file path;
-  the Nondeterminism Source is `no -race in <command file:line>`, or `no -race: no test command found`.
-- Retries aimed at a test or its file (`@pytest.mark.flaky`, `jest.retryTimes`, a per-test `retry` option; each
-  language reference lists its runners' forms). A retry turns an intermittent failure green, a real intermittent
-  regression included. It is not a Nondeterminism Source by itself: it makes the Flaky finding of each test it covers
-  High when that test drives critical code, and that row's Nondeterminism Source cell names it. A suite-wide retry
-  (`retries` in `playwright.config.*`, `retry` in the Vitest config, a rerun option in the test command) changes no
-  severity; Scope records it as `suite-wide retry: <setting> at <file:line>`.
+  constraint, or a relative date that moves with the wall clock.
+- Iteration-order dependence: a check on the order of a collection whose iteration order changes between runs.
+- Shared mutable state between tests: package or module state, environment variables set without restore,
+  singletons, fixtures shared across tests that tests mutate. Also double state that outlives a test (a module-level
+  double that a test configures, a global assigned directly, a patch started and never stopped), and suite or
+  container state that tests change (suite fields, objects built in a once-per-suite setup). The language reference
+  names the forms; a cleanup setting clears a candidate only for the constructs it covers.
+- Parallel execution combined with shared state (each language reference lists its forms).
+- Calls to real services from tests that the project marks as unit tests (tags, markers, file naming).
+- Resources that are never released: temp files outside the runner's managed temp directory, servers and clients that
+  are not closed, async sessions in fixtures without teardown, leaked concurrent work.
+- A form the language reference adds.
+- Retries aimed at a test or its file (each language reference lists its runners' forms). A retry turns an
+  intermittent failure green, a real intermittent regression included. It is not a Nondeterminism Source by itself:
+  it makes the Flaky finding of each test it covers High when that test drives critical code, and that row's
+  Nondeterminism Source cell names it. A suite-wide retry (a retry setting in the runner config, a rerun option in the
+  test command) changes no severity; Scope records it as `suite-wide retry: <setting> at <file:line>`.
 
 **Evidence bar:** the Nondeterminism Source cell holds two things, as an Oracle Trace does for a tautology:
 
@@ -420,22 +395,19 @@ A test whose result depends on time, order, shared state, a real service, or a l
 - **The values that change the outcome** — the values of the source that change the check's result, or cause an
   exception or a timeout, read from the check and the source.
 
-Example: `due vs the test's own time.Now(), both cut to the day (billing_test.go:31) ← now.Add(24h) ← time.Now() at
+Example: `due vs the test's own clock read, both cut to the day (billing_test.go:31) ← now + 24h ← the clock read at
 billing.go:40; the two reads fall on different days when the run crosses midnight`. A real service: the call, and the
 test errors or times out when the service is down or slow. A leaked resource: what else meets it (a fixed port or
 path, a later test, a leak check). A guess about the environment ("CI runs at night") may go in the Action; it is not
-evidence.
-
-The missing `-race` row is a policy row: a missing flag fails no run and shows no nondeterminism. It keeps its
-evidence (the command line and the code that starts goroutines), and its Pattern cell is `policy: no -race`.
+evidence. A form the language reference adds states its own evidence.
 
 **Not a finding:** a source that reaches no check (a log line, a test deadline, a label nobody asserts); a check that
-every value of the source passes (a generated UUID checked with `toMatch(UUID_PATTERN)`); a leak that nothing meets (a
-temp file under a unique name); property-based generators (Hypothesis, fast-check, rapid, `testing/quick`, Go
-fuzzing), which are random on purpose and report the failing input.
+every value of the source passes (a generated ID checked against its format); a leak that nothing meets (a temp file
+under a unique name); the property-based generators and fuzzers the language reference names, which are random on
+purpose and report the failing input.
 
-**Action:** inject, isolate, or synchronize, with the remedy the language reference names. A sleep that waits for a
-goroutine or a callback → wait on the completion signal the code exposes.
+**Action:** inject, isolate, or synchronize, with the remedy the language reference names. A sleep that waits for
+concurrent work or a callback → wait on the completion signal the code exposes.
 
 **Ownership:** invariant-hunter routes races, goroutine leaks, and `-race` discipline in tests here; production races
 stay invariant-hunter's. smell-hunter routes shared mutable state between tests here.
@@ -472,8 +444,8 @@ Inert and Weak Tests (Weakened in diff), never a Coverage Gap. The unit's other 
 
 **Inverted relative to most hunters.** Test files are the main surface for six categories; production files are the
 anchor for Coverage Gaps. Both are read as context (Phase 1 step 4, Two surfaces). The test paths (Terms) are used
-unchanged. A test-support package outside test paths (Go `internal/testutil`) is production by path for every hunter:
-this hunter reads it as context and anchors no finding there.
+unchanged. A test-support package outside test paths is production by path for every hunter: this hunter reads it as
+context and anchors no finding there.
 
 ## Severity and Impact
 
@@ -602,16 +574,10 @@ Tests (Weakened in diff), at `<path> (deleted)`.
    findings anchor only at in-scope test files.
 
 5. **Record the test toolchain** per language, with the reference's detection section: the test framework and its
-   version and the double library. A version comes from the lockfile or installed metadata. A manifest range
-   (`package.json`, `pyproject.toml`) decides a gate only when every version it admits falls on the same side of it. Go
-   reads the `go` line of the module that contains the test. An unknown version is recorded (`pytest version: unknown`),
-   and the signals gated on it are skipped.
-
-   TypeScript also records, for each group of test files, whether a checked-in command type-checks them: the command
-   runs the compiler on a TypeScript project that includes the files, and the compiler's errors fail the command (the
-   TypeScript reference lists the forms). Record `yes` only with that evidence. With `no`, typed doubles of owned code
-   in those files are unbound. When the answer cannot be determined, Scope records `type-check of tests not resolved:
-   <files>`, and no unbound finding rests on the type check.
+   version, the double library, and anything else that section records (a language version; whether a command
+   type-checks the test files). A version comes from the lockfile or installed metadata. A manifest range decides a
+   gate only when every version it admits falls on the same side of it. An unknown version is recorded
+   (`<framework> version: unknown`), and the signals gated on it are skipped.
 
 6. **Identify the critical code** in scope (Terms). Name each critical unit and why it is critical; Coverage Gaps
    candidates come from reading these units: their branches, limits, error paths, and state transitions. In diff and
@@ -636,11 +602,10 @@ Map both directions, project-wide:
 
 - For each in-scope critical production unit: the tests that drive it — symbol references, route paths, command
   names, the distinguishing input of each branch. The search runs over the whole repository, not only the test list,
-  so a test outside the shared test paths (Django `tests.py`, Cypress `*.cy.ts`) still counts as coverage. Also
-  search every entry point in the language reference's Coverage mapping blind spots list. A unit with no test
-  reference of its own is mapped through its callers, up to an entry point that tests drive; the branch's
-  distinguishing input then decides whether a test reaches the branch. Each search and its result go in the Test
-  Search cell.
+  so a test outside the shared test paths still counts as coverage. Also search every entry point in the language
+  reference's Coverage mapping blind spots list. A unit with no test reference of its own is mapped through its
+  callers, up to an entry point that tests drive; the branch's distinguishing input then decides whether a test
+  reaches the branch. Each search and its result go in the Test Search cell.
 - For each in-scope test: the production code it drives, and the real implementation behind each double of owned
   code.
 
@@ -649,8 +614,7 @@ generated client) is recorded in Scope as `unresolved coverage: <unit> — <reas
 up to a tested entry point resolves, so it is mapped, not recorded.
 
 A test counts as coverage only when it runs and can fail. A file that no command runs (Never executes) is no
-coverage, nor is a form the language reference lists as not coverage (an expected-failure test, a Go `Example` without
-an output comment, a fuzz target with no seed).
+coverage, nor is a form the language reference lists as not coverage (an expected-failure test, for example).
 
 Done when every Coverage Gaps candidate has a Test Search result (the tests that drive that branch, or none) or its
 unit has an `unresolved coverage` line, and every in-scope test has the production code it drives and, for each double

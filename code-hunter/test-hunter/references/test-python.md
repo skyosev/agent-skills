@@ -50,10 +50,14 @@ printf '%s\n' $PY_FILES | grep -Ev "$TEST_RE" > <run>/python-prod.txt || echo /d
   which skips it with a warning; from 8.4 pytest fails it. No plugin handles it when no async plugin is installed, or
   when pytest-asyncio runs in strict mode and the test, its class, and the module's `pytestmark` carry no `asyncio`
   marker. `asyncio_mode = auto` handles every async test.
-- **A `return`ed check** (Absent) is not gated, although pytest 8.4.0 alone fails it.
+- **A `return`ed check** (Absent): a test whose only check is a returned value (`return result == 1`). It is not
+  gated: pytest warns about it, and pytest 8.4.0 alone fails it.
 
 ## Language-specific signals
 
+- **Assertions:** `pytest.fail()` is an assertion, and so is a helper's `assert` when the test calls the helper.
+- **Skips** (Never executes): an unconditional `@pytest.mark.skip`, `pytest.skip()` in the test body, or
+  `@unittest.skip`.
 - **Non-strict `xfail`** (Weak): an unconditional `@pytest.mark.xfail` with no `strict=True` and no `raises=`, when
   the config sets neither `strict_xfail` (named `xfail_strict` before pytest 9) nor `strict`, and no command passes
   `--runxfail`. XFAIL and XPASS both leave the run green, so once the bug is fixed the test guards nothing. Accepted
@@ -65,16 +69,28 @@ printf '%s\n' $PY_FILES | grep -Ev "$TEST_RE" > <run>/python-prod.txt || echo /d
   a statement after that call never runs. Setup before that call is fine.
 - **Collection:** a marker that `addopts` deselects (`-m "not integration"`) with no command that selects it; a test
   directory under `norecursedirs` or `--ignore`.
-- **Shared state:** a patcher started with `.start()` and no `stop()` or `addCleanup`; pytest-mock's `mocker` undoes
-  its own patches. Attributes set in unittest `setUpClass` that tests change.
+- **Private attributes** (Brittle): `_attr` on the subject, when the public API shows the same outcome.
+- **Doubles** (Test Double Misuse): `create_autospec(Real)` and `autospec=True` bind a double to the real signatures.
+  `spec` / `spec_set` bind attribute names only; call signatures stay unchecked, so a signature drift behind them is a
+  divergence. `Mock()` / `MagicMock()`, or `patch()` without `autospec=True`, with no `spec` standing in for a project
+  type, are unbound.
+- **Unreached patch** (Test Double Misuse): `patch("pkg.billing.charge")` when the subject did
+  `from pkg.billing import charge`; the patch replaces a name the subject never looks up.
+- **Shared state:** a `session`-, `package`-, or `module`-scoped fixture that tests mutate; a patcher started with
+  `.start()` and no `stop()` or `addCleanup`; pytest-mock's `mocker` undoes its own patches. Attributes set in
+  unittest `setUpClass` that tests change.
+- **Iteration order** (Flaky): a set compared in iteration order (`assert list(s) == [...]`). String hashing is
+  randomized per process, so the order of a set of strings changes between runs.
+- **Environment reads** (Flaky): `os.environ.get` of a variable the test does not set, in the test or in the
+  production code it drives.
 - **Parallel execution:** pytest-xdist (`-n` in `addopts` or the command) shares files, ports, and databases between
   workers; a `session`-scoped fixture runs once per worker, not once per run.
 - **Generated data:** `Faker` and factory_boy values, under the SKILL.md condition. Hypothesis is a property-based
   generator.
 - **Retries:** `@pytest.mark.flaky` / `@flaky` is aimed at the test; pytest-rerunfailures `--reruns` in `addopts` or
   the command is suite-wide.
-- **Coverage exclusions in config:** coverage.py `exclude_lines`, `exclude_also`, `omit` (`.coveragerc`,
-  `[tool.coverage.*]`, `setup.cfg`).
+- **Coverage pragmas and exclusions in config** (Coverage Gaps): `# pragma: no cover`; coverage.py `exclude_lines`,
+  `exclude_also`, `omit` (`.coveragerc`, `[tool.coverage.*]`, `setup.cfg`).
 
 ## Remedies
 
@@ -100,6 +116,8 @@ The symbol search misses these entry points:
   points.
 - A CLI driven through `CliRunner.invoke` or `subprocess`: search the command name.
 - Doctests, when `--doctest-modules` is in `addopts`: the docstring is the test.
+- A test module outside the shared test paths, such as Django's `tests.py`: the search covers the whole repository,
+  and the module counts when a command runs it.
 
 ## Test execution
 

@@ -22,10 +22,11 @@ under Recommendations, with no table row, names a coverage tool with branch coun
 (Python), Vitest or Jest coverage (TypeScript), and `go test -coverprofile` for Go, which counts statements only.
 Coverage Gaps stay with this hunter.
 
-**Evidence cells** follow each category's evidence bar in SKILL.md. Location is `file:line`; a deleted test is
-`<path> (deleted)`. Test names the test in the language reference's evidence path form; the missing `-race` row gives
-the file path, and a collection row (Never executes) the excluded files. Test Search is `none` or the tests found.
-Oracle Trace ends with the kind in parentheses. Kind is `Absent`, `Never executes`, `Weak`, or `Weakened in diff`.
+**Evidence cells** follow each category's evidence bar in SKILL.md, or the language reference's for a form it adds.
+Location is `file:line`; a deleted test is `<path> (deleted)`. Test names the test in the language reference's
+evidence path form; the missing `-race` row gives the file path, and a collection row (Never executes) the excluded
+files. Test Search is `none` or the tests found. Oracle Trace ends with the kind in parentheses. Kind is `Absent`,
+`Never executes`, `Weak`, or `Weakened in diff`.
 
 ```md
 # Test Hunter Audit — {date}

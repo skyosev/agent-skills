@@ -44,13 +44,17 @@ printf '%s\n' $TS_FILES | grep -Ev "$TEST_RE" > <run>/typescript-prod.txt || ech
     `**/*.{test,spec}-d.?(c|m)[jt]s?(x)`; with no match no compiler runs), a tsconfig that includes the files, and no
     `typecheck.ignoreSourceErrors`.
 
+  Record `yes` for a group only with that evidence. With `no`, typed doubles of owned code in those files are
+  unbound. When the answer cannot be determined, Scope records `type-check of tests not resolved: <files>`, and no
+  unbound finding rests on the type check.
+
 ## Delegated to tools
 
 - ESLint with eslint-plugin-jest or @vitest/eslint-plugin, typescript-eslint, eslint-plugin-testing-library and
   eslint-plugin-playwright, or Biome where a rule is named: a test with no assertion (`expect-expect`, with
   `assertFunctionNames` for the project's assertion helpers); an un-awaited `.resolves` or `.rejects` (`valid-expect`);
   an `expect` under a condition or in a `catch` (`no-conditional-expect`); an unconditional skip outside a skip the diff
-  added, which stays here as Weakened in diff (`no-disabled-tests`, Playwright `no-skipped-test` with
+  added, which stays here (`no-disabled-tests`, Playwright `no-skipped-test` with
   `allowConditional: true`, or Biome `noSkippedTests`); `.only` (`no-focused-tests`, or Biome `noFocusedTests`); an
   un-awaited assertion, setup promise or async callback (`@typescript-eslint/no-floating-promises`,
   `no-misused-promises`); an un-awaited query (testing-library `await-async-queries`); an un-awaited Playwright
@@ -74,6 +78,9 @@ printf '%s\n' $TS_FILES | grep -Ev "$TEST_RE" > <run>/typescript-prod.txt || ech
 
 ## Language-specific signals
 
+- **Assertions:** a Testing Library `getBy*` / `findBy*` query, a Playwright locator action, and supertest
+  `.expect(201)` throw on a wrong result, so each is an assertion.
+- **Coverage pragmas** (Coverage Gaps): `/* istanbul ignore … */`, `/* c8 ignore … */`, `/* v8 ignore … */`.
 - **Skips** (Never executes): Playwright `test.fixme()` and Mocha `this.skip()`, when unconditional.
 - **Expected failures:** Playwright `test.fail()` fails the run when the test passes, so it is not a finding. Phase 3
   counts it as no coverage: until the test passes, any failure counts as expected.
@@ -90,8 +97,20 @@ printf '%s\n' $TS_FILES | grep -Ev "$TEST_RE" > <run>/typescript-prod.txt || ech
 - **Parallel execution:** `test.concurrent`, `describe.concurrent`, Vitest `sequence.concurrent`.
 - **Generated data:** `@faker-js/faker` values, under the SKILL.md condition. fast-check is a property-based
   generator.
-- **Unreached spy:** `vi.spyOn(mod, "fn")` or `jest.spyOn(mod, "fn")` on an ESM export that the subject calls inside
-  its own module.
+- **Environment reads** (Flaky): a `process.env` read of a variable the test does not set, in the test or in the
+  production code it drives.
+- **Private members** (Brittle): `(x as any).priv` or `x['priv']` on the subject, when the public API shows the same
+  outcome.
+- **DOM structure or CSS selectors** (Brittle): `querySelector`, `getElementsByClassName`, or `container.firstChild`
+  where a role-based query exists.
+- **Doubles** (Test Double Misuse): a double is bound only when it is typed as the real interface (`satisfies Repo`,
+  `mock<Repo>()`) in a file that a command type-checks (Type-check of test files). Unbound: `as any`,
+  `as unknown as T`, `as Repo`, or `as Partial<Repo>` on a double (a type assertion binds nothing: it compiles on an
+  object that lacks members); an `@ts-expect-error` or `@ts-ignore` above one; an untyped `vi.fn()`; a typed double in
+  a file that no command type-checks. An object that holds only data, built with `as unknown as T`, is fixture data,
+  not a double.
+- **Unreached spy** (Test Double Misuse): `vi.spyOn(mod, "fn")` or `jest.spyOn(mod, "fn")` on an ESM export that the
+  subject calls inside its own module.
 
 ## Remedies
 
