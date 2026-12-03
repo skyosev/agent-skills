@@ -269,7 +269,9 @@ A hand-rolled type equal to a built-in utility. Forms, gates, Action, Severity, 
 ### Within-skill precedence
 
 One finding per site. On one type parameter: Generics That Never Vary first — removing the parameter
-retires every constraint question; otherwise Over-Powered Type Constructs beats Loose Type Parameter Constraints. A
+retires every constraint question; otherwise Over-Powered Type Constructs beats Loose Type Parameter Constraints. An
+Over-Powered form that its language reference defines by a single binding is the exception: one binding is the form's
+premise, so the site is Over-Powered Type Constructs, cross-referenced from Generics That Never Vary. A
 literal union beside an enum of the same members is Duplicated Type Declarations, cross-referenced from Enum Construct
 Mechanics. A generic declaration copied by hand is Duplicated Type Declarations where its Path deletes that copy,
 cross-referenced from Generics That Never Vary. Generics That Never Vary on the survivor counts the deleted copy's

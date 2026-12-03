@@ -74,7 +74,8 @@ project-wide. Closed and open units follow the Python rows of **Closed consumer 
 
 - **`ParamSpec` / `Concatenate` decorator typing** applied to one decorated signature → a callable `Protocol` or a
   concrete `Callable` types it at equal precision. Applied to several differing signatures → the power is needed; no
-  finding.
+  finding. This form is defined by a single binding (SKILL.md, Within-skill precedence): it is reported here, and the
+  Action removes the decorator's other type parameters with the `ParamSpec`.
 - **`@overload` towers** where every overload maps to the same return type → a union parameter. Where the overloads
   map `int → int`, `str → str`, a union *loses* the mapping; a `TypeVar` bound to `int | str` keeps it and is the
   simpler form only if every use type-checks under it. Otherwise no finding.
