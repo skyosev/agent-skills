@@ -26,14 +26,14 @@ Hunter names are unsuffixed. A hunter not installed under that name is installed
 
 ## Quick Reference
 
-Category names are canonical: the heading here, in What to Hunt, and in the report are identical. Go-only categories
-are defined in `references/invariant-go.md`.
+Category names are canonical: the heading here, in What to Hunt, and in the report are identical. Each language
+reference holds its forms of each category; the Go-only categories are defined whole in `references/invariant-go.md`.
 
 | Category | Core signal | Action |
 | -------- | ----------- | ------ |
-| Unguarded Type Assertions | Type claim with no guard and no type definition tying a check to it | Guard, tightened upstream type, a rejecting `default` |
+| Unguarded Type Assertions | Type claim with no guard and no type definition tying a check to it | Guard, tightened upstream type, or an arm that rejects unmatched values |
 | Loose Optionality | Optional field or parameter always present after construction | Make it required at the construction boundary |
-| Defensive Access in Non-Boundary Code | `?.` / `??` / `is not None` / `or default` on a value always present here | Tighten the upstream type; the guard then falls away |
+| Defensive Access in Non-Boundary Code | A presence check, optional access, or default on a value always present here | Tighten the upstream type; the guard then falls away |
 | Leaky Discriminated Unions | Parallel flag, no exhaustiveness arm on a chain, leaking field, cast past the discriminant | One discriminant; compile-time exhaustiveness; variant-scoped fields |
 | Runtime Checks Promotable to Types | A guard or validation a type could carry | Promote, or keep runtime with a stated reason |
 | Nil Pointer Risks *(Go only)* | Dereference with no guard on a path that can carry nil | Check the error or the `ok` first; document nil semantics |
@@ -43,52 +43,62 @@ are defined in `references/invariant-go.md`.
 
 ## Terms
 
-- **Guard** — a runtime check that narrows a type or establishes a fact: `if x != nil`, `isinstance`, a type
-  predicate, a two-value type assertion, a schema validation. A validation guards by behaviour, in three cases:
-  a failure-*returning* API (`safeParse`, io-ts `decode`) guards only when the failure branch is inspected; a
-  *throwing*, validation-only check guards the unchanged input even when its return value is discarded; a
-  *transforming* validation (coercion, defaults, sanitizing) guards only the returned value, so the claimed property
-  holds for the output, not the input. A library call and a hand-written check are judged the same way.
+- **Guard** — a runtime check that narrows a type or establishes a fact: a presence check, a runtime type test, a
+  narrowing function, a type assertion that reports failure instead of crashing, a schema validation. A validation
+  guards by behaviour, in three cases: a failure-*returning* API (one that returns the failure as a value) guards only
+  when the failure branch is inspected; a *throwing*, validation-only check guards the unchanged input even when its
+  return value is discarded; a *transforming* validation (coercion, defaults, sanitizing) guards only the returned
+  value, so the claimed property holds for the output, not the input. A library call and a hand-written check are
+  judged the same way.
 - **Discriminant** — the field whose value selects a union variant. Its *existence* is the ownership test with
   smell-hunter's Temporary Field: no discriminant yet → smell-hunter; discriminant present → here.
-- **Construction boundary** — where a value is created or enters the system: constructors, factories, `New*`
-  functions, parse steps, handlers, config loaders. Defaults and validation belong there and downstream code requires
-  valid input, so a condition every caller checks belongs in the constructor. **Trust boundary** — a construction
-  boundary whose input is external (wire, user, file, env). Runtime validation there is mandatory and never a finding;
-  validation *missing* there is a finding here for the unguarded type claim and security-hunter's for the content.
+- **Construction boundary** — where a value is created or enters the system: constructors, factories, parse steps,
+  handlers, config loaders. Defaults and validation belong there and downstream code requires valid input, so a
+  condition every caller checks belongs in the constructor. **Trust boundary** — a construction boundary whose input
+  is external (wire, user, file, env). Runtime validation there is mandatory and never a finding; validation *missing*
+  there is a finding here for the unguarded type claim and security-hunter's for the content.
 
 ## What to Hunt
+
+A category that more than one language has is stated here in terms every language shares: definition, signals,
+evidence bar, Severity, and Ownership. Its forms in each language — the syntax that signals it, a form that is not a
+finding, the Action's constructs, a Severity a form fixes — are in that language reference. The one exception is
+Loose Optionality's Closed consumer set, a definition copied from boundary-hunter. The Go-only categories point to the
+Go reference for all of it.
 
 ### Unguarded Type Assertions *(conditional)*
 
 A single type claim whose asserted property has insufficient evidence: no preceding guard, and no representation or
 construction contract that ties a preceding check to the claimed property.
 
-**Signals:** `cast()` or a checker-satisfying `assert x is not None` with no guard that reaches the asserted property
-(Python); a type switch over an open interface with no rejection (Go). Per-language markers are in each language
-reference.
+**Signals:**
+
+- A type claim (a cast, or an assertion written to satisfy the checker) with no guard that reaches the asserted
+  property
+- A form the language reference adds
 
 **Not a finding:**
 
 - **A runtime-guarded assertion.** The cast or assertion follows a check the checker cannot correlate, *and* the type
-  definition ties that check to the asserted property (`cast()` after `isinstance` on a sibling field of a variant
-  class). *Is* a finding when the guard is absent, checks a different value, or when nothing in the representation
-  makes `kind == 'leaf'` imply `config: Config`.
+  definition ties that check to the asserted property (a type test on a sibling field of a variant class). *Is* a
+  finding when the guard is absent, checks a different value, or when nothing in the representation makes the checked
+  fact (a `kind` value) imply the asserted property (a field's type).
 - **A schema-validated boundary parse** whose downstream type is derived from the schema.
 
-**Evidence bar:** name the guard present (`none`, `isinstance on sibling`, `pydantic parse`) and, when one is present,
-why it does or does not reach the asserted property.
+**Evidence bar:** name the guard present (`none`, a type test on a sibling field, a schema parse) and, when one is
+present, why it does or does not reach the asserted property.
 
-**Action:** a `default` that rejects, or a deliberate fallback (Go type switch); guard or tightened upstream type
-(Python).
+**Action:** a guard that reaches the asserted property, or a tightened upstream type; for a form that branches on a
+value's runtime type, an arm that rejects unmatched values or a deliberate fallback, in the form the language
+reference names.
 
 **Ownership:** the unguarded type claim is here wherever it sits. The missing content validation at that boundary —
-schema coverage, ranges, formats — is security-hunter's. An assertion or type-switch arm that **compensates for one
-implementor of a contract type** — a behavioral abstraction with methods — is solid-hunter's Broken Substitution,
-whatever the guard form; the guardedness is noted in its Action, not scored again here. Assertions from `any` or open
-data (JSON or config payloads), and narrowing on a data variant set, stay here. Exception: a cast inside a generic body
-that a tighter type parameter constraint removes (`cast(T, x)` where `x` has a type-parameter type) is type-hunter's
-Loose Type Parameter Constraints — one finding there, not scored here.
+schema coverage, ranges, formats — is security-hunter's. An assertion, or an arm of a branch on runtime type, that
+**compensates for one implementor of a contract type** — a behavioral abstraction with methods — is solid-hunter's
+Broken Substitution, whatever the guard form; the guardedness is noted in its Action, not scored again here.
+Assertions from `any` or open data (JSON or config payloads), and narrowing on a data variant set, stay here.
+Exception: a cast inside a generic body that a tighter type parameter constraint removes (a cast of a value whose type
+is a type parameter) is type-hunter's Loose Type Parameter Constraints — one finding there, not scored here.
 
 ### Loose Optionality *(conditional)*
 
@@ -98,14 +108,14 @@ callers.
 
 **Signals:**
 
-- Optional field with `??` / `or default` / `if x is None` in every consumer
-- Field that becomes present after a pipeline stage but carries `?:` / `| None` throughout
-- Dataclass `field(default=None)` or `?:` always set before use
+- Optional field with a default or a presence check in every consumer
+- Field that becomes present after a pipeline stage but stays optional throughout
+- Field declared optional with absence as its default, always set before use
 
 **Not a finding:** an optional utility parameter on a helper that genuinely serves optional and required callers.
 
 **Evidence bar:** the **construction-and-mutation argument** in one cell — every producer and every later write read
-(assignments, `delete`, deserialization, aliasing). In a closed unit the repository *is* the world and the argument
+(assignments, removals, deserialization, aliasing). In a closed unit the repository *is* the world and the argument
 can close; export alone is no limit. When the type's unit is open (Closed consumer set, below) and its
 contract permits omission, the finding is **withdrawn** and the limitation recorded in Scope.
 
@@ -126,7 +136,7 @@ signals. `__main__.py` and `[project.scripts]` are **not** application signals �
 release workflows or tags are read.
 
 **Action:** make required at the construction boundary. One finding per invariant: when this finding exists for a
-field, its consumers' `??`, `?.`, `!`, `assert x is not None`, and `cast` sites are cited in Evidence, not reported
+field, its consumers' defaults, optional accesses, presence checks, and type claims are cited in Evidence, not reported
 separately under Defensive Access or Unguarded Type Assertions.
 
 **Ownership:** two optionals never both present, "only valid when X" — no discriminant exists yet — is smell-hunter's
@@ -135,14 +145,14 @@ Optionality is owned here; type-hunter owns type structure, never optionality.
 
 ### Defensive Access in Non-Boundary Code *(conditional)*
 
-`?.` / `??` / `is not None` / `or default` compensating for a type looser than the invariant, when the value is
+A presence check, optional access, or default compensating for a type looser than the invariant, when the value is
 always present in this context.
 
 **Signals:**
 
-- `?.` or `is not None` on a value always present given the current context
-- `??` / `or default` applying a default already resolved at the construction boundary
-- A shared helper using `??` / `or` to serve cases that should be separate functions
+- A presence check or optional access on a value always present given the current context
+- A default applied to a value the construction boundary already resolved
+- A shared helper using a default to serve cases that should be separate functions
 
 **Not a finding:** defensive access at a trust boundary — external API response, user input, config default. *Is* a
 finding when the value has already been resolved at the construction boundary and the guard sits downstream.
@@ -158,22 +168,21 @@ the type is optional and the value is always present, it is here (tighten the ty
 
 A union with a discriminant that is not the single source of truth, a consumer that must handle every variant with
 no compile-time exhaustiveness enforcement, fields present on every variant but meaningful on some, or consumers that
-cast past the discriminant instead of narrowing. The Python forms — `Literal` discriminant over dataclass variants,
-a **variant hierarchy** (dataclass or sealed data classes carrying no overridable behavior) narrowed by `isinstance`,
-`match` — are the same category.
+cast past the discriminant instead of narrowing.
 
 **Signals:**
 
 - A parallel boolean carrying the same fact as the discriminant (`kind` vs `isActive`)
-- An `if` / `elif` or `isinstance` chain (Python), or an `if` / `else` chain (TypeScript), over the discriminant whose
-  consumer must cover every variant, with no enforcement
-- Fields on every variant that are meaningful on some (TypeScript: missing `?: never`)
+- A conditional chain over the discriminant, or over the variant types where the language reference names that form,
+  whose consumer must cover every variant, with no enforcement
+- Fields on every variant that are meaningful on some
 - A call site that casts to a variant instead of narrowing by control flow
 
 **Exhaustiveness evidence bar:** the finding requires (a) a consumer that must cover every variant — not one that
 deliberately handles a subset and does something meaningful in its final `else`; and (b) no enforcement already in
-place: no `assert_never` arm, no return type that makes the checker fail on a missing case. `else: raise` is *runtime
-rejection*, not exhaustiveness; it drops the finding to Low and is named in Action, it does not close it.
+place: no arm that makes the checker fail when a variant is missing, no return type that makes the checker fail on a
+missing case. A final arm that fails at runtime is *runtime rejection*, not exhaustiveness; it drops the finding to
+Low and is named in Action, it does not close it.
 
 **Action:** one discriminant; a compile-time exhaustiveness arm; variant-scoped fields; narrow by control flow.
 
@@ -188,30 +197,29 @@ A guard, assertion, or validation that a type could carry.
 
 **Signals:**
 
-- A **validated-state** brand or named type — validated email, sanitized string, checked unit — travelling downstream
-  as plain `string`
+- A **validated-state** brand or named type — validated email, checked unit — travelling downstream as a plain
+  string
 - Empty-check branches a non-empty type removes
-- Boolean validators that should be type predicates, assertion functions, or `TypeGuard` / `TypeIs`
-- Config objects that should be `as const`; mutable containers as config where `tuple` / `frozenset` would do
+- Boolean validators that should narrow the caller's type, in the construct the language reference names
+- Config objects that should be immutable at the type level; mutable containers as config where an immutable container
+  would do (the language reference names its forms)
 
 **Immutability is promotable only where the type blocks the actual mutation path.** The language forms and their
-limits (compile-time-only `Readonly<T>` / `as const`; shallow `frozen=True`) are in each language reference.
-
-**Go — narrowed** to validated-state named types; the zero-value rule is in `references/invariant-go.md`.
+limits are in each language reference.
 
 **Action:** promote, or keep runtime with a stated complexity reason.
 
 **Ownership:** smell-hunter routes brands encoding validated state here for every language. An ID or unit with no
-validation boundary is smell-hunter's Primitive Obsession — `NewType('UserId', str)` for a bare `user_id: str` is
-not a finding here. A manual type beside a schema (`z.infer` candidates) is type-hunter's Duplicated Type Declarations.
-A presence check (`if (node.config)`, `if node.config is not None`) after a discriminant test is not this category:
-the variant type still marks the field optional → Leaky Discriminated Unions (`leaking field`); the variant type
-already makes it required → no hunter's.
+validation boundary is smell-hunter's Primitive Obsession; a named type proposed for it is not a finding here. A type
+for a security-sensitive string (SQL, HTML, a path) is no hunter's finding; security-hunter names it as a remedy. A
+manual type beside a schema (a type the schema could derive) is type-hunter's Duplicated Type Declarations. A presence
+check on a field after a discriminant test is not this category: the variant type still marks the field optional →
+Leaky Discriminated Unions (`leaking field`); the variant type already makes it required → no hunter's.
 
 ### Within-skill routing
 
-A *single* type claim (`cast(T, x)`, `assert x is not None`) is an Unguarded Type Assertion, never Defensive Access.
-A cast to a union variant (`cast(Leaf, s)`) on a value whose union has a discriminant is Leaky Discriminated Unions
+A *single* type claim (a cast, or an assertion written to satisfy the checker) is an Unguarded Type Assertion, never
+Defensive Access. A cast to a union variant on a value whose union has a discriminant is Leaky Discriminated Unions
 (`cast past discriminant`), not an Unguarded Type Assertion.
 
 ### Go-only categories
@@ -238,19 +246,18 @@ Every finding carries **both**. They answer different questions and routinely di
 **Severity — behavioral risk if left as-is.** It measures consequence, not confidence.
 
 - **Critical** — the finding names all four: the triggering input, the violated contract, the downstream consequence
-  (data loss, crash, corrupted state), and why nothing contains it. A data race on state the server mutates per
-  request. A cast being *reachable* is not
-  Critical by itself; the finding takes the severity its shown consequence supports, and an unknown consequence is
-  stated as such.
-- **High** — a crash or silent wrong result awaiting the first unexpected value: nil dereference after an unchecked
-  error; an open-interface type switch that silently yields a zero value.
+  (data loss, crash, corrupted state), and why nothing contains it. A form the language reference marks Critical
+  needs the same four. A cast being *reachable* is not Critical by itself; the finding takes the severity its shown
+  consequence supports, and an unknown consequence is stated as such.
+- **High** — a crash or silent wrong result awaiting the first unexpected value; a form the language reference marks
+  High.
 - **Medium** — the invariant holds today by convention only: optional field always set; defensive access in
   non-boundary code; a missing exhaustiveness arm with no runtime rejection.
-- **Low** — hygiene and adoption: `as const` on fixed tables; documenting a zero-value contract.
+- **Low** — hygiene and adoption: a form the language reference marks Low.
 
 **Impact — how much the change is worth:** defect exposure reduced, cognitive burden reduced, surface affected.
-Contextual; never derived from occurrence count. Forty `?.` on one hot type read in every handler are High impact at
-Medium severity.
+Contextual; never derived from occurrence count. Forty optional accesses on one hot type read in every handler are High
+impact at Medium severity.
 
 - **High** — substantial reduction on code read or changed often
 - **Medium** — clear improvement on a moderately reached surface
@@ -355,7 +362,7 @@ Done when every scan in each loaded reference's Phase 2 block has run and every 
 ### Phase 3: Trace Producers and Consumers
 
 For each optional field, union, and asserted value nominated: read every producer (constructors, factories,
-deserialization) and every later write (assignment, `delete`, aliasing), then every consumer. This is where Loose
+deserialization) and every later write (assignment, removal, aliasing), then every consumer. This is where Loose
 Optionality's construction-and-mutation argument closes or is withdrawn, where a union's consumers are classified as
 must-cover-every-variant or deliberate-subset, and where a guard is located for each assertion.
 
@@ -373,11 +380,11 @@ For each runtime guard, assertion, or validation nominated:
 
 ### Phase 5: Evaluate Each Finding
 
-For each candidate: apply the category's own Not-a-finding line first (Go: also the reference's Not-a-finding list);
-confirm the category is applicable to that file's language; apply the within-skill routing (assertion vs. cast
-past discriminant vs. defensive access); clear the category's evidence bar from What to Hunt; check repository
-policy (Phase 1 step 5). Run each loaded reference's Phase 5 block for its language-only categories and
-language-specific judgment.
+For each candidate: apply the category's own Not-a-finding line first, and the loaded reference's Not-a-finding list
+where it has one; confirm the category is applicable to that file's language; apply the within-skill routing
+(assertion vs. cast past discriminant vs. defensive access); clear the category's evidence bar from What to Hunt;
+check repository policy (Phase 1 step 5). Run each loaded reference's Phase 5 block for its language-only categories
+and language-specific judgment.
 
 Assign **Severity and Impact** to every finding. Nothing is held back; `Audit completed: N findings` counts every
 reported finding.
@@ -407,7 +414,7 @@ a tool can be set up with a rule off, and naming the rule costs one line.
 - **Report only.** The audit report is the deliverable; source files stay untouched.
 - **Evidence required.** Every finding cites `file:line` with the exact code, and the category's evidence column —
   named in report-format.md or the language reference's table schema — is filled, never inferred.
-- **Comments are claims; the code is evidence.** A justifying comment (`// never nil: set in NewServer`)
+- **Comments are claims; the code is evidence.** A justifying comment (`never empty: set in the constructor`)
   is checked against the code — here, the constructors — never trusted.
 - **One site, one finding.** When two categories describe the same code, pick the primary one and cross-reference.
   The within-skill routing rule is the worked example.

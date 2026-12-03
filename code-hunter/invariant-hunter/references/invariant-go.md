@@ -60,6 +60,8 @@ path that returns `nil, err`, the map miss.
 **Action:** check the error or the `ok` first; return early or return an error on nil; document nil semantics in the
 contract.
 
+**Severity:** a nil dereference after an unchecked error is High.
+
 **Ownership:** a nil guard the preceding logic already guarantees is simplicity-hunter's Dead Code Paths. `if err !=
 nil` is Go working as designed, not a nil guard; what its branch does with the error is exception-hunter's. A field
 that is nil only at the zero value of a type that Zero-Value Traps reports is one finding there: the dereference is
@@ -94,6 +96,8 @@ contract with lazy init.
 
 **Action (sentinels and conversions):** reject the zero sentinel at the consumer or the constructor; convert external
 input through a parse function that range-checks (`ParseStatus(n) (Status, error)`).
+
+**Severity:** a finding whose Action only documents the zero-value contract is Low.
 
 **Ownership:** a type that can be *constructed* invalid is here. A validly constructed value whose *methods* must be
 called in order (`Init` before `Run`) is smell-hunter's Temporal Coupling. The construct of the constant group itself
@@ -136,6 +140,8 @@ least, with the lock state of each.
 
 **Action:** `sync.Mutex` / `RWMutex`, `sync/atomic`, or channel ownership.
 
+**Severity:** a data race on state the server mutates per request is Critical.
+
 **Ownership:** data-race and synchronization *correctness* is here. security-hunter keeps goroutine creation a
 request can grow without a bound (Resource Exhaustion); check-then-act races on persistent state are reported by
 neither hunter; goroutine leaks and `-race` discipline in *tests* stay with test-hunter.
@@ -154,8 +160,9 @@ neither hunter; goroutine leaks and `-race` discipline in *tests* stay with test
   rejecting every value, when the code after the switch neither rejects nor deliberately falls back. Sealed
   interfaces (unexported method, finite set in the package) are not findings. `fmt`'s `handleMethods` switches on
   `error` and `Stringer` and returns `false` for everything else by design — not a finding. A switch that silently
-  yields a zero value the contract does not permit is High. **Ownership:** an arm that compensates for one
-  implementor of a contract type is solid-hunter's Broken Substitution; the missing-rejection question stays here.
+  yields a zero value the contract does not permit is High. **Action:** a `default` that rejects, or a deliberate
+  fallback. **Ownership:** an arm that compensates for one implementor of a contract type is solid-hunter's Broken
+  Substitution; the missing-rejection question stays here.
 
 ### Runtime Checks Promotable to Types — Go narrowing
 

@@ -38,13 +38,15 @@ proposal states which is being closed.
 ### Defensive Access — TypeScript forms
 
 `?.` and `??` on always-present values; `|| default` where the default was resolved at the construction boundary;
-`if (x)` on a non-optional value. `user?.name` where `user: User` is non-optional is not covered here. `user?.name`
-where `user?: User` but every caller passes one → Defensive Access; one finding per invariant, consumers cited as
-evidence.
+`if (x)` on an always-present value whose type is optional. `user?.name` where `user: User` is non-optional is not
+covered here. `user?.name` where `user?: User` but every caller passes one → Loose Optionality on the parameter, with
+the `?.` sites cited as evidence (one finding per invariant).
 
 ### Leaky Discriminated Unions — TypeScript forms
 
 - Parallel flag: `kind` alongside `isLeaf: boolean`
+- An `if` / `else` chain over the discriminant whose consumer must cover every variant; a `switch` over it is
+  delegated
 - Fields present on every variant, meaningful on some — missing `?: never` on the other variants
 
 ### Runtime Checks Promotable to Types — TypeScript forms
@@ -54,8 +56,7 @@ evidence.
 - Repeated inline `typeof` / `in` checks at several call sites instead of one reusable predicate
 - A validated value — `parseEmail()` returning `string` — travelling downstream as plain `string`: a brand produced
   only by the parser. Brands for plain identity (`UserId` with no validation boundary) are smell-hunter's Primitive
-  Obsession; a brand for a security-sensitive string (SQL, HTML, a path) is no hunter's finding;
-  security-hunter names it as a remedy
+  Obsession
 - Empty-check branches a `NonEmptyArray<T>` removes
 - `satisfies T` where an object literal is meant to conform but is unchecked — Low
 - `as const` on fixed configuration and lookup tables — **adoption only, at Low**, on values with no runtime guard.
