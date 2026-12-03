@@ -17,7 +17,8 @@ with its boundary files, and the non-request entry points.
 **Policy line.** Present only when repository instructions withdrew a pattern; quotes the instruction and names the
 category and sites it withdrew.
 
-**Evidence cells** follow each category's evidence bar in SKILL.md; this list gives only the form.
+**Evidence cells** follow each category's evidence bar in SKILL.md, or the language reference's for a form it adds or
+a one-language category; this list gives only the form.
 
 - **Kind** (Swallowed Errors) is one of `dropped`, `logged-only`, `defaulted`, `skipped`, `overridden`,
   `never-raised`.

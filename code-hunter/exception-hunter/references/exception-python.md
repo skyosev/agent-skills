@@ -1,6 +1,6 @@
 # Exception Hunter — Python reference
 
-Contents: Applicability · Generated-code and test-path eligibility · Language facts and version gates · Not a finding on these grounds alone — Python · Transport frameworks · Delegated to tools · Phase 2 — exception scans · Phase 4 — Python-specific evaluation
+Contents: Applicability · Generated-code and test-path eligibility · Language facts and version gates · Not a finding on these grounds alone — Python · Per-category Python content · Python-only category · Transport frameworks · Delegated to tools · Phase 2 — exception scans · Phase 4 — Python-specific evaluation
 
 ## Applicability
 
@@ -36,6 +36,12 @@ it.
   `except BaseException` do.
 - `ExceptionGroup`, `except*`, `add_note`, and `asyncio.TaskGroup`: 3.11.
 
+- A failure is an exception, and it carries a traceback. Python chains implicitly: an exception raised inside
+  `except` keeps the original as `__context__` and prints its traceback; `raise … from e` sets `__cause__`.
+- Cancellation: `asyncio.CancelledError` of the current task.
+- A thread target is a process boundary.
+- No message-event check: Python has no message-event form.
+
 ## Not a finding on these grounds alone — Python
 
 - **`suppress` of one named failure whose suppression is the intent** (`with suppress(FileNotFoundError):
@@ -44,13 +50,66 @@ it.
 - **Cancel and join of a child task** that this code cancelled itself (`task.cancel()`, then `await task`), when the
   join re-raises the current task's own cancellation (`if asyncio.current_task().cancelling(): raise`, 3.11+). `with
   suppress(CancelledError): await task` does not re-raise it, so it stays a finding.
+- **`raise … from None` with a reason.**
+- **`raise X` inside `except` without `from`**, unless a caller reads `__cause__`: only `__cause__` and the joining
+  sentence of the traceback differ.
+- **`e.errno`**: a documented code field.
+
+## Per-category Python content
+
+### Overbroad Handling — Python forms
+
+- Retry: Celery `autoretry_for=(Exception,)`; tenacity `@retry` with no `retry=`, whose default retries every
+  exception.
+- Action: `except` the expected class (`except KeyError`).
+
+### Broken Error Chains — Python forms
+
+- Routing rule 10 gives Broken Error Chains only the forms in the Applicability note (a stored error raised again
+  from its text, `from None` with no reason) and a Result object. A conversion inside `except` keeps `__context__`
+  (Not a finding).
+- Action: `raise … from e`; `logger.exception(…)` at the handling site.
+
+### Unmatchable Failures — Python forms
+
+- A domain failure raised as a builtin (`KeyError` for a missing order) that a caller catches together with the same
+  builtin from library code. Matches By `builtin type`.
+- A plain `except` of one exception class around `asyncio.TaskGroup` or another 3.11+ API that raises
+  `ExceptionGroup`: it never matches. Matches By `exception group`. Action: `except*`.
+- Action for the other forms: a specific exception class.
+
+### Poor Error Context — Python forms
+
+- The traceback names the step, so the only Missing value is `input`.
+- Action: name the input in the message, or `e.add_note(…)` then a bare `raise` at the layer that holds it (3.11+).
+
+### Panic and Exit Misuse — Python forms
+
+- Entry points, where an exit belongs: `__main__`, a `[project.scripts]` target, a CLI command function.
+
+## Python-only category
+
+### Orphaned Async Failures
+
+Async work started with no path for its failure to reach code that acts on it.
+
+**Signals:** a kept task or future that is never awaited or read; `executor.submit()` whose future's `.result()` /
+`.exception()` is never read; a `threading.Thread` target that can raise, with no path back to the spawner.
+
+**Not a finding:** a task kept in a set and drained by a supervisor that logs its failures.
+
+**Evidence bar:** the spawn site, and the search that found no await, result read, or supervisor. The Consequence
+cell names what is lost: the task's, future's, or thread's failure.
+
+**Action:** await it; keep the task and read its result; use `asyncio.TaskGroup` (3.11); for an intentional discard,
+a supervisor that logs.
 
 ## Transport frameworks
 
 - **FastAPI / Starlette**: `@app.exception_handler(…)` registers a mapping; `HTTPException` is mapped wherever it is
   raised on the request path. An unhandled exception becomes a 500 and the server logs it.
-- **Flask**: `@app.errorhandler(…)`.
-- **Django**: `Http404` and exception middleware.
+- **Flask**: `@app.errorhandler(…)`; `abort()` is mapped wherever it is raised on the request path.
+- **Django**: `Http404` is mapped wherever it is raised on the request path; exception middleware.
 - **DRF**: the `EXCEPTION_HANDLER` setting.
 - **Celery**: `autoretry_for` and `self.retry(…)` on tasks; a task is a non-request entry point.
 

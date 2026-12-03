@@ -12,8 +12,8 @@ whose caller then creates a second order, an `ErrOrderNotFound` that the transpo
 request input in a goroutine that a handler spawns. Goal: **every failure reaches
 code that acts on it, keeps the cause and the identity its readers need, and gets the status its kind calls for.**
 
-In this skill, an **exception** is any failure a callee reports: a Go `error` value, a Python exception, a TypeScript
-thrown value or promise rejection. Go panics are named panics.
+In this skill, an **exception** is any failure a callee reports, in the form each language reference's Language facts
+name. A panic is not an exception; it is named a panic.
 
 **Not covered (owned by other hunters):** nil dereferences (a result used before its error is checked included),
 zero-value traps, context misuse, races, exhaustiveness of a data variant set (a `default` arm that does nothing) (→
@@ -35,19 +35,20 @@ Hunter names are unsuffixed. A hunter not installed under that name is installed
 ## Quick Reference
 
 Category names are canonical: the heading here, in What to Hunt, and in the report are identical. Each language
-reference holds its scans, version gates, transport frameworks, and the classes it leaves to tools.
+reference holds its forms of each category, scans, version gates, transport frameworks, and the classes it leaves to
+tools.
 
 | Category | Core signal | Required evidence | Action |
 | -------- | ----------- | ----------------- | ------ |
 | Swallowed Errors | A received failure that no code acts on | The failure dropped, and what the caller gets instead | Propagate, or recover with a stated reason |
 | Orphaned Async Failures | Async work whose failure has no observer | The spawn site, and that no await, result read, or handler exists | Await, keep and read the task or future, or use a group |
 | Overbroad Handling | A handler that acts on failures it was not written for | The expected failure, and one other failure that reaches the handler | Narrow the catch to the expected failure; let the rest propagate |
-| Broken Error Chains | Wrapping or reporting that drops the cause, stack, or traceback | What is lost | `%w`, `Unwrap`, `{ cause }`, `from`, `logger.exception` |
-| Unmatchable Failures | A caller must tell a failure apart and cannot, except by text or a wrong type | The consumer and how it matches | Sentinel or typed failure; `errors.Is` / `errors.As`; a specific exception class |
+| Broken Error Chains | Wrapping or reporting that drops the cause, stack, or traceback | What is lost | Keep the cause, stack, or traceback in the wrap and the log call |
+| Unmatchable Failures | A caller must tell a failure apart and cannot, except by text or a wrong type | The consumer and how it matches | A sentinel, type, or class the caller matches by identity |
 | Untranslated Boundary Errors | A failure crosses a layer in the wrong vocabulary | Direction, the failure, the boundary; for `outward`, the status produced and the status its kind calls for | Translate in the adapter; map at the transport boundary |
 | Double Handling | One failure handled at more than one layer | Both handling sites | Log at the boundary or return; not both |
 | Poor Error Context | The final message cannot name the failing step or input | The missing step or input, and who holds it | Add the operation and the identifying input once, at the layer that holds it |
-| Panic and Exit Misuse | A panic or process exit for a failure that external input or the environment can cause | The entry point that reaches it, and what recovers it | Return an error; keep panic for violated internal invariants |
+| Panic and Exit Misuse | A panic or process exit for a failure that external input or the environment can cause | The entry point that reaches it, and what recovers it | Return an error; panic only on violated internal invariants; exit only from the entry point |
 
 ## Core Principles
 
@@ -61,16 +62,16 @@ reference holds its scans, version gates, transport frameworks, and the classes 
 5. **Translate at the edges.** The adapter translates external failures; the transport boundary maps domain failures
    to statuses; nothing in between decides either. One exception: a transport error raised in a unit that only the
    request path reaches (Untranslated Boundary Errors).
-6. **Respect the language.** Go errors are values that wrap with `%w` and match with `errors.Is` / `errors.As`. Python
-   chains implicitly. TypeScript chains only through `cause`. Severity follows what the language actually loses.
+6. **Respect the language.** Each language reference states how its failures wrap, chain, and match. Severity follows
+   what the language actually loses.
 
 ## Terms
 
-- **Handler** — code that receives a failure: an `except` / `catch` block, a `.catch()` callback, an
-  `if err != nil` block, a `recover()` call, a framework error handler.
-- **Expected failure** — the failure a handler was written for. Evidence, in order: the narrow type it names
-  (`except KeyError`, `errors.Is(err, sql.ErrNoRows)`), the value it maps the failure to (`None` that callers read as
-  not-found), a comment, the function's name (`find_or_create`).
+- **Handler** — code that receives a failure: a catch block or callback, an error check, a panic recovery, a
+  framework error handler.
+- **Expected failure** — the failure a handler was written for. Evidence, in order: the narrow type it names, the
+  value it maps the failure to (an empty value that callers read as not-found), a comment, the function's name
+  (`find_or_create`).
 - **Adapter** — a unit that calls an external library's operations (opens the session, runs the query, sends the
   request) for the rest of the code. It is the adapter for the calls it makes, and translating their failures is its
   job. A library can have several (an order repository and a user repository). A unit that matches a failure from a
@@ -80,41 +81,42 @@ reference holds its scans, version gates, transport frameworks, and the classes 
   layer).
 - **Transport boundary** — code that turns a result into a protocol response: an HTTP handler, middleware, or
   registered exception handler; a gRPC method or interceptor; a queue consumer's ack or nack; a CLI's exit code.
-- **Process boundary** — where a failure has no caller to go to: `main`, a goroutine's top function, a thread target,
-  a worker loop, a task runner.
+- **Process boundary** — where a failure has no caller to go to: the program's entry function, the top function of
+  work it spawns, a worker loop, a task runner.
 - **Write path** — code whose failure leaves persisted or sent state wrong: a DB write or commit, a file write or
   close, a message publish, a payment or e-mail call.
 - **Message event** — a Sentry event with a message and no stack trace or exception, so Sentry groups it by message.
   Sentry groups an event by its stack trace first, then by exception type and value, and by message only when
   neither exists; the message fallback uses the text without its parameters when it has them (Sentry event-grouping
-  docs). TypeScript: `Sentry.captureMessage` with `@sentry/*` and no `attachStacktrace: true`. Go and Python have no
-  message-event check.
-- **Cancellation** — a stop the caller asked for, not a failure: Go `context.Canceled`, and `DeadlineExceeded` from a
-  deadline the caller set (the incoming request's context); Python `asyncio.CancelledError` of the current task;
-  TypeScript `AbortError` / `signal.aborted`; an HTTP client disconnect. A timeout this code sets for its own
-  outbound call is a failure, not a cancellation.
+  docs). Each language reference names its message-event form, or says it has none.
+- **Cancellation** — a stop the caller asked for, not a failure: the caller's cancel of the current work, a deadline
+  the caller set (the incoming request's), an HTTP client disconnect; each language reference names its forms. A
+  timeout this code sets for its own outbound call is a failure, not a cancellation.
 - **Target scope** — the files a finding may anchor at; every other file is read as context (Phase 1 step 4, Two
   surfaces).
 
 ## What to Hunt
 
+A category that more than one language has is stated here in terms every language shares: definition, signals,
+evidence bar, Severity, and Ownership. Its forms in each language — the syntax that signals it, its Action, an
+evidence or Severity rule a form fixes — are in that language reference's per-category content, Not-a-finding list,
+and Applicability note. A one-language category points to its reference for its signals, Not-a-finding cases,
+evidence bar, and Action.
+
 ### Swallowed Errors
 
-A failure the code received — a caught exception, a non-nil `err`, a rejected promise — and then neither handled,
-propagated, nor reported. The caller gets a success-shaped result.
+A failure the code received — caught, checked, or rejected — and then neither handled, propagated, nor reported. The
+caller gets a success-shaped result.
 
 **Kinds** (the report's Kind column):
 
-- `dropped` — nothing happens: `with suppress(Exception)`, `.catch(() => {})`, a Go `err` that is checked and then
-  used on no branch.
+- `dropped` — nothing happens.
 - `logged-only` — logged, then the code continues as on success.
-- `defaulted` — replaced by `None`, `[]`, `{}`, `0`, `false`, or a zero value.
-- `skipped` — `continue` in a loop; only the first of several collected errors returned; `gather(...,
-  return_exceptions=True)` or `Promise.allSettled` whose failures are never read; Go `scanner.Err()` not read after
-  the loop.
-- `overridden` — a later statement replaces it: a named `err` result overwritten in a `defer`; `recover()` whose
-  value is discarded.
-- `never-raised` — an error built and never thrown: `new Error("x");` as a statement.
+- `defaulted` — replaced by an empty, false, or zero value.
+- `skipped` — `continue` in a loop; only the first of several collected errors returned; collected results whose
+  failures are never read; a form the language reference adds.
+- `overridden` — a later statement replaces it, or a panic recovery discards it.
+- `never-raised` — an error built and never raised.
 
 **Signals:** the kinds above; each language reference's scans carry the markers.
 
@@ -125,43 +127,27 @@ propagated, nor reported. The caller gets a success-shaped result.
   It is a finding on a write path whatever the comment says, and with no comment.
 - A degraded fallback that logs at warn level and says why in a comment (a stale cache served while the origin is
   down).
-- Loop termination by contract: `io.EOF`, `StopIteration`, `StopAsyncIteration`.
-- `contextlib.suppress(FileNotFoundError)` around a delete-if-exists, and other single, named failures whose
-  suppression is the intent.
+- Loop termination by contract, in the forms the language reference names.
+- A single, named failure whose suppression is the intent (a delete-if-exists).
 - A process-boundary catch-all that logs once and continues the loop with the next independent item (a queue
   consumer that nacks the message).
-- `CancelledError` caught while joining a task this code cancelled itself (`task.cancel()`, then `await task`), when
-  the join still re-raises the current task's own cancellation (`if asyncio.current_task().cancelling(): raise`,
-  3.11+). `with suppress(CancelledError): await task` also swallows a cancellation of the current task that arrives
-  during the join, so it is a finding.
 
 **Evidence bar:** the Failure Dropped cell names the callee and the failure it can report. For `defaulted`, it also
-names what the caller does with the default (`None` → caller creates a new order). For a justifying comment, it names
-the code that confirms or contradicts it.
+names what the caller does with the default (the empty value → the caller creates a new order). For a justifying
+comment, it names the code that confirms or contradicts it.
 
 **Action:** propagate; or recover with a comment that states why the failure is safe.
 
-**Ownership:** suppressing the current task's own cancellation (`CancelledError` caught and not re-raised) is here: it
-breaks the caller's cancellation. A Go `return nil, nil` with no error received is not here: it is an absence contract
-(doc-hunter's Undocumented Contracts; a nil dereference that follows is invariant-hunter's Nil Pointer Risks). A `return
-nil, nil` in one implementor of an interface whose contract promises a value or an error is solid-hunter's Broken
-Substitution.
+**Ownership:** suppressing the current task's own cancellation (caught and not re-raised) is here: it breaks the
+caller's cancellation. A return of neither a value nor a failure, with no failure received, is not here: it is an
+absence contract (doc-hunter's Undocumented Contracts; a nil dereference that follows is invariant-hunter's Nil Pointer
+Risks). The same return in one implementor of a contract type that promises a value or a failure is solid-hunter's
+Broken Substitution.
 
 ### Orphaned Async Failures
 
-Async work started with no path for its failure to reach code that acts on it.
-
-**Signals** (Python): a kept task or future that is never awaited or read; `executor.submit()` whose future's
-`.result()` / `.exception()` is never read; a `threading.Thread` target that can raise, with no path back to the
-spawner.
-
-**Not a finding:** a task kept in a set and drained by a supervisor that logs its failures.
-
-**Evidence bar:** the spawn site, and the search that found no await, result read, or supervisor. The Consequence
-cell names what is lost: the task's, future's, or thread's failure.
-
-**Action:** await it; keep the task and read its result; use `asyncio.TaskGroup`; for an intentional discard, a
-supervisor that logs.
+Async work started with no path for its failure to reach code that acts on it. Signals, Not-a-finding cases,
+evidence bar, and Action: `references/exception-python.md`.
 
 ### Overbroad Handling
 
@@ -169,14 +155,13 @@ A handler written for one failure that also catches others and treats them the s
 
 **Signals:**
 
-- A catch-all mapped to one meaning: `except Exception: return None` where `None` means not-found; Go
-  `if err != nil { return nil, ErrNotFound }` with no `errors.Is(err, sql.ErrNoRows)`; `catch { return null }` in a
-  `findById`. A lost connection becomes a missing record.
+- A catch-all mapped to one meaning, such as a not-found value or failure: a lost connection becomes a missing
+  record.
 - A `try` body with several calls whose failures need different handling, under one handler. The line count is not
   evidence.
-- A retry that catches failures it cannot fix by retrying: `autoretry_for=(Exception,)`, tenacity `@retry` with no
-  `retry=` (its default retries every exception), `retryIf: () => true`, a retry around a non-idempotent write.
-  Attempt limits, backoff, and jitter are not judged.
+- A retry that catches failures it cannot fix by retrying: one with no failure filter, or a filter that accepts every
+  failure (the language reference names its forms, and a library default where one applies); a retry around a
+  non-idempotent write. Attempt limits, backoff, and jitter are not judged.
 - A cancellation (Terms; a deadline counts only when the caller set it) logged at error level. No other log-level
   choice is judged.
 
@@ -184,9 +169,8 @@ A handler written for one failure that also catches others and treats them the s
 
 - A catch-all at a transport or process boundary that logs once and converts to a 500, a nack, or an exit code. A
   cancellation it logs at error level is still a finding (routing rule 6).
-- A catch-all inside the adapter that translates every failure into the adapter's own failure and keeps the cause
-  (`except Exception as e: raise RepositoryError(…) from e`). It claims no narrower meaning; the same handler raising
-  `OrderNotFound` is a finding.
+- A catch-all inside the adapter that translates every failure into the adapter's own failure and keeps the cause.
+  It claims no narrower meaning; the same handler raising a not-found failure is a finding.
 - A `try` body whose failures all need the same handling.
 - A retry around an idempotent call whose every failure the code shows is transient.
 
@@ -195,7 +179,7 @@ type, the mapped value, a comment, or the name). With none, it is not Overbroad 
 The Also Catches cell names one other failure that reaches the handler: a statement in the `try` body, or a failure
 the callee documents or returns.
 
-**Action:** narrow the handler to the expected failure (`except KeyError`, `errors.Is`, `instanceof`); let every other
+**Action:** narrow the handler to the expected failure, by the match the language reference names; let every other
 failure propagate; classify before retrying.
 
 **Ownership:** a handler with no expected failure that drops everything is Swallowed Errors (within-skill routing).
@@ -207,30 +191,21 @@ converted, or reported.
 
 **Signals:**
 
-- Go: a custom error type that wraps another error and has no `Unwrap()`; `errors.New(err.Error())`.
-- Python: `raise X(str(e))` outside the `except` block that caught `e` (a stored error raised later); `raise X from
-  None` with no reason.
-- TypeScript: a custom error class whose constructor does not pass `options` to `super`, when a call site passes
-  `{ cause }` to it; `console.error(e.message)` / `logger.error(e.message)` at the handling site (stack and cause
-  dropped).
-- Every language: a failure converted into a Result or error object without its cause
-  (`catch (e) { return err(new AppError("Database error")) }`).
+- A custom error type that receives the failure it wraps and does not hand it on to the language's chain
+- A new failure built from the old one's message text
+- A failure converted into a Result or error object without its cause
+- A form the language reference adds
 
-**Not a finding:**
-
-- `raise … from None` with a reason.
-- Python `raise X` inside `except` without `from`, unless a caller reads `__cause__`. Python keeps the original as
-  `__context__` and prints its traceback; only `__cause__` and the joining sentence differ.
-- A custom error class that drops `options` while no call site passes `{ cause }` to it.
+**Not a finding:** a custom error type that drops a cause no call site passes to it.
 
 **Evidence bar:** the Lost cell names what is gone (`cause`, `stack`, `traceback`).
 
-**Action:** `%w`; implement `Unwrap`; forward `options` to `super`; `raise … from e`; log the error itself, not its
-message.
+**Action:** keep the cause in the wrap or the custom type, in the form the language reference names; log the error
+itself, not its message.
 
-**Ownership:** wrapping-message *redundancy* (`fmt.Errorf("error: %w", err)`, a wrap at every layer) is slop-hunter's
-Unnecessary Error Wrapping. Matching (`==`, string comparison) is Unmatchable Failures. The three compose: wrap with
-the cause, wrap once, match by identity.
+**Ownership:** wrapping-message *redundancy* (a wrap whose words add nothing, a wrap at every layer) is slop-hunter's
+Unnecessary Error Wrapping. How a caller matches the failure is Unmatchable Failures. The three compose: wrap with the
+cause, wrap once, match by identity.
 
 ### Unmatchable Failures
 
@@ -239,48 +214,38 @@ identity check that wrapping breaks.
 
 **Signals:**
 
-- Matching by text: Go `err.Error() == "…"`, `strings.Contains(err.Error(), …)`; Python `"duplicate" in str(e)`,
-  `e.args[0] == …`; TypeScript `e.message.includes(…)`, `e.message === …`.
-- Go success that looks like failure, with no consumer needed (every `err != nil` check is one): a nil sentinel
-  (`var ErrX error`, never set, so `return ErrX` reports success).
-- Go `var ErrX = "…"` (a string): callers can match it only as text, so it is consumer-gated like any text match.
-  `var ErrX = fmt.Errorf("…")` with no `%w` is a valid sentinel: `==` and `errors.Is` match it. Not a finding.
-- A generic failure (`raise Exception(…)`, `throw new Error(…)`, an inline `errors.New(…)`) at a site whose caller
-  must branch on its kind.
-- Python: a domain failure raised as a builtin (`KeyError` for a missing order) that a caller catches together with the
-  same builtin from library code; a plain `except ValueError` around `asyncio.TaskGroup` or a 3.11+ API that raises
-  `ExceptionGroup` (it never matches; `except*` does).
+- Matching by message text
+- A generic failure at a site whose caller must branch on its kind
+- A form the language reference adds
 
 **Not a finding:**
 
-- A documented code field: Node `err.code === 'ENOENT'`, Python `e.errno`, gRPC `status.Code(err)`, an HTTP status on a
-  response error. Matching a library's code outside its adapter is Untranslated Boundary Errors.
+- A documented code field (an OS error code, an RPC status code, an HTTP status on a response error; the language
+  reference names its forms). Matching a library's code outside its adapter is Untranslated Boundary Errors.
 - A generic failure that no caller branches on. Not every failure needs a class.
 
 **Evidence bar:** the Consumer cell names the caller that branches on the failure, or the boundary that cannot map it
-and so returns 500. No consumer → no finding. For a nil sentinel, the Consumer cell names one `err != nil` check
-that gets the wrong answer. Location is the consumer's match site; a nil sentinel is filed at the failure site's `return` and cites one consumer. Only the Location must be in the target scope; the
-other site is read as context.
+and so returns 500. No consumer → no finding. Location is the consumer's match site. A form the language reference
+adds states its own evidence and Location. Only the Location must be in the target scope; the other site is read as
+context.
 
-**Action:** a sentinel (`errors.New`) or a typed error with `errors.Is` / `errors.As` (`errors.AsType` from Go 1.26); a
-specific exception class; `except*` for exception groups; Go: initialize the sentinel with `errors.New`.
+**Action:** an identity the caller matches — a sentinel, a type, or a class — in the form the language reference
+names.
 
 **Ownership:** documenting which failures callers match is doc-hunter's Undocumented Contracts; doc-hunter reports it
-only when the design is sound. A sibling hand-rolling an `errors.Unwrap` walk is simplicity-hunter's Reinvented
+only when the design is sound. A sibling hand-rolling a walk of the cause chain is simplicity-hunter's Reinvented
 Primitives. Base classes and an `Error` suffix with no consumer are style, never a finding here.
 
 ### Untranslated Boundary Errors
 
 A failure crosses a layer in the vocabulary of the wrong layer. Two directions (the report's Direction column):
 
-- `inward` — an external library's failure, type, or code is caught or matched outside its adapter: `except
-  IntegrityError` in a service, `errors.Is(err, pgx.ErrNoRows)` in a handler, `err.code === 'P2025'` in a route.
+- `inward` — an external library's failure, type, or code is caught or matched outside its adapter.
 - `outward` — the transport boundary maps a failure to the wrong status, or a non-transport unit decides the status:
   - an expected domain failure reaching the generic 500 (NotFound → 500);
-  - every failure mapped to one 4xx (`catch { res.status(400) }`), which hides real 500s;
-  - gRPC `codes.Internal` (or `Unknown`) for a not-found or invalid-argument failure;
-  - a transport error (FastAPI `HTTPException`, Django `Http404`, NestJS `HttpException` and its subclasses, tRPC
-    `TRPCError`, a Go function returning `http.Status*` values) raised in a unit that a non-request entry point (a
+  - every failure mapped to one 4xx, which hides real 500s;
+  - gRPC `Internal` (or `Unknown`) for a not-found or invalid-argument failure;
+  - a transport error (the language reference lists its forms) raised in a unit that a non-request entry point (a
     worker, a CLI command, a scheduled job) also reaches. The worker or CLI gets an HTTP error it cannot map.
 
 **Not a finding:**
@@ -288,9 +253,8 @@ A failure crosses a layer in the vocabulary of the wrong layer. Two directions (
 - Matching inside the adapter. That is the adapter's job.
 - A library that no unit wraps for others: each caller is the adapter for its own calls (Terms). The skill does
   not ask to create layers.
-- A transport error raised on the request path in a unit that no non-request entry point reaches. FastAPI,
-  Starlette, Django, and NestJS map it wherever it is raised, and a Go handler passes a returned `http.Status*`
-  through, so no repository policy is needed to allow it.
+- A transport error raised on the request path in a unit that no non-request entry point reaches. The language
+  reference's Transport frameworks say how the request path maps it, so no repository policy is needed to allow it.
 - A status choice the kind leaves open (400 or 422 for invalid input, 401 or 403 at the edge between them) that
   follows the convention of the project's other handlers.
 
@@ -305,7 +269,7 @@ the transport boundary only (one registered handler or one mapping function).
 
 **Ownership:** an import edge from a domain unit to an in-repo infrastructure unit is boundary-hunter's Dependency
 Direction Violations. An external type in an inward unit's exported signature is boundary-hunter's External Type
-Leaks. Internal detail in an error response body (stack, SQL, path, `err.Error()` sent to the client) is
+Leaks. Internal detail in an error response body (stack, SQL, path, the failure's message sent to the client) is
 security-hunter's. Error-response shape and `Content-Type` are not judged. Here: the failure's translation and its
 status.
 
@@ -315,16 +279,16 @@ One failure handled at more than one layer, so it is logged several times or cau
 
 **Signals:**
 
-- Log and propagate: `log.Printf(…, err); return err`; `logger.exception(…); raise`; `console.error(e); throw e`.
+- Log and propagate: the handler logs the failure, then returns or raises it.
 
 **Not a finding:**
 
 - A log line that records a different event: a retry attempt at debug or warn level, a degraded fallback.
-- A log at a process boundary where returning is impossible (a goroutine's top function, a thread target).
+- A log at a process boundary (Terms), where returning is impossible.
 
 **Evidence bar:** the First Handling and Second Handling cells. For log-and-propagate, the second site is the layer
-that logs the same failure again: the boundary handler, or the framework's documented default (Uvicorn logs an
-unhandled exception; Go `net/http` does not log a returned error, because handlers return none).
+that logs the same failure again: the boundary handler, or the framework's documented default where the language
+reference's Transport frameworks state one.
 
 **Action:** return (with context) or log at the boundary; not both.
 
@@ -337,69 +301,59 @@ tracker needs fixed text.
 
 **Signals:**
 
-- A message that names no input: `errors.New("failed to parse")`, `raise ValueError("invalid input")`,
-  `throw new Error("invalid")`.
+- A message that names no input.
 - Two return sites in one function or module with the same message text.
-- A message event (Terms) whose message is interpolated: ``Sentry.captureMessage(`job ${id} failed`)``. Under default message grouping, interpolated ids can split one
-  failure into many Sentry issues. A fingerprint set where the code shows it (the call's scope, a `before_send` in
-  the init) overrides that grouping: not a finding. Grouping rules configured in Sentry itself are not checked.
+- A message event (Terms) whose message is interpolated. Under default message grouping, interpolated ids can split
+  one failure into many Sentry issues. A fingerprint the code sets overrides that grouping: not a finding (the
+  language reference names where the code sets one). Grouping rules configured in Sentry itself are not checked.
 
 **Not a finding:**
 
-- A fixed message whose callers on the path add the input (a sentinel or `errors.New("record not found")` that the
-  caller wraps with the id). The context belongs at the layer that holds it, and that layer supplies it.
-- A wrap that would repeat what the inner error says: `*os.PathError` names the operation and the path.
-- An error that must stay unwrapped by contract: `io.EOF` from an `io.Reader`.
-- A missing step in Python and TypeScript: the traceback or stack names it. There, `input` and `fixed text` (a
-  message event) are the only Missing values.
-- Interpolated values in an error value (`fmt.Errorf("load %s: %w", id, err)`): Sentry groups those by stack.
+- A fixed message whose callers on the path add the input (a sentinel that the caller wraps with the id). The context
+  belongs at the layer that holds it, and that layer supplies it.
+- A wrap that would repeat what the inner failure already says.
+- A failure that must stay unwrapped by contract, in the forms the language reference names.
+- A missing step, where the language's failures carry a stack or traceback that names it. Each language reference
+  lists the Missing values it uses.
+- Interpolated values in an error value: Sentry groups those by stack.
 
 **Evidence bar:** the Missing cell names what is missing (`input`, `step`, `distinct text`, `fixed text`) and who holds
 it (the caller's variable). For a message event, the Scope's Tracker line.
 
-**Action:** add the operation and the identifying input once, at the layer that holds it
-(`fmt.Errorf("load order %s: %w", id, err)`; Python 3.11+ `e.add_note(…)` then a bare `raise`; a custom error with the
-field a reader uses); for a message event, fixed text with the values in `extra`.
+**Action:** add the operation and the identifying input once, at the layer that holds it, in the form the language
+reference names, or as a field of a custom error that a reader uses; for a message event, fixed text with the values
+as event data.
 
-**Ownership:** words that add nothing (`fmt.Errorf("error: %w", err)`, `"failed to X: failed to Y"`) are slop-hunter's
+**Ownership:** words that add nothing (a wrap that only says "error", `"failed to X: failed to Y"`) are slop-hunter's
 Unnecessary Error Wrapping. Here: information that is missing.
 
 ### Panic and Exit Misuse
 
-A panic or process exit for a failure that external input or the environment can cause, or a `recover` used to carry
-on.
+A panic or process exit for a failure that external input or the environment can cause, or a panic recovery used to
+carry on.
 
 **Signals:**
 
-- Go: `panic` on input validation or an I/O, DB, or network failure; `panic` in library code on a failure that a
-  caller's input can cause; a `Must*` helper on runtime input; `recover` that continues normal execution; a panic in a
-  goroutine that a handler spawns, with no `recover` in it; a `recover` in HTTP middleware that does not re-panic
-  `http.ErrAbortHandler` (net/http uses that panic to abort a response on purpose; swallowing it logs a false panic and
-  writes to an aborted response).
-- Python: `sys.exit` / `os._exit` outside the entry point (`__main__`, a `[project.scripts]` target, a CLI command
-  function).
+- A panic for a failure that external input or the environment can cause: input validation; an I/O, DB, or network
+  failure; library code on a caller's input
+- A panic recovery that continues normal execution
+- A panic in spawned work with no recovery in it
+- A process exit outside the entry point
+- A form the language reference adds
 
-**Not a finding:**
+**Not a finding:** a not-implemented panic or throw in an implementor: solid-hunter's Broken Substitution.
 
-- `recover` at the top of a goroutine or in request middleware that turns a panic into an error response.
-- `panic` in `init()` or a constructor when repository instructions endorse it (cite the policy). It is a finding when
-  external input reaches it, whatever the policy.
-- `Must*` on a compile-time constant (`regexp.MustCompile("^a+$")`).
-- `default: panic("unreachable")` on a sealed type switch.
-- A not-implemented panic or throw in an implementor: solid-hunter's Broken Substitution.
+**Evidence bar:** the Reachable From cell names the entry point (a handler, an exported function, an initializer) or
+`internal only`. The Recovered By cell names the recovery between the panic and the process boundary, or `none`,
+including one the transport framework performs; the language reference names those, and when a panic is therefore
+Critical.
 
-**Evidence bar:** the Reachable From cell names the entry point (a handler, an exported function, `init`) or
-`internal only`. The Recovered By cell names the `recover` between the panic and the process boundary, or `none`.
-`net/http` recovers handler panics on the serving goroutine (it logs `http: panic serving` and drops the connection),
-so a panic is Critical only on a goroutine the handler spawns, or under a server with no built-in recovery (gRPC
-without a recovery interceptor, a custom listener).
-
-**Action:** return an error for anything external callers reach; keep `panic` for unreachable code and violated
-internal invariants, with a message that names what was found; limit `recover` to goroutine tops and request
+**Action:** return an error for anything external callers reach; keep a panic for unreachable code and violated
+internal invariants, with a message that names what was found; recover only at the top of spawned work and in request
 middleware; exit only from the entry point.
 
-**Ownership:** `init()` that can fail is smell-hunter's `init()` Abuse; the panic inside it is here only when external
-input reaches it.
+**Ownership:** an initializer that can fail is smell-hunter's `init()` Abuse; the panic inside it is here only when
+external input reaches it.
 
 ### Within-skill routing
 
@@ -407,9 +361,9 @@ One site, one finding. The rules, in order:
 
 1. **Expected failure decides Overbroad vs Swallowed.** A handler with an expected failure (Terms) that also
    catches others → Overbroad Handling. A handler with none that drops the failure → Swallowed Errors.
-   `except Exception: return None` in `find_by_id` → Overbroad (`None` means not-found). The same line in `sync_all` →
-   Swallowed (`defaulted`). At a transport boundary, a catch-all that maps every failure to one 4xx
-   (`catch { res.status(400) }`) → Untranslated Boundary Errors (`outward`), whatever its expected failure.
+   A catch-all that returns the empty value in `find_by_id` → Overbroad (the empty value means not-found). The same
+   handler in `sync_all` → Swallowed (`defaulted`). At a transport boundary, a catch-all that maps every failure to
+   one 4xx → Untranslated Boundary Errors (`outward`), whatever its expected failure.
 2. **Log then default is Swallowed.** A handler that logs and returns a default is `logged-only` or `defaulted`, never
    Double Handling. Double Handling needs the failure to propagate after the log.
 3. **External identity outside the adapter is Untranslated, unless the handler is also wrong.** An external library's failure matched by text or code
@@ -421,21 +375,21 @@ One site, one finding. The rules, in order:
    when it is otherwise correct.
 4. **A dropped cause or stack wins over Poor Error Context.** A wrap that drops the cause and names no input →
    Broken Error Chains; the Action also adds the input.
-5. **Go goroutines.** A goroutine body that drops an error it received → Swallowed Errors. A panic in a spawned
-   goroutine → Panic and Exit Misuse.
+5. **Spawned work.** A spawned function that drops a failure it received → Swallowed Errors. A panic in spawned work
+   → Panic and Exit Misuse.
 6. **Cancellation** (Terms: the current task's own, or the caller's deadline). Caught and not re-raised →
    Swallowed Errors. Logged at error level, then propagated or handled → Overbroad Handling.
 7. **A justifying comment** is judged with its site, in the category of the site. It is never a separate finding.
-8. **A log call that drops the stack** (`logger.error(e.message)`), or a message event with an interpolated message
-   (``Sentry.captureMessage(`job ${id} failed`)``), in a handler that is a Swallowed Errors or Double Handling finding →
-   that category; its Action also logs the error with its stack, which also ends the message event. Broken Error Chains
-   or Poor Error Context takes the log call only when the handler is otherwise correct.
-9. **A `recover()` that carries on.** Its value discarded (`defer func() { recover() }()`) → Swallowed Errors
-    (`overridden`). Its value read, then normal execution continues → Panic and Exit Misuse.
-10. **A catch-all that converts every failure into one narrower failure without its cause** (`catch (e) { throw new
-    NotFoundError(id) }`, `return err(new NotFound())`) → Overbroad Handling; its Action also keeps the cause. Broken
-    Error Chains takes the conversion only when the catch claims no narrower meaning (an adapter catch-all that raises
-    the adapter's own failure), in Python and for Result objects.
+8. **A log call that drops the stack**, or a message event with an interpolated message, in a handler that is a
+   Swallowed Errors or Double Handling finding → that category; its Action also logs the error with its stack, which
+   also ends the message event. Broken Error Chains or Poor Error Context takes the log call only when the handler is
+   otherwise correct.
+9. **A panic recovery that carries on.** Its value discarded → Swallowed Errors (`overridden`). Its value read, then
+   normal execution continues → Panic and Exit Misuse.
+10. **A catch-all that converts every failure into one narrower failure without its cause** → Overbroad Handling; its
+    Action also keeps the cause. Broken Error Chains takes the conversion only when the catch claims no narrower
+    meaning (an adapter catch-all that raises or returns the adapter's own failure), in the forms the language
+    reference names.
 
 ## Applicability
 
@@ -458,17 +412,16 @@ Every finding carries **both**. They answer different questions and routinely di
 
 - **Critical** — the finding names the triggering failure, the wrong outcome (data loss; corrupted or duplicated state;
   success reported for a failed write; a process crash from external input), and why nothing contains it. Examples:
-  `defer f.Close()` on a write path, or `with suppress(Exception):` around a write, whose caller reports success;
-  `except Exception: return None` in `find_order` whose caller creates a new order on `None`, so a DB outage creates
-  duplicates; a panic on request input in a goroutine the handler spawns.
+  a broad suppression around a write whose caller reports success; a catch-all that returns the empty value in
+  `find_order`, whose caller creates a new order on it, so a DB outage creates duplicates; a panic from request input
+  that no recovery contains.
 - **High** — a silent wrong result or a wrong status awaiting the first failure: a read path that swallows a failure
-  and returns empty; any error mapped to not-found or 404; a swallowed `CancelledError` (the task can no longer be
-  cancelled); an expected domain failure that reaches the generic 500; an Orphaned Async Failure off the write path; a
-  nil sentinel returned as `error`.
+  and returns empty; any error mapped to not-found or 404; a swallowed cancellation of the current task (the task can
+  no longer be cancelled); an expected domain failure that reaches the generic 500; an Orphaned Async Failure off the
+  write path; a form the language reference marks High.
 - **Medium** — the failure is handled correctly, and diagnosing it costs more than it should: a cause, stack, or
-  traceback lost (`errors.New(err.Error())`, `logger.error(e.message)`); a failure logged twice; a
-  message with no input crossing a module boundary; an untranslated external failure with correct behavior today; a
-  transport error raised in a unit that a worker or CLI also reaches.
+  traceback lost; a failure logged twice; a message with no input crossing a module boundary; an untranslated
+  external failure with correct behavior today; a transport error raised in a unit that a worker or CLI also reaches.
 - **Low** — hygiene: a cancellation logged at error level; an interpolated message event.
 
 Critical needs the caller's behavior. A caller outside the target scope is read as context; when it cannot be found,
@@ -566,9 +519,8 @@ Contextual; never derived from occurrence count.
    reading.
 
 5. **Record the failure-handling context** per language (report-format.md says which Scope lines print):
-   - **Language versions** that gate a remedy or a consequence: the `go` directive in `go.mod`; `requires-python`
-     (or the lockfile's interpreter); tsconfig `target` and `lib`; the Node major from `engines.node` or `.nvmrc`,
-     else `unknown`. A remedy is proposed only when the recorded version supports it (each reference's version gates).
+   - **Language versions** that gate a remedy or a consequence, from the sources each reference's version gates name;
+     a version that cannot be read is `unknown`. A remedy is proposed only when the recorded version supports it.
      With a version `unknown`, the Action names the version the remedy needs.
    - **Transport boundaries:** the transport frameworks and their boundary files (handlers, middleware, registered
      exception handlers; each reference's Transport frameworks section), and the non-request entry points (workers,
@@ -577,7 +529,7 @@ Contextual; never derived from occurrence count.
    - **Tracker:** the Sentry setup that decides message events (Terms), or none.
 
 6. **Read repository instructions** (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`) for a stated error policy: panic in
-   constructors or `init`, a named adapter layer, a sanctioned best-effort list. A stated policy is respected; one
+   constructors or initializers, a named adapter layer, a sanctioned best-effort list. A stated policy is respected; one
    that withdraws a pattern is named in the report's `Policy:` line. Only a panic policy has an override: a panic
    that external input reaches is a finding whatever the policy says (Panic and Exit Misuse).
 

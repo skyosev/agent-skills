@@ -1,6 +1,6 @@
 # Exception Hunter — TypeScript reference
 
-Contents: Applicability · Generated-code and test-path eligibility · Language facts and version gates · Not a finding on these grounds alone — TypeScript · Transport frameworks · Delegated to tools · Phase 2 — exception scans · Phase 4 — TypeScript-specific evaluation
+Contents: Applicability · Generated-code and test-path eligibility · Language facts and version gates · Not a finding on these grounds alone — TypeScript · Per-category TypeScript content · Transport frameworks · Delegated to tools · Phase 2 — exception scans · Phase 4 — TypeScript-specific evaluation
 
 ## Applicability
 
@@ -37,9 +37,42 @@ The versions are tsconfig `target` and `lib`, and the Node major from `engines.n
   the options argument, so the cause is still lost. With Node `unknown`, the Action says it needs 16.9.
 - `AggregateError`: ES2021.
 
+- A failure is a thrown value or a promise rejection; a thrown `Error` carries a stack. TypeScript chains only
+  through `cause`: a new error keeps the old one only when the call passes `{ cause }` and the class forwards its
+  options to `super`.
+- Cancellation: `AbortError`, `signal.aborted`.
+
 ## Not a finding on these grounds alone — TypeScript
 
 - **`err.code` of a Node system error** (`err.code === 'ENOENT'`): a documented code field, not text matching.
+
+## Per-category TypeScript content
+
+### Overbroad Handling — TypeScript forms
+
+- A catch-all that throws one narrower error (`catch (e) { throw new NotFoundError(id) }`) is Overbroad Handling by
+  routing rule 10; its Action also passes `{ cause: e }`.
+- Action: narrow with `instanceof` or a documented code field, and re-throw every other failure.
+
+### Broken Error Chains — TypeScript forms
+
+- Routing rule 10 gives Broken Error Chains only the Result form: an adapter catch-all that returns
+  `err(new AppError("…"))` without the cause. The throw form, a re-throw without `cause`, is in Delegated to tools.
+- Action: forward the options to `super` (`super(message, options)`); pass `{ cause }`; log the error itself, not
+  `e.message`.
+
+### Unmatchable Failures — TypeScript forms
+
+- Action: a specific error class, matched with `instanceof`.
+
+### Poor Error Context — TypeScript forms
+
+- The stack names the step, so the Missing values are `input`, and `fixed text` for a message event.
+- **Message event**: `Sentry.captureMessage` with an `@sentry/*` package and no `attachStacktrace: true` in
+  `Sentry.init`. A fingerprint the code sets — `scope.setFingerprint` in the call's scope, or a `beforeSend` in
+  `Sentry.init` — overrides message grouping: not a finding.
+- Action: name the input in the message, or set it as a field of a custom error; for a message event, fixed text with
+  the values in `extra`.
 
 ## Transport frameworks
 
@@ -47,7 +80,7 @@ The versions are tsconfig `target` and `lib`, and the Node major from `engines.n
 - **NestJS**: the global exception filter maps an `HttpException` thrown anywhere on the request path.
 - **Fastify**: `setErrorHandler`.
 - **Next.js**: route handlers.
-- **tRPC**: `TRPCError` carries the code.
+- **tRPC**: `TRPCError` carries the code and is mapped wherever it is thrown in a procedure.
 - **Hono**: `onError`.
 
 ## Delegated to tools

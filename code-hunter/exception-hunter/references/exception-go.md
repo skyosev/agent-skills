@@ -1,6 +1,6 @@
 # Exception Hunter — Go reference
 
-Contents: Applicability · Generated-code and test-path eligibility · Language facts and version gates · Not a finding on these grounds alone — Go · Transport frameworks · Delegated to tools · Phase 2 — exception scans · Phase 4 — Go-specific evaluation
+Contents: Applicability · Generated-code and test-path eligibility · Language facts and version gates · Not a finding on these grounds alone — Go · Per-category Go content · Transport frameworks · Delegated to tools · Phase 2 — exception scans · Phase 4 — Go-specific evaluation
 
 ## Applicability
 
@@ -34,6 +34,14 @@ The version is the `go` directive in `go.mod`. A remedy is proposed only when th
 - `errors.Join`, and several `%w` in one `fmt.Errorf`: Go 1.20.
 - `errors.AsType`: Go 1.26.
 
+- A failure is an `error` value a function returns. A `panic` is not one: this skill names it a panic. A Go error
+  carries no stack, so its message must name the step.
+- Errors wrap with `%w` and match with `errors.Is` / `errors.As`.
+- Cancellation: `context.Canceled`, and `context.DeadlineExceeded` from a deadline the caller set (the incoming
+  request's context).
+- Process boundaries: `main`, and a goroutine's top function.
+- No message-event check: Go has no message-event form.
+
 ## Not a finding on these grounds alone — Go
 
 - **`recover` at the top of a goroutine or in request middleware** that turns a panic into an error response.
@@ -41,12 +49,82 @@ The version is the `go` directive in `go.mod`. A remedy is proposed only when th
   *Is* a finding when external input reaches it, whatever the policy.
 - **A wrap that repeats `*os.PathError`** (`fmt.Errorf("open %s: %w", path, err)` around `os.Open(path)`): the inner
   error already names the operation and the path. The repeated words are slop-hunter's Unnecessary Error Wrapping.
+- **`io.EOF`**: loop termination by contract, and an `io.Reader` returns it unwrapped by contract.
+- **`var ErrX = fmt.Errorf("…")` with no `%w`**: a valid sentinel; `==` and `errors.Is` match it.
+- **`status.Code(err)` of a gRPC error**: a documented code field.
+- **`Must*` on a compile-time constant** (`regexp.MustCompile("^a+$")`).
+- **`default: panic("unreachable")` on a sealed type switch.**
+- **`return nil, nil` with no error received**: an absence contract, not Swallowed Errors (doc-hunter's Undocumented
+  Contracts; a nil dereference that follows is invariant-hunter's Nil Pointer Risks). In one implementor of an
+  interface whose contract promises a value or an error, it is solid-hunter's Broken Substitution.
+
+## Per-category Go content
+
+### Swallowed Errors — Go forms
+
+- `dropped`: an `err` checked and then used on no branch.
+- `defaulted`: a zero value returned after `err != nil` by a function with no `error` result.
+- `skipped`: `scanner.Err()` not read after the `Scan` loop.
+- `overridden`: a named `err` result overwritten in a `defer`; a `recover()` whose value is discarded
+  (`defer func() { recover() }()`, routing rule 9).
+- A goroutine body that drops an error it received (routing rule 5).
+
+### Overbroad Handling — Go forms
+
+- A catch-all mapped to not-found: `if err != nil { return nil, ErrNotFound }` with no `errors.Is(err, sql.ErrNoRows)`.
+- A retry wrapper that retries on any non-nil `err`.
+- Action: narrow with `errors.Is` / `errors.As` (`errors.AsType` from Go 1.26).
+
+### Broken Error Chains — Go forms
+
+- An adapter catch-all that receives `err` and returns its own failure without it
+  (`if err != nil { return ErrQuery }`): Lost `cause`. Routing rule 10 gives this returned error to Broken Error
+  Chains.
+- Action: wrap with `%w`; implement `Unwrap`.
+
+### Unmatchable Failures — Go forms
+
+- **Nil sentinel**: `var ErrX error`, never set, so `return ErrX` reports success. Success that looks like failure
+  needs no consumer: every `err != nil` check is one. Matches By `nil check`; the Consumer cell names one check that
+  gets the wrong answer; Location is the failure site's `return`. Severity High. Action: initialize the sentinel with
+  `errors.New`.
+- **String sentinel**: `var ErrX = "…"`. Callers can match it only as text, so it needs a consumer, like any text
+  match.
+- Action for the other forms: a sentinel (`errors.New`) or a typed error, matched with `errors.Is` / `errors.As`
+  (`errors.AsType` from Go 1.26).
+
+### Untranslated Boundary Errors — Go forms
+
+- Transport error: a function that returns `http.Status*` values, in a unit that a non-request entry point also
+  reaches.
+
+### Poor Error Context — Go forms
+
+- A Go error carries no stack, so the Missing values are `input`, `step`, and `distinct text` (two returns with the
+  same text in one function or module). Go has no message event, so `fixed text` never applies.
+- Action: `fmt.Errorf("load order %s: %w", id, err)` at the layer that holds the input.
+
+### Panic and Exit Misuse — Go forms
+
+Go covers panics and `recover`; an exit outside `main` and `init` is in Delegated to tools.
+
+- `panic` on input validation or on an I/O, DB, or network failure; `panic` in library code on a failure that a
+  caller's input can cause; a `Must*` helper on runtime input.
+- A `recover` that reads the panic value and continues normal execution (routing rule 9).
+- A panic in a goroutine that a handler spawns, with no `recover` in it (routing rule 5).
+- A `recover` in HTTP middleware that does not re-panic `http.ErrAbortHandler`: swallowing it logs a false panic and
+  writes to an aborted response.
+- Evidence: Reachable From names `init` when the panic runs at package initialization. `net/http` recovers handler
+  panics on the serving goroutine (it logs `http: panic serving` and drops the connection), so the Recovered By cell
+  names it there, and a panic is Critical only on a goroutine the handler spawns, or under a server with no built-in
+  recovery (gRPC without a recovery interceptor, a custom listener).
 
 ## Transport frameworks
 
 - **`net/http`**: a handler writes its status itself and returns no error, so `net/http` does not log a returned
   error. It recovers handler panics on the serving goroutine; `http.ErrAbortHandler` is a panic it uses on purpose to
-  abort a response, and a recovery middleware must re-panic it.
+  abort a response, and a recovery middleware must re-panic it. A handler writes a status that a function returns
+  straight to the response, so a function on the request path may return `http.Status*` values.
 - **gin**: `gin.Recovery()` recovers panics; `c.Error(err)` attaches an error for a middleware to map.
 - **echo**: `HTTPErrorHandler` maps every returned error to a response.
 - **gRPC**: `status.Error(codes.X, …)` sets the code. There is no built-in panic recovery: a recovery interceptor is
@@ -71,8 +149,9 @@ globs in `$EXCLUDE` approximate the authoritative marker.
 ```bash
 EXCLUDE='--glob !**/*_test.go --glob !**/vendor/** --glob !**/testdata/** --glob !**/*.pb.go --glob !**/*_gen.go --glob !**/*_generated.go'
 
-# Swallowed Errors (defaulted): values that do not return `err`, or a bare return, after err != nil (then read whether
-# the function has an error result); no `if` anchor, so the inline form `if _, err := f(); err != nil {` matches
+# Swallowed Errors (defaulted), and a failure returned without `err` (routing rule 10): values that do not return
+# `err`, or a bare return, after err != nil (then read whether the function has an error result); no `if` anchor, so
+# the inline form `if _, err := f(); err != nil {` matches
 rg -H -n -U --pcre2 '\berr\s*!=\s*nil\s*\{\s*return(\s+(?![^\n}]*\b[eE]rr)[^\n}]+)?\s*\}' --type go $EXCLUDE -- $GO_FILES
 # Swallowed Errors (logged-only) and Double Handling: a handler that logs first (then read whether it returns,
 # continues, or defaults)
@@ -111,8 +190,10 @@ values (reading, from the boundary pass).
 
 ## Phase 4 — Go-specific evaluation
 
-- For each return after `err != nil`: does the function have an `error` result? Yes → drop. No → does the caller
-  read the default as success (`defaulted`)?
+- For each return after `err != nil` that does not return `err`: with no `error` result, does the caller read the
+  default as success (`defaulted`)? With an `error` result and a failure of its own in place of `err` → routing rule
+  10 (Overbroad Handling, or Broken Error Chains with Lost `cause`). A nil error is in Delegated to tools; a bare
+  `return` of a named `err` → drop.
 - For each `for scanner.Scan()`: is `.Err()` read after the loop?
 - For each log-first handler: does it return the error (Double Handling), continue as on success (`logged-only`),
   return a default (`defaulted`, routing rule 2), or record a different event (not a finding)?
@@ -124,3 +205,5 @@ values (reading, from the boundary pass).
 - For each `recover` in HTTP middleware: does it re-panic `http.ErrAbortHandler`?
 - For each `StatusInternalServerError` / `codes.Internal` site and each boundary error mapping: which expected
   failures reach it?
+- For each function outside a handler that returns `http.Status*` values: does a non-request entry point reach its
+  unit?
