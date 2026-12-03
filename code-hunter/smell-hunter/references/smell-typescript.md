@@ -31,7 +31,9 @@ ineligible.
 
 Extract a named `interface` or `type`. Signature-only clumps become a parameter object type; clumps recurring across
 type definitions become a shared type used by intersection (`&`) or composition. React components with 4+ props that
-travel together across components are the same finding — extract the prop group into a named type.
+travel together across components are the same finding — extract the prop group into a named type. A wrapper that
+forwards its whole parameter list unchanged to one function copies that list: the copy is type-hunter's Duplicated
+Type Declarations (`...args: Parameters<typeof f>`), and the wrapper does not count as a second signature of a clump.
 
 ### Primitive Obsession — TypeScript remedies
 

@@ -431,9 +431,11 @@ every handler imports is High impact at Medium severity; a phantom parameter on 
 6. **Read the version gates** each loaded reference names. A gate the project does not meet removes the Action that
    needs it; the reference says what replaces it.
 
-**No toolchain step.** Run no type checker or linter. Linters report two narrow forms only — identical interfaces
-(golangci-lint `iface`) and an enum member compared with a raw literal (`@typescript-eslint/no-unsafe-enum-comparison`)
-— and none reports the rest of these categories.
+**No toolchain step.** Run no type checker or linter. Linters report four narrow forms only — identical interfaces in
+one package (golangci-lint `iface`), a mutex embedded in a struct (golangci-lint `embeddedstructfieldcheck` with
+`forbid-mutex: true`), a type parameter used once (`@typescript-eslint/no-unnecessary-type-parameters`, pyright
+`reportInvalidTypeVarUse`), and an enum member compared with a raw literal
+(`@typescript-eslint/no-unsafe-enum-comparison`) — and none reports the rest of these categories.
 
 ### Phase 2: Scan for Candidates
 

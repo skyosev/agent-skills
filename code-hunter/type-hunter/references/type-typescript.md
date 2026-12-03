@@ -6,7 +6,7 @@ Contents: Applicability of the universal categories · Generated-code and test-p
 
 | Category | Applicable | Reason |
 | -------- | ---------- | ------ |
-| Duplicated Type Declarations | **yes** | All three source kinds: sibling type (`Pick` / `Omit` / `Partial` / `Readonly` / intersection), runtime value (`(typeof arr)[number]`, `(typeof obj)[keyof typeof obj]`), schema (the installed library's inference type in the right role) |
+| Duplicated Type Declarations | **yes** | All three source kinds: sibling type (`Pick` / `Omit` / `Partial` / `Readonly` / intersection, `Parameters<typeof f>`), runtime value (`(typeof arr)[number]`, `(typeof obj)[keyof typeof obj]`), schema (the installed library's inference type in the right role) |
 | Generics That Never Vary | **yes** | Type arguments are inferred at call sites; explicit `<User>` is the exception, so the instantiation set is read from consumers |
 | Loose Type Parameter Constraints | **yes** | `<T>` / `<T extends unknown>` used as an object; plus the missing `const` type parameter form (TS 5.0+) |
 | Over-Powered Type Constructs | **yes** | Conditional, recursive, `as`-remapped mapped, and template-literal metaprogramming beyond any existing use |
@@ -33,6 +33,13 @@ are also ineligible.
 - **Sibling type.** A hand-listed subset → `Pick<User, 'id' | 'name'>`; a hand-listed complement → `Omit`; every
   field optional by hand → `Partial`; every field `readonly` by hand → `Readonly`; a superset → `User & { … }` or
   `interface Admin extends User`. Every member mapped; the Overlap is `mapped/total`.
+- **Forwarded parameter list.** A wrapper that re-declares by hand the whole parameter list it passes, unchanged and
+  in order, to one function `f` holds a second declaration of `f`'s list, so it is here, not smell-hunter's Data
+  Clumps; a parameter group recurring across independent signatures stays Data Clumps. The path is
+  `(...args: Parameters<typeof f>)`, or `Parameters<Service['method']>` for a method; destructure
+  `args` where the body reads the values. Each wrapper parameter equals its member of the derived tuple in type and
+  optionality; the Overlap counts parameters. Drop when `f` is overloaded (`Parameters` reads the last overload only)
+  or generic (its type parameters become their constraints).
 - **Runtime value.** A hand-written union beside an array or object of the same values → `as const` on the value
   (the Action adds it where missing) and `(typeof roles)[number]` or `(typeof Status)[keyof typeof Status]`.
   `satisfies` (TS 4.9+) appears only as part of that Action, to keep the value checked against a wider type while preserving
@@ -153,6 +160,10 @@ rg -H -n 'as\s+const\b' --type ts $EXCLUDE -- $TS_FILES
 rg -H -n --pcre2 '\b(z\.object|z\.enum|t\.type|t\.union|Type\.Object|v\.object|type\(\{)' --type ts $EXCLUDE -- $TS_FILES
 rg -H -n --pcre2 '\b(z\.(infer|input|output)|t\.(TypeOf|OutputOf)|Static<|Infer(Output|Input)?<)' --type ts $EXCLUDE -- $TS_FILES
 
+# Duplicated Type Declarations: wrappers that pass their first two parameters on, in order, to a call; prints the
+# wrapper's signature line and the two names (then compare its whole list with Parameters<typeof f>)
+rg -H -n -U --pcre2 -o -r '$1, $2' '\(\s*(\w+)\s*\??\s*[:=][^,()]*,\s*(\w+)\s*\??\s*[:=][^)]*\)[^{;]*(?:\{|=>)(?:(?!\bfunction\b)[\s\S]){0,400}?\b\w+\(\s*\1\s*,\s*\2\b' --type ts $EXCLUDE -- $TS_FILES
+
 # Generics That Never Vary / Loose Type Parameter Constraints: declared type parameter lists
 rg -H -n --pcre2 '\b(class|interface|type|function)\s+\w+\s*<|^\s*(export\s+)?(const|let)\s+\w+\s*=\s*(async\s*)?<|^\s*((public|private|protected|static|async|readonly)\s+)*\w+\s*<[^>]*>\s*\([^)]*\)\s*(:[^={]+)?\{' --type ts $EXCLUDE -- $TS_FILES
 rg -H -n --pcre2 '<\s*(const\s+)?[A-Z]\w*\s+extends\s+(any|unknown)\b' --type ts $EXCLUDE -- $TS_FILES
@@ -188,6 +199,9 @@ For each pair of declarations nominated as duplicates:
   matching → drop).
 - Both copies live and already diverged, both consumed → name the divergence in Evidence.
 - An `as const` value with no parallel declared type → invariant-hunter; not here.
+- A wrapper the forwarding scan nominates: does it pass its whole list on unchanged to one function `f`, and does
+  each parameter equal its member of `Parameters<typeof f>`? Yes, with `f` neither overloaded nor generic → the
+  forwarded-list path. Otherwise drop.
 
 For each type parameter:
 
