@@ -58,6 +58,8 @@ judged by that version.
   `true` (Node 24). A recursive merge or a set-by-path with attacker-controlled keys can reach `Object.prototype`.
 - `ws`: `maxPayload` defaults to 100 MiB (unset is that bound, not no bound); `0` means no limit.
 - `express-session` defaults to `httpOnly: true` and `secure: false`.
+- Node > 22 is the supported range; no lesser version is taken into account. `http.Server` defaults: `headersTimeout`
+  60 s, `requestTimeout` 300 s; `0` means no limit.
 
 ## Not a finding on these grounds alone — TypeScript
 
@@ -125,9 +127,10 @@ judged by that version.
 
 - `cpu`: V8's `RegExp` backtracks, so a regex compiled from input is a finding. The `re2` package is linear time.
 - `concurrency`: `Promise.all(items.map(fetch))` on a client-sized list, bounded by `p-limit` or a batch.
-- `time`: a Node server with the default `headersTimeout` behind no proxy (judged).
-- **Action:** a `limit` on `express.json()` and the other body parsers where the default is wrong for the route;
-  `server.headersTimeout` and `requestTimeout`; `express-rate-limit` on credential endpoints.
+- `time`: a Node server that sets `headersTimeout` or `requestTimeout` to 0, as a property or as a `createServer`
+  option. A server at the defaults bounds both reads (Language facts).
+- **Action:** a `limit` on `express.json()` and the other body parsers where the default is wrong for the route; a
+  non-zero `headersTimeout` and `requestTimeout`, or the defaults; `express-rate-limit` on credential endpoints.
 
 ## Boundary inventory
 
@@ -197,10 +200,10 @@ rg -H -n --pcre2 'res\.(status\(\d+\)\.)?(json|send)\(\s*\{?[^\n]*\b((err(or)?|e
 rg -H -n -i --pcre2 'createHash\(\s*["\x27](md5|sha1)|createCipher(iv)?\(|Math\.random\(|\bmd5\(|crypto-js|\bsha1\(|pseudoRandomBytes|bcrypt\.(hash|hashSync)\([^,]+,\s*[1-9]\s*\)|\balgorithm\s*:\s*["\x27](HS256|none)' --type ts $EXCLUDE -- $TS_FILES
 rg -H -n -i --pcre2 '\b\w*(token|secret|signature|sig|hmac|mac|digest|otp|hash)\w*\s*[!=]==?\s*[a-z_]' --type ts $EXCLUDE -- $TS_FILES
 rg -H -n --pcre2 '\bbcrypt\b|argon2|scrypt|pbkdf2|hashPassword|comparePassword|password\w*Hash' --type ts $EXCLUDE -- $TS_FILES
-# Resource Exhaustion: regex from input; literal patterns with a nested or overlapping quantifier (then: run on boundary input?); body parsers and their limits; uploads; GraphQL servers and limits; limiters; fan-out; WebSocket servers
+# Resource Exhaustion: regex from input; literal patterns with a nested or overlapping quantifier (then: run on boundary input?); body parsers and their limits; uploads; GraphQL servers and limits; limiters; header and request timeouts; fan-out; WebSocket servers
 rg -H -n --pcre2 'new\s+RegExp\(\s*(`[^`]*\$\{|[a-z_]\w*[,)]|req\.)' --type ts $EXCLUDE -- $TS_FILES
 rg -H -n --pcre2 '\((?:[^()\\]|\\.)*[+*}?]\)\s*[+*{]|\((?:[^()|\\]|\\.)*\|(?:[^()|\\]|\\.)*\)\s*[+*{]' --type ts $EXCLUDE -- $TS_FILES
-rg -H -n --pcre2 'express\.(json|urlencoded|raw|text)\(|bodyParser\.\w+\(|bodyLimit|multer\(|limits\s*:\s*\{|fileSize|maxFileSize|busboy|formidable|depthLimit|graphql-depth-limit|queryComplexity|maxDepth|maxComplexity|createComplexityLimitRule|armor|persistedQueries|new\s+ApolloServer\(|createYoga\(|mercurius|graphqlHTTP\(|express-rate-limit|rateLimit\(|rate-limiter-flexible|@upstash/ratelimit|throttler|ThrottlerGuard|server\.(timeout|headersTimeout|requestTimeout|keepAliveTimeout)|Promise\.all\(\s*[a-z_]\w*\.map\(|\.on\(\s*["\x27](message|connection)["\x27]|new\s+WebSocketServer\(|maxPayload' --type ts $EXCLUDE -- $TS_FILES
+rg -H -n --pcre2 'express\.(json|urlencoded|raw|text)\(|bodyParser\.\w+\(|bodyLimit|multer\(|limits\s*:\s*\{|fileSize|maxFileSize|busboy|formidable|depthLimit|graphql-depth-limit|queryComplexity|maxDepth|maxComplexity|createComplexityLimitRule|armor|persistedQueries|new\s+ApolloServer\(|createYoga\(|mercurius|graphqlHTTP\(|express-rate-limit|rateLimit\(|rate-limiter-flexible|@upstash/ratelimit|throttler|ThrottlerGuard|\b(headersTimeout|requestTimeout)\b|Promise\.all\(\s*[a-z_]\w*\.map\(|\.on\(\s*["\x27](message|connection)["\x27]|new\s+WebSocketServer\(|maxPayload' --type ts $EXCLUDE -- $TS_FILES
 ```
 
 Blind spots: `.exec(` of a regex matches the command scan (reading drops it); routes behind a builder

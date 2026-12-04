@@ -395,8 +395,8 @@ Work or allocation a request can grow without a bound the code or the framework 
   backtracks.
 - `concurrency` — concurrent work started per request item with no pool or semaphore; a WebSocket server with no
   payload cap or message rate limit.
-- `time` — a server left at its default header-read timeout, behind no proxy (judged); the language reference names
-  its form where the language has one.
+- `time` — a server whose header read or whole-request read has no time limit, by the code's setting or the runtime's
+  default; the language reference names the form where the language has one.
 - `attempts` — a credential endpoint with no limiter while its peers have one.
 
 **Not a finding:**
@@ -413,10 +413,11 @@ Work or allocation a request can grow without a bound the code or the framework 
 - Rate limiting on any route that is not a credential endpoint; a missing timeout on an outbound client call
   (reliability, not security).
 
-**Evidence bar:** the Resource cell; the Triggered By cell names the boundary and the client-controlled dimension
-(body size, list length, nesting depth, pattern or matched text); the Bound cell names the missing limit and the
-framework default the finding checked. For `attempts`, the peer route with a limiter. With no limiter anywhere in the
-repository there is no row: one Low entry under Recommendations names the credential routes and says a gateway may
+**Evidence bar:** the Resource cell; the Triggered By cell names the boundary and the client-controlled dimension (body
+size, list length, nesting depth, pattern or matched text); the Bound cell names the missing limit and the framework
+default the finding checked; for `time`, which read has no limit (the headers or the whole request) and where that comes
+from (the code line, or the runtime default). For `attempts`, the peer route with a limiter. With no limiter anywhere in
+the repository there is no row: one Low entry under Recommendations names the credential routes and says a gateway may
 provide the limit.
 
 **Action:** a body limit, where the framework default is missing or wrong for the route; a size cap before
@@ -482,8 +483,9 @@ dependency URL). Where a rule below picks one category, it decides. The rules, i
    Cryptography.
 4. **Settings vs primitives decide Insecure Configuration vs Weak Cryptography.** Cookie flags, CORS, CSRF, debug,
    file permissions → Insecure Configuration. Hash, RNG, cipher mode, comparison → Weak Cryptography.
-5. **A missing bound is Resource Exhaustion; a permissive value is Insecure Configuration.** A default header-read
-   timeout → Resource Exhaustion (`time`). GraphQL introspection switched on → Insecure Configuration (`debug`).
+5. **A missing bound is Resource Exhaustion; a permissive value is Insecure Configuration.** A read with no time limit,
+   a timeout set to 0 included → Resource Exhaustion (`time`). GraphQL introspection switched on → Insecure
+   Configuration (`debug`).
 6. **The channel decides Sensitive Data Exposure vs Hardcoded Secrets.** A secret in a log, response, URL, or client
    storage → Sensitive Data Exposure at that line. The literal in source → Hardcoded Secrets at its line. Both can
    exist for one value.
@@ -558,7 +560,7 @@ which evidence moves a finding up it.
   and `attempts` (a slow client holds connections; one credential route lacks the limiter its peers have); Low for
   `time` behind a reverse proxy whose config in the repository names this listener's host or port as its upstream
   (nginx reads the whole header before it connects upstream), with the Bound cell noting that direct reachability of
-  the backend is not established and the Action still naming the header timeout. A denial of service is never
+  the backend is not established and the Action still naming the unbounded timeout. A denial of service is never
   Critical.
 - **Hardcoded Secrets** follow their own rule: host and use (the category's Severity paragraph).
 
