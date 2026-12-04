@@ -12,8 +12,9 @@ findings)`.
 **Policy line.** Present only when repository instructions withdrew a pattern; quotes the instruction and names the
 category and sites it withdrew.
 
-**Enumeration line.** Present whenever implementors were found by reading consumers rather than by scan (SKILL.md
-Phase 3). States what was searched (`implements`, subclassing, consumers read) and names the gap.
+**Enumeration line.** Present whenever implementors were found by reading consumers rather than by scan (SKILL.md Phase
+3). States what was searched (the implementor search the language reference names, and the consumers read) and names the
+gap.
 
 **Evidence cells.**
 
@@ -46,7 +47,7 @@ Phase 3). States what was searched (`implements`, subclassing, consumers read) a
 - {Deleted in diff: {list} — only for diff scope with deletions}
 - Architecture style: {struct-based / class-based / mixed / functional (limited findings)}
 - Composition roots: {list}
-- {Enumeration: searched `implements` + explicit subclassing + consumers of {interface}; structural implementors outside those consumers, external packages included, not found}
+- {Enumeration: searched {the language reference's implementor search} + consumers of {interface}; structural implementors outside those consumers, external packages included, not found}
 - {Policy: "{quoted instruction}" — withdraws {category} at {sites}}
 - {not read: {n} files — context budget}
 - {Read split: {n} agents by {unit} — merged by this session}
