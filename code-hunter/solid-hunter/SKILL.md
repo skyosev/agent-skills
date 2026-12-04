@@ -106,12 +106,12 @@ named actors can change independently.
 **Action:** extract per actor; the original delegates or dissolves.
 
 **Ownership:** split by unit. A unit (see Terms) serving two actors is here. A *file* accumulating unrelated
-responsibilities is smell-hunter's God Module. A class that should be a function is smell-hunter's Class Abuse; the
-placement of entity transitions is smell-hunter's Anemic Domain Model. A *function body* mixing fetch, transform and
-persist is simplicity-hunter's Mixed Concerns. Package *naming and directory legibility* (`util`, `common`, `models` of
-unrelated domains) is boundary-hunter's Generic Boundary Names; a unit name that differs from its directory is no
-hunter's where the language reference says so. Responsibility analysis of a unit, including several files of one unit
-spanning unrelated concerns, stays here.
+responsibilities is smell-hunter's God Module where its language reference applies it. A class that should be a function
+is smell-hunter's Class Abuse; the placement of entity transitions is smell-hunter's Anemic Domain Model. A *function
+body* mixing fetch, transform and persist is simplicity-hunter's Mixed Concerns. Package *naming and directory
+legibility* (`util`, `common`, `models` of unrelated domains) is boundary-hunter's Generic Boundary Names; a unit name
+that differs from its directory is no hunter's where the language reference says so. Responsibility analysis of a unit,
+including several files of one unit spanning unrelated concerns, stays here.
 
 ### Rigid Extension Points (OCP)
 

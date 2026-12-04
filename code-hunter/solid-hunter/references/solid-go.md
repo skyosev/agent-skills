@@ -43,10 +43,10 @@ Vendored trees (`vendor/`), `testdata/`, lockfiles, and Markdown-only inputs are
 
 Two units, evaluated separately:
 
-- **Package.** Named actors whose requests land in the same package: HTTP handlers, SQL, and rate rules in one
-  `billing` package is a finding at the package unit even when every file individually looks cohesive, and even when
-  the package holds no structs at all. Remedy vocabulary: split into focused packages; the original becomes a thin
-  coordinator or dissolves.
+- **Package.** A Go file is no hunter's unit (smell-hunter marks God Module n/a for Go); the package is the unit here.
+  Named actors whose requests land in the same package: HTTP handlers, SQL, and rate rules in one `billing` package is a
+  finding at the package unit even when every file individually looks cohesive, and even when the package holds no
+  structs at all. Remedy vocabulary: split into focused packages; the original becomes a thin coordinator or dissolves.
 - **Struct.** Methods spanning unrelated concepts, a `New*` with many collaborators, methods that never touch the
   struct's fields. A cohesive aggregate whose methods all mutate one entity through one workflow is not a finding.
 
