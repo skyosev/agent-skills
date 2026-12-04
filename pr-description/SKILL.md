@@ -75,7 +75,7 @@ Visible:
 - **What other repos must do**: the change another service, the front end or another team must make, with the file or field. Check each request against that repo first; drop the ones already done.
 - **Risk**: a change that is hard to undo (migration, deleted data, removed API field), or one that reaches further than the diff suggests (other screens, other consumers).
 - **Please confirm**: what a named person must decide before merge, at the end of the TL;DR. Each item is one statement with real values that they can answer with yes or no. An open question becomes the statement of what the PR does now. Number the items only when there are two or more; the reasons then go in the fold, numbered to match. Say where the values of each item come from. Say what the person must run only when they must run something.
-- **Screenshots** of a visual change, each with a one-line caption that says what to look at.
+- **Screenshots**: a PR that changes what a user sees shows it, unless no image shows the change better than the text. Use images that already exist (a brief record, a test run) before you make new ones. Give each a one-line caption that says what to look at. Link a committed image at a fixed commit, `https://github.com/<owner>/<repo>/blob/<sha>/<path>?raw=true`: the link works in a private repo for readers with access, and a later push cannot break it.
 - Any section the repo's PR template or AGENTS.md requires.
 
 Folded:
@@ -131,7 +131,7 @@ Why it works:
 
 Three passes, in this order:
 
-1. **Facts.** Check each claim against the diff. A claim the diff cannot show (the state of a test, another repo, a measured number, what happened before) needs its own check, which you name, or it goes. Compare each count with the list or table it counts. Note what you could not verify.
+1. **Facts.** Check each claim against the diff. A claim the diff cannot show (the state of a test, another repo, a measured number, what happened before) needs its own check, which you name, or it goes. Compare each count with the list or table it counts. Note what you could not verify. For a change to what a user sees, check that the visible part shows it in an image; if it does not, tell the user why.
 2. **Clarity.** You cannot read your own draft as the reader: you know what every word means. Dispatch a cold reader: a fresh subagent that gets the path of the draft and the reader line, and no diff, ticket or conversation. Ask it to read only that file and to report:
    - the problem and the change in its own words, and which part of that it guessed;
    - every word it needed and the text did not explain, with the sentence;
