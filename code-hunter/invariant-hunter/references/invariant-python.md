@@ -32,8 +32,7 @@ Markdown-only inputs are also ineligible.
 
 - `cast(T, x)` with no preceding check, or after a check on a *different* value
 - `assert x is not None` written to satisfy the checker where the upstream type should be non-optional. An
-  `assert` that guards a genuine runtime possibility is a guard, not a finding; the finding is the loose type it
-  compensates for (→ Loose Optionality)
+  `assert` that guards a genuine runtime possibility is a guard, not a finding.
 
 ### Loose Optionality — Python forms
 
@@ -123,9 +122,8 @@ For each `cast()`:
 
 For each `assert x is not None`:
 
-- Can `x` be `None` at runtime here? Yes → a guard; the loose upstream type is the candidate. No → the assertion is
-  checker-satisfying and the finding — unless a Loose Optionality finding exists for the field, which cites it as
-  evidence instead.
+- Can `x` be `None` at runtime here? Yes → a runtime guard, not a finding. No → the assertion is checker-satisfying and
+  the finding — unless a Loose Optionality finding exists for the field, which cites it as evidence instead.
 
 For each `Optional` / `| None` field:
 

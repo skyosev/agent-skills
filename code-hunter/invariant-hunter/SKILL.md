@@ -95,7 +95,8 @@ reference names.
 **Ownership:** the unguarded type claim is here wherever it sits. The missing content validation at that boundary —
 schema coverage, ranges, formats — is security-hunter's. An assertion, or an arm of a branch on runtime type, that
 **compensates for one implementor of a contract type** — a behavioral abstraction with methods — is solid-hunter's
-Broken Substitution, whatever the guard form; the guardedness is noted in its Action, not scored again here.
+Broken Substitution, whatever the guard form; the guardedness is noted in its Action, not scored again here. The
+missing rejecting arm, for every other value, stays here.
 Assertions from `any` or open data (JSON or config payloads), and narrowing on a data variant set, stay here.
 Exception: a cast inside a generic body that a tighter type parameter constraint removes (a cast of a value whose type
 is a type parameter) is type-hunter's Loose Type Parameter Constraints — one finding there, not scored here.
