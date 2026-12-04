@@ -41,14 +41,14 @@ tools.
 | Category | Core signal | Required evidence | Action |
 | -------- | ----------- | ----------------- | ------ |
 | Swallowed Errors | A received failure that no code acts on | The failure dropped, and what the caller gets instead | Propagate, or recover with a stated reason |
-| Orphaned Async Failures | Async work whose failure has no observer | The spawn site, and that no await, result read, or handler exists | Await, keep and read the task or future, or use a group |
+| Orphaned Async Failures *(Python)* | Async work whose failure has no observer | The spawn site, and that no await, result read, or handler exists | Await, keep and read the task or future, or use a group |
 | Overbroad Handling | A handler that acts on failures it was not written for | The expected failure, and one other failure that reaches the handler | Narrow the catch to the expected failure; let the rest propagate |
 | Broken Error Chains | Wrapping or reporting that drops the cause, stack, or traceback | What is lost | Keep the cause, stack, or traceback in the wrap and the log call |
 | Unmatchable Failures | A caller must tell a failure apart and cannot, except by text or a wrong type | The consumer and how it matches | A sentinel, type, or class the caller matches by identity |
 | Untranslated Boundary Errors | A failure crosses a layer in the wrong vocabulary | Direction, the failure, the boundary; for `outward`, the status produced and the status its kind calls for | Translate in the adapter; map at the transport boundary |
 | Double Handling | One failure handled at more than one layer | Both handling sites | Log at the boundary or return; not both |
 | Poor Error Context | The final message cannot name the failing step or input | The missing step or input, and who holds it | Add the operation and the identifying input once, at the layer that holds it |
-| Panic and Exit Misuse | A panic or process exit for a failure that external input or the environment can cause | The entry point that reaches it, and what recovers it | Return an error; panic only on violated internal invariants; exit only from the entry point |
+| Panic and Exit Misuse *(Go, Python)* | A panic or process exit for a failure that external input or the environment can cause | The entry point that reaches it, and what recovers it | Return an error; panic only on violated internal invariants; exit only from the entry point |
 
 ## Core Principles
 
@@ -144,7 +144,7 @@ absence contract (doc-hunter's Undocumented Contracts; a nil dereference that fo
 Risks). The same return in one implementor of a contract type that promises a value or a failure is solid-hunter's
 Broken Substitution.
 
-### Orphaned Async Failures
+### Orphaned Async Failures *(Python)*
 
 Async work started with no path for its failure to reach code that acts on it. Signals, Not-a-finding cases,
 evidence bar, and Action: `references/exception-python.md`.
@@ -327,7 +327,7 @@ as event data.
 **Ownership:** words that add nothing (a wrap that only says "error", `"failed to X: failed to Y"`) are slop-hunter's
 Unnecessary Error Wrapping. Here: information that is missing.
 
-### Panic and Exit Misuse
+### Panic and Exit Misuse *(Go, Python)*
 
 A panic or process exit for a failure that external input or the environment can cause, or a panic recovery used to
 carry on.
@@ -591,8 +591,8 @@ a tool can be set up with a rule off, and naming the rule costs one line.
   report file after the run.
 - **Evidence required.** Every finding cites `file:line` with the exact code, and the category's evidence cells,
   named in `references/report-format.md`, are filled from code read, never inferred.
-- **Comments are claims; the code is evidence.** A justifying comment (`// read-only; close error carries nothing`)
-  is checked against the code — here, the open mode — never trusted.
+- **Comments are claims; the code is evidence.** A justifying comment ("the caller retries", over a handler that drops
+  the failure) is checked against the code — here, the callers — never trusted.
 - **One site, one finding.** When two categories describe the same code, the within-skill routing picks one, and the
   other is cross-referenced.
 - **Hand off.** A candidate another hunter owns is cross-referenced to that hunter and not scored here.
