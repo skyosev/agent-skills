@@ -237,8 +237,8 @@ For each cycle:
 - `runtime`: is there a module-level partner read (`from a import X`, `a.X`, or a one-hop module-level call) whose
   binding `a` defines after its own `import b`? → `provable`, with the entry named and whether it is a production
   entry. No such read → no finding here.
-- `type-only` crossing layers → report the crossing edge as Dependency Direction Violations with the cycle named in
-  Evidence.
+- `type-only`: each edge that points outward under a recorded map, or that a `forbidden` / `independence` contract
+  names → Dependency Direction Violations, with the cycle named in Evidence. An inward edge is no finding.
 
 For each exported annotation in an inward-tier module (boundary source required):
 

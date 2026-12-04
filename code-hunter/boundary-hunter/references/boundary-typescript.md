@@ -136,7 +136,8 @@ still an outward edge.
   {file:line}`.
 - **Production entry**: the `package.json` `main` / `bin` / `exports` entry, a framework's route or page discovery
   order.
-- Cross-layer type-only edges → Dependency Direction Violations, with the cycle named in Evidence.
+- A type-only cycle's outward edges, and its edges a `forbidden` / `depConstraints` rule names → Dependency Direction
+  Violations, with the cycle named in Evidence. Its inward edges are no finding.
 - A cycle every one of whose in-scope edges sits in a JavaScript file has **no eligible anchor**: report no row and
   write `Limitation: cycle {path} — no eligible in-scope edge`.
 
@@ -233,13 +234,15 @@ For each export at an entry:
 For each import edge:
 
 - Past an entry that exists → Deep Imports. Through a root wildcard, or into a directory with no entry → no finding.
-- Endpoints carry different tiers under a recorded map, or a `forbidden` / `depConstraints` rule names the edge →
+- Points outward under a recorded map, or a `forbidden` / `depConstraints` rule names the edge →
   Dependency Direction Violations (file edges, so intra-package crossings count). Explicitly permitted → `Policy:`.
 
 For each cycle:
 
 - Classify every edge with the Emit rules; remove erased edges. Survives → `runtime`; gone → `type-only`, not judged
   here.
+- `type-only`: each edge that points outward under a recorded map, or that a `forbidden` / `depConstraints` rule
+  names → Dependency Direction Violations, with the cycle named in Evidence. An inward edge is no finding.
 - Emit pipeline not establishable → withdraw Kind with a `Limitation` line.
 - `runtime`: a module-level read of a partner's `const` / `class` binding before initialization on the entry path →
   `provable`, with the entry named and whether it is a production entry. Otherwise no finding here.

@@ -62,7 +62,8 @@ marks a category that is n/a in some language; each language reference's Applica
   import statements, as each language reference's graph build defines them; each edge is tagged **erased** (type-only,
   by the language reference's erasure rules) or **runtime**. Boundary units and layer tiers are annotations on nodes.
   **Cyclic Dependencies and Dependency Direction Violations are judged on module edges** — a cycle is a cycle of files;
-  a direction violation is an edge whose endpoints carry different tiers, even when both endpoints sit in one unit.
+  a direction violation is an edge that points outward under the layer map, or that an explicit prohibition names,
+  even when both endpoints sit in one unit; each edge is tested on its own, a cycle's edges included.
   Dead Exports, Leaked Internals, Deep Imports, and Generic Boundary Names concern a unit's public surface and are
   judged on the projection onto units. JavaScript files (`.js`, `.jsx`, `.mjs`, `.cjs`) are nodes so a mixed
   repository's graph is correct; they are never finding anchors.
@@ -224,8 +225,9 @@ A module edge pointing outward against the layer map, or an edge an explicit pro
 
 **Evidence bar:** the edge at `file:line`; its **Basis** — both endpoints' tiers per the recorded layer map with the
 map's source, **or** the prohibition (contract type, file, rule) that names this edge; and that no policy permits it.
-Judged on **module edges**, so an edge between two tiers inside one unit is a finding. A type-only cycle edge crossing
-layers inward is reported here with the cycle named. **Withdrawn without a boundary source.**
+Judged on **module edges**, one edge at a time, so an outward edge between two tiers inside one unit is a finding. A
+type-only cycle can cross tiers several times: each of its edges that points outward, or that a prohibition names, is
+reported here with the cycle named; its inward edges are not. **Withdrawn without a boundary source.**
 
 **Action:** stop the outward import — move the type to the unit that owns it (the Action when the outward import
 fetches a domain type defined in an edge unit); pass the value in from the composition root; and only where the
@@ -265,13 +267,14 @@ A runtime import cycle on the module graph whose module-level read of a partner 
 **Evidence bar:** the cycle path, which survives removal of every erased edge; **Failure** —
 `provable from {entry}: {site}` (above) or `observed: {log or test}` (a cited existing output). A runtime cycle with
 neither is no finding. Deferred imports inside functions are a nomination signal only: they neither prove nor exclude an
-init hazard. Cross-layer type-only edges route to Dependency Direction Violations.
+init hazard. A type-only cycle's outward edges, and its edges a prohibition names, route to Dependency Direction
+Violations.
 
 **Action:** extract the shared concept into a third module, or invert the edge. A provable cycle's Action names the
 entry and the statement that fails.
 
-**Ownership:** unshared. A provable or observed import failure is reported here at Critical with the failing site;
-exception-hunter does not score it.
+**Ownership:** unshared. A provable or observed import failure is reported here with the failing site, at the
+Severity section's level; exception-hunter does not score it.
 
 ### External Type Leaks
 
