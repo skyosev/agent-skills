@@ -44,8 +44,10 @@ needs the `tzdata` package where the system has none.
 
 ## Dead code — ownership and liveness hooks
 
-**Ownership:** an unused function, class, or constant is in Delegated to tools (vulture), public or not. Unused
-parameters are a recorded gap no hunter audits.
+**Ownership:** an unused name that boundary-python.md calls an export (a name in `__all__`, or a name a package
+`__init__.py` re-exports) → boundary-hunter's Dead Exports, subject to its closed-unit and consumer checks; any other
+unused function, class, or constant → Delegated to tools (vulture). Unused parameters are a recorded gap no hunter
+audits.
 
 **Liveness hooks** beyond the shared channels (SKILL.md Terms): `getattr`; `__all__`; packaging entry points
 (`pyproject.toml` / `setup.cfg` `console_scripts` / `entry_points`); dunder methods (`__enter__`, `__eq__`);

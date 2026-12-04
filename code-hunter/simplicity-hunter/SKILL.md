@@ -214,8 +214,9 @@ remote flag service, is withdrawn); `nil` / `None` / `undefined` checks the prec
 Guard ownership); default/`else` arms already ruled out.
 
 **Ownership:** commented-out code is not covered here — text is not a code path and has no liveness question. This
-category owns *live* code that cannot execute. Unused functions and constants are in each reference's Delegated to
-tools; exported dead symbols in Go and Python → boundary-hunter's Dead Exports.
+category owns *live* code that cannot execute. An unused export, as boundary-hunter's language reference defines it
+where that reference applies Dead Exports → boundary-hunter's Dead Exports; any other unused symbol → the reference's
+Delegated to tools.
 
 **Guard ownership with invariant-hunter.** A null / nil / None check the *preceding logic already guarantees* is here —
 delete the guard. A check the *type* already rules out is in each reference's Delegated to tools. A check compensating
