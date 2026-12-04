@@ -131,7 +131,7 @@ Why it works:
 
 Three passes, in this order:
 
-1. **Facts.** Check each claim against the diff. A claim the diff cannot show (the state of a test, another repo, a measured number, what happened before) needs its own check, which you name, or it goes. Compare each count with the list or table it counts. Note what you corrected and what you could not verify.
+1. **Facts.** Check each claim against the diff. A claim the diff cannot show (the state of a test, another repo, a measured number, what happened before) needs its own check, which you name, or it goes. Compare each count with the list or table it counts. Note what you could not verify.
 2. **Clarity.** You cannot read your own draft as the reader: you know what every word means. Dispatch a cold reader: a fresh subagent that gets the path of the draft and the reader line, and no diff, ticket or conversation. Ask it to read only that file and to report:
    - the problem and the change in its own words, and which part of that it guessed;
    - every word it needed and the text did not explain, with the sentence;
@@ -157,11 +157,22 @@ The draft is done when the TL;DR alone lets a reader predict the PR's effect on 
 ## Output
 
 1. Write the draft to a file in the scratchpad.
-2. Show the user:
-   - the reader line, and the clarity list: one line per finding of the cold reader that you fixed (**before → after**), and the count you skipped;
-   - **Left out**, one line per fact, so the user can ask for any of it back: for a new draft, at most five facts a reviewer is most likely to ask about, each with where it is (a commit, the diff, the ticket); for a rewrite, each fact you dropped from the old description, with the reason (in the diff, repeats X, history, no reader);
-   - any fact you corrected or could not verify;
-   - the word count of the visible part against the target (old → new for a rewrite), and of the fold; when over the target, each section that holds the excess and why a reviewer needs it;
-   - the path to the draft.
-3. The visible part is the user's promise to the reviewer that it is worth their time. Show it to the user word for word and ask them to approve or edit it. Apply their edits to the draft.
+2. Show the user this message, one line per item:
+
+   ```
+   <visible words> visible words (target <n>), <n> folded. Draft: <path>
+   Reader: <who reads it, and what they do not know>
+   Clarity fixes (<n> fixed, <n> skipped):
+   - "<old words>" → "<new words>"
+   Left out (ask for any):
+   - <fact> (<where it is: a commit, the diff, the ticket>)
+   Not verified: <claim> (<the check it needs>)
+   Over target: <section>: <why a reviewer needs it>
+   Approve or edit:
+   Title: <title>
+   <the draft, word for word>
+   ```
+
+   Without the draft, the message is about 200 words. The Reader line and each item are one clause of at most 12 words, plus the part in parentheses. A clarity fix quotes only the words that changed, at most five on each side of the arrow. A Not verified line names a claim that the draft still makes. For a new draft, Left out holds at most five facts a reviewer is most likely to ask about. For a rewrite, the first line gives old → new, and Left out holds each fact you dropped from the old description, with the reason (in the diff, repeats X, history, no reader). The Not verified and Over target lines appear only when they have an item.
+3. The visible part is the user's promise to the reviewer that it is worth their time, so the message ends with the draft word for word. Apply the user's edits to the draft.
 4. Only after the user approves, create the PR with the draft as its body (`gh pr create --body-file <draft>`). Update an existing PR (`gh pr edit <n> --body-file <draft>`) only when the user says so.
