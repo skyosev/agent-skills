@@ -16,15 +16,16 @@ true.**
 hedging, and task history in comments (→ slop-hunter); "what" comments over non-trivial code (Comments as Deodorant),
 call order of the project's own API (Temporal Coupling), duration integers, floating-point money, and raw status
 strings, also when a comment states the allowed values (Primitive Obsession), stuttering names (no hunter owns them);
-comments that justify a nil or zero-value contract, an invariant that a runtime check already enforces (→
-invariant-hunter); comments that justify a swallowed error, Go reachable panics, `None` / `undefined` returned for an
-error (→ exception-hunter); Go errors discarded by `_ =` (no hunter owns them); empty catches and discarded promises are
-not covered here; code that needs a "what" comment, intentional complexity whose stated reason is stale (→
-simplicity-hunter); unused code under `// IMPORTANT: do not remove` (→ boundary-hunter for an export, else no hunter);
-an implementation that breaks a *documented* interface contract (→ solid-hunter); Go aliases without a migration comment
-(→ type-hunter); generic package names (→ boundary-hunter); doctests and Go `Example` functions (→ test-hunter); a
-connection string or an `Authorization` value in a comment (→ security-hunter); other secrets in comments (no hunter
-owns them). Where ownership is *contested*, the category's **Ownership:** note in What to Hunt is authoritative.
+comments that justify an unguarded nil dereference or a zero-value contract, an invariant that a runtime check already
+enforces (→ invariant-hunter); comments that justify a swallowed error, Go reachable panics, `None` / `undefined`
+returned for an error (→ exception-hunter); Go errors discarded by `_ =` (no hunter owns them); empty catches and
+discarded promises are not covered here; code that needs a "what" comment, intentional complexity whose stated reason is
+stale (→ simplicity-hunter); unused code under `// IMPORTANT: do not remove` (→ boundary-hunter for an export, else no
+hunter); an implementation that breaks a *documented* interface contract (→ solid-hunter); Go aliases without a
+migration comment (→ type-hunter); generic package names (→ boundary-hunter); doctests and Go `Example` functions (→
+test-hunter); a connection string or an `Authorization` value in a comment (→ security-hunter); other secrets in
+comments (no hunter owns them). Where ownership is *contested*, the category's **Ownership:** note in What to Hunt is
+authoritative.
 
 Hunter names are unsuffixed. A hunter not installed under that name is installed per language
 (`perf-hunter-py`, `perf-hunter-ts`): route to the one matching the finding's language.
@@ -276,6 +277,8 @@ the code could).
   end date is inclusive; a negative amount, which the type allows, returns an error. A doc whose sentence covers that
   input and states another result is a Misleading Comments and Names finding (`false`): "returns body truncated to
   maxBytes" over a `maxBytes <= 0` branch that returns the whole body.
+- **Absence**: a return of neither a value nor a failure, with no failure received, in a case callers must check
+  (exception-hunter routes this absence contract here), and no doc says when it happens.
 - **Interface contracts**: two implementations of an owned interface differ on a caller-visible point (one reports
   not-found, the other returns an empty result), and no doc states which is the contract.
 - **Units or ranges** of a parameter or a return that the name does not state, when a line in the body fixes them
@@ -296,7 +299,8 @@ the code could).
   `enforceable` comment that a status-string, duration, or money type would enforce.
 - An invariant that a runtime check already enforces, when a type could carry it → invariant-hunter's Runtime Checks
   Promotable to Types.
-- Go nil semantics and zero-value contracts → invariant-hunter (Nil Pointer Risks, Zero-Value Traps).
+- The absence contract itself stays here (Absence above); an unguarded dereference of the missing value →
+  invariant-hunter's Nil Pointer Risks; a zero-value contract → invariant-hunter's Zero-Value Traps.
 - Error design: a failure returned as `None`, `undefined`, or a zero value, a reachable panic → exception-hunter. An
   empty catch and a discarded Go error are no hunter's.
 - An implementation that breaks an interface contract a doc *does* state → solid-hunter's LSP finding.

@@ -9,7 +9,7 @@ Contents: Applicability · Generated-code and test-path eligibility · Doc-comme
 | Unexplained Business Rules | **yes** | Thresholds in comparisons and in `const` declarations; a source comment on the `const` covers its uses |
 | Non-Obvious Algorithms | **yes** | `regexp` patterns and bit operations (`<<`, `>>`, `&^`, `^`) |
 | Unexplained Workarounds | **yes** | `time.Sleep` and timers, `runtime.GOOS` branches; build-constraint files that are the normal per-platform split (`file_linux.go`) are not findings |
-| Undocumented Contracts | **yes** | Sentinel and typed errors that callers match; exported types whose methods lock a mutex or use atomics; `ctx.Value` and environment reads outside `package main` and configuration packages. Nil semantics and zero-value contracts are invariant-hunter's; reachable panics are exception-hunter's |
+| Undocumented Contracts | **yes** | Sentinel and typed errors that callers match; exported types whose methods lock a mutex or use atomics; `ctx.Value` and environment reads outside `package main` and configuration packages. A `nil, nil` return from a function that returns a pointer, map, slice, or interface and an `error` is an absence contract and stays here; an unguarded nil dereference is invariant-hunter's Nil Pointer Risks, and a zero-value contract its Zero-Value Traps; reachable panics are exception-hunter's |
 | Misleading Comments and Names | **yes** | Doc links `[Name]`; struct tags as mapping sites (`IsDisabled` with `db:"is_hidden" json:"archived"`); expiry against `go.mod`. A query verb does not contradict a request sent with `http.Client.Get` (a GET), nor a pointer parameter the function fills (`out *User`): both are part of the read |
 
 ## Generated-code and test-path eligibility
@@ -80,10 +80,11 @@ rg -H -n 'time\.(Sleep|After|NewTimer|NewTicker|Tick)\(' --type go $EXCLUDE -- $
 rg -H -n 'runtime\.(GOOS|GOARCH|Version)' --type go $EXCLUDE -- $GO_FILES
 rg -H -n '//.*(?i)\b(hack|work ?around)\b' --type go $EXCLUDE -- $GO_FILES
 
-# Undocumented Contracts: hidden inputs and concurrency
-# (read whether the field sits on an exported type)
+# Undocumented Contracts: hidden inputs, concurrency, and absence
+# (read whether the field sits on an exported type; for absence, whether a doc says when the nil value returns)
 rg -H -n 'ctx\.Value\(|os\.(Getenv|LookupEnv)\(' --type go $EXCLUDE -- $GO_FILES
 rg -H -n 'sync\.(RW)?Mutex|atomic\.' --type go $EXCLUDE -- $GO_FILES
+rg -H -n 'return nil, nil\b' --type go $EXCLUDE -- $GO_FILES
 
 # Misleading Comments and Names: doc links in comment lines (resolve each by name); expiry conditions
 rg -H -n '//.*\[\*?(\w+\.)?[A-Z]\w*(\.\w+)?\]' --type go $EXCLUDE -- $GO_FILES
