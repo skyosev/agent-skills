@@ -363,10 +363,10 @@ tool. There, **Context budget.** (step 1) waits until step 4 ends.
 
    **Persist run state.** Shell variables do not survive between tool calls, and `rg … --` with an empty variable
    searches the whole working directory. Create one run directory (`RUN=$(mktemp -d) && echo "$RUN"`) and use the
-   printed path literally from then on. Every call starts at the repository root (`cd "$(git rev-parse
-   --show-toplevel)"`), because every list holds root-relative paths. Write `$SCOPE` to `<run>/scope.txt` and, in diff mode, `$MB` to `<run>/mb`.
-   A later call restores what it uses (`SCOPE=$(cat <run>/scope.txt)`); an empty restore is a STOP, never an empty
-   result.
+   printed path literally from then on. Every call starts at the repository root
+   (`cd "$(git rev-parse --show-toplevel)"`), because every list holds root-relative paths. Write `$SCOPE` to
+   `<run>/scope.txt` and, in diff mode, `$MB` to `<run>/mb`. A later call restores what it uses
+   (`SCOPE=$(cat <run>/scope.txt)`); an empty restore is a STOP, never an empty result.
 
    **Context budget.** If the resolved surface exceeds the context budget, report the file count and ask to narrow.
    Narrowing is the only known recovery: on a 13 600-line Go scope, a whole-codebase run found about half the sites of
@@ -577,9 +577,10 @@ every line of the loaded sections, each prefixed `not found, adopt:` or `found, 
 states a condition prints only when the condition holds. The block prints on every run, also when every tool is set up:
 a tool can be set up with a rule off, and naming the rule costs one line.
 
-Save as `YYYY-MM-DD-simplicity-hunter-audit-{model-name}.md` — `{model-name}` is the executing model's short name
-(e.g. `fable-5`) — in the session folder of the work under review: the folder under `docs/process/` that holds its spec or plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. If the caller specifies
-an output path or return mode (e.g. a party-mode orchestrator), it overrides this default.
+Save as `YYYY-MM-DD-simplicity-hunter-audit-{model-name}.md` — `{model-name}` is the executing model's short name (e.g.
+`fable-5`) — in the session folder of the work under review: the folder under `docs/process/` that holds its spec or
+plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. If
+the caller specifies an output path or return mode (e.g. a party-mode orchestrator), it overrides this default.
 
 ## Operating Constraints
 

@@ -408,10 +408,10 @@ impact at Medium severity; a dead export in a leaf is Low.
 
    **Persist run state.** Shell variables do not survive between tool calls, and `rg … --` with an empty variable
    searches the whole working directory. Create one run directory (`RUN=$(mktemp -d) && echo "$RUN"`) and use the
-   printed path literally from then on. Every call starts at the repository root (`cd "$(git rev-parse
-   --show-toplevel)"`), because every list holds root-relative paths. Write `$SCOPE` to `<run>/scope.txt` and, in diff mode, `$MB` to `<run>/mb`.
-   A later call restores what it uses (`SCOPE=$(cat <run>/scope.txt)`); an empty restore is a STOP, never an empty
-   result.
+   printed path literally from then on. Every call starts at the repository root
+   (`cd "$(git rev-parse --show-toplevel)"`), because every list holds root-relative paths. Write `$SCOPE` to
+   `<run>/scope.txt` and, in diff mode, `$MB` to `<run>/mb`. A later call restores what it uses
+   (`SCOPE=$(cat <run>/scope.txt)`); an empty restore is a STOP, never an empty result.
 
    **Context budget.** If the resolved surface exceeds the context budget, report the file count and ask to narrow.
    Narrowing is the only known recovery: on a 13 600-line Go scope, a whole-codebase run found about half the sites of
@@ -524,10 +524,11 @@ Findings claim the enumerated set only.
 For each candidate: apply the category's own **Not a finding:** line first, where it has one; confirm the category
 applies in that file's language (the loaded reference's Applicability table); apply the ownership tests — the export
 definition per language, the rewrite test, the publication rule, the boundary-source rule, the mirror answer — and
-within-skill precedence; then clear the category's evidence bar from What to Hunt. Check policy: a `Policy:` line withdraws what it names. Run each loaded reference's Phase 5
-block for its language-specific judgment.
+within-skill precedence; then clear the category's evidence bar from What to Hunt. Check policy: a `Policy:` line
+withdraws what it names. Run each loaded reference's Phase 5 block for its language-specific judgment.
 
-Assign **Severity and Impact** to every finding. One finding per edge and per exported member. Nothing is held back; `Audit completed: N findings` counts every reported finding.
+Assign **Severity and Impact** to every finding. One finding per edge and per exported member. Nothing is held back;
+`Audit completed: N findings` counts every reported finding.
 
 **`Audit completed: 0 findings` needs every candidate resolved** (the Done line below). On a run with candidates, the
 `Limitation` and `Policy:` lines name what was withdrawn. On a run without candidates, no category had one — no export,
@@ -542,8 +543,9 @@ evidence bar or a Not-a-finding line), or a hand-off to its owning hunter.
 ### Phase 6: Produce Report
 
 Save as `YYYY-MM-DD-boundary-hunter-audit-{model-name}.md` — `{model-name}` is the executing model's short name (e.g.
-`fable-5`) — in the session folder of the work under review: the folder under `docs/process/` that holds its spec or plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A caller-specified output path or return
-mode (e.g. a party-mode orchestrator) overrides this default.
+`fable-5`) — in the session folder of the work under review: the folder under `docs/process/` that holds its spec or
+plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A
+caller-specified output path or return mode (e.g. a party-mode orchestrator) overrides this default.
 
 Read `references/report-format.md` for the report template and per-category table schemas.
 

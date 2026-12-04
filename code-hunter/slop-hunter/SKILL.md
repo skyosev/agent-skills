@@ -260,10 +260,10 @@ impact.
 
    **Persist run state.** Shell variables do not survive between tool calls, and `rg … --` with an empty variable
    searches the whole working directory. Create one run directory (`RUN=$(mktemp -d) && echo "$RUN"`) and use the
-   printed path literally from then on. Every call starts at the repository root (`cd "$(git rev-parse
-   --show-toplevel)"`), because every list holds root-relative paths. Write `$SCOPE` to `<run>/scope.txt` and, in diff mode, `$MB` to `<run>/mb`.
-   A later call restores what it uses (`SCOPE=$(cat <run>/scope.txt)`); an empty restore is a STOP, never an empty
-   result.
+   printed path literally from then on. Every call starts at the repository root
+   (`cd "$(git rev-parse --show-toplevel)"`), because every list holds root-relative paths. Write `$SCOPE` to
+   `<run>/scope.txt` and, in diff mode, `$MB` to `<run>/mb`. A later call restores what it uses
+   (`SCOPE=$(cat <run>/scope.txt)`); an empty restore is a STOP, never an empty result.
 
    **Context budget.** If the resolved surface exceeds the context budget, report the file count and ask to narrow.
    Narrowing is the only known recovery: on a 13 600-line Go scope, a whole-codebase run found about half the sites of
@@ -356,8 +356,9 @@ cross-referenced to its owning hunter.
 ### Phase 4: Produce Report
 
 Save as `YYYY-MM-DD-slop-hunter-audit-{model-name}.md` — `{model-name}` is the executing model's short name (e.g.
-`fable-5`) — in the session folder of the work under review: the folder under `docs/process/` that holds its spec or plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A caller-specified output path or return
-mode (e.g. a party-mode orchestrator) overrides this default.
+`fable-5`) — in the session folder of the work under review: the folder under `docs/process/` that holds its spec or
+plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A
+caller-specified output path or return mode (e.g. a party-mode orchestrator) overrides this default.
 
 Read `references/report-format.md` for the report template and per-category table schemas.
 

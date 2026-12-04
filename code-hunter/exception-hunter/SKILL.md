@@ -366,13 +366,13 @@ One site, one finding. The rules, in order:
    one 4xx → Untranslated Boundary Errors (`outward`), whatever its expected failure.
 2. **Log then default is Swallowed.** A handler that logs and returns a default is `logged-only` or `defaulted`, never
    Double Handling. Double Handling needs the failure to propagate after the log.
-3. **External identity outside the adapter is Untranslated, unless the handler is also wrong.** An external library's failure matched by text or code
-   outside its adapter → Untranslated Boundary Errors (`inward`). An internal failure matched by text → Unmatchable
-   Failures. A failure that reaches the generic 500: no identity to map → Unmatchable Failures; an identity the
-   boundary does not map → Untranslated Boundary Errors (`outward`). A handler outside the adapter that also drops the
-   external failure or maps failures it was not written for → Swallowed Errors or Overbroad Handling (rule 1); its
-   Action also moves the translation into the adapter. Untranslated Boundary Errors (`inward`) takes the handler only
-   when it is otherwise correct.
+3. **External identity outside the adapter is Untranslated, unless the handler is also wrong.** An external library's
+   failure matched by text or code outside its adapter → Untranslated Boundary Errors (`inward`). An internal failure
+   matched by text → Unmatchable Failures. A failure that reaches the generic 500: no identity to map → Unmatchable
+   Failures; an identity the boundary does not map → Untranslated Boundary Errors (`outward`). A handler outside the
+   adapter that also drops the external failure or maps failures it was not written for → Swallowed Errors or Overbroad
+   Handling (rule 1); its Action also moves the translation into the adapter. Untranslated Boundary Errors (`inward`)
+   takes the handler only when it is otherwise correct.
 4. **A dropped cause or stack wins over Poor Error Context.** A wrap that drops the cause and names no input →
    Broken Error Chains; the Action also adds the input.
 5. **Spawned work.** A spawned function that drops a failure it received → Swallowed Errors. A panic in spawned work
@@ -452,10 +452,10 @@ Contextual; never derived from occurrence count.
 
    **Persist run state.** Shell variables do not survive between tool calls, and `rg … --` with an empty variable
    searches the whole working directory. Create one run directory (`RUN=$(mktemp -d) && echo "$RUN"`) and use the
-   printed path literally from then on. Every call starts at the repository root (`cd "$(git rev-parse
-   --show-toplevel)"`), because every list holds root-relative paths. Write `$SCOPE` to `<run>/scope.txt` and, in diff mode, `$MB` to `<run>/mb`.
-   A later call restores what it uses (`SCOPE=$(cat <run>/scope.txt)`); an empty restore is a STOP, never an empty
-   result.
+   printed path literally from then on. Every call starts at the repository root
+   (`cd "$(git rev-parse --show-toplevel)"`), because every list holds root-relative paths. Write `$SCOPE` to
+   `<run>/scope.txt` and, in diff mode, `$MB` to `<run>/mb`. A later call restores what it uses
+   (`SCOPE=$(cat <run>/scope.txt)`); an empty restore is a STOP, never an empty result.
 
    **Context budget.** If the resolved surface exceeds the context budget, report the file count and ask to narrow.
    Narrowing is the only known recovery: on a 13 600-line Go scope, a whole-codebase run found about half the sites of
@@ -570,9 +570,10 @@ owning hunter.
 
 ### Phase 5: Produce Report
 
-Save as `YYYY-MM-DD-exception-hunter-audit-{model-name}.md` — `{model-name}` is the executing model's short name
-(e.g. `fable-5`) — in the session folder of the work under review: the folder under `docs/process/` that holds its spec or plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A caller-specified output path or
-return mode (e.g. a party-mode orchestrator) overrides this default.
+Save as `YYYY-MM-DD-exception-hunter-audit-{model-name}.md` — `{model-name}` is the executing model's short name (e.g.
+`fable-5`) — in the session folder of the work under review: the folder under `docs/process/` that holds its spec or
+plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A
+caller-specified output path or return mode (e.g. a party-mode orchestrator) overrides this default.
 
 Read `references/report-format.md` for the report template and per-category table schemas.
 
