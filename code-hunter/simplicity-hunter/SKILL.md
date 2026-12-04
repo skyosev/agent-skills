@@ -183,8 +183,7 @@ it directly.
 **Replaceable dependency.** The gates hold at every use. The finding anchors at an import in the target scope and
 lists every import site in the repository, with the functions used there. The Action replaces each use and removes
 the dependency from the manifest; when a liveness channel (Terms) still reaches the dependency, the Action says so
-and keeps the manifest entry. A dependency that a tool reports is in each reference's Delegated to tools; in
-TypeScript that is the whole class.
+and keeps the manifest entry. A dependency that a tool reports is in each reference's Delegated to tools.
 
 ### Unnecessary Abstractions
 
@@ -223,8 +222,8 @@ delete the guard. A check the *type* already rules out is in each reference's De
 for an optional type whose value is always present is invariant-hunter's Defensive Access in Non-Boundary Code — tighten
 the type; the guard falls away afterwards.
 
-**Not a finding:** exhaustiveness arms — `default: assertNever(x)`, `case _: assert_never(x)`,
-`default: panic("unreachable")` never execute by design. They are compile-time or convention guards; keep them.
+**Not a finding:** exhaustiveness arms, such as the one each language reference names, never execute by design. They
+are compile-time or convention guards; keep them.
 
 **Liveness is mandatory.** Check runtime reachability beyond call sites through the liveness channels (see Terms).
 
@@ -238,18 +237,18 @@ Chesterton's Fence applies where there is a fence; history can be shallow, absen
 ### Over-Parameterized APIs
 
 Functions with many parameters, boolean flags, or option/config objects creating a combinatorial explosion.
-**Ownership:** boolean-parameter findings live here; in Go, a boolean that a condition tests is in `simplicity-go.md`'s
-Delegated to tools. solid-hunter claims only a boolean whose choice is **dispatched at two or more sites on an open
-set** — a two-member discriminant meeting the full Rigid Extension Points bar. A boolean dispatched at one site is here
-however likely it looks to grow.
+**Ownership:** boolean-parameter findings live here, or with no hunter where the language reference delegates them to
+a tool. solid-hunter claims only a boolean whose choice is **dispatched at two or more sites on an open set** — a
+two-member discriminant meeting the full Rigid Extension Points bar. A boolean dispatched at one site is here however
+likely it looks to grow.
 
 **Signals:**
 
-- **4+ parameters** (Go's `ctx context.Context` does not count) — nomination only. A finding requires judgment on
-  cohesion, call-site readability, and actual branching — not the count alone.
-- Booleans creating branching burden, ambiguous call sites, or reachable combinations readers must reason about (Python,
-  TypeScript). Caller count is not a complexity measure.
-- Option/config objects with mostly unused fields; catch-all kwargs / options pass-throughs.
+- **4+ parameters** — nomination only. A finding requires judgment on cohesion, call-site readability, and actual
+  branching — not the count alone.
+- Booleans creating branching burden, ambiguous call sites, or reachable combinations readers must reason about.
+  Caller count is not a complexity measure.
+- Option/config objects with mostly unused fields; catch-all keyword-argument / options pass-throughs.
 - **Constant arguments** — a parameter every caller passes with the same value (nil, zero, or one constant). The
   finding cites every call site.
 
@@ -310,9 +309,8 @@ One finding per site.
   calls the primitive inside the shared unit.
 - **A branch chain that restates a mapping an existing constant or map holds** → Duplication (rule 1): the Action
   reads the existing source. When only some arms match, Duplication claims those arms.
-- **A wrapper whose whole body re-implements a primitive** (a manual `Promise` around a promisified API, a
-  context-manager class that `contextlib` covers) → Reinvented Primitives, never also Unnecessary Abstractions. The
-  Action calls the primitive at each call site and deletes the wrapper.
+- **A wrapper whose whole body re-implements a primitive** → Reinvented Primitives, never also Unnecessary
+  Abstractions. The Action calls the primitive at each call site and deletes the wrapper.
 - **A hand-rolled helper or a replaceable dependency, and the primitive it re-implements, both live** → Coexisting
   Generations when its evidence bar holds with the primitive as the survivor (a deprecation or migration that names
   it). Otherwise, and always in diff scope (Phase 4 is skipped), → Reinvented Primitives.
@@ -408,8 +406,8 @@ tool. There, **Context budget.** (step 1) waits until step 4 ends.
 
    Drop from eligibility only: vendored trees, lockfiles, documentation / Markdown-only inputs, and generated files —
    identified by each reference's in-file marker and by its generated-file globs. A handwritten file named like a
-   generated one is dropped too, a declared limitation. TypeScript has no standard marker, so there the globs are the
-   only rule. Codebase mode runs no marker filter before scanning; Phase 5 checks the marker on every anchor file.
+   generated one is dropped too, a declared limitation. Codebase mode runs no marker filter before scanning; Phase 5
+   checks the marker on every anchor file.
 
    Write each subset to `<run>/<lang>.txt` (`go.txt`, `python.txt`, `typescript.txt`). Codebase mode: the single line
    `.`. Diff and path mode: the eligible files, one per line — `comm -12 <(rg --files --type <t> $EXCLUDE | sort)
@@ -465,7 +463,7 @@ Done when every scan has run and every hit belongs to a candidate, and in diff s
    A short predicate is often written again with another receiver, destructured, or split over two lines. A search
    for one copy's line then finds only that copy. Also search each comparison with its receiver removed, as a fixed
    string: `rg -F -n '<field> <operator> <operand>' --type <t> $DUP_EXCLUDE .` (for example
-   `'rightHeightRatio === 1'`, or `'shortHeightRatio -'` for a difference).
+   `'rightHeightRatio == 1'`, or `'shortHeightRatio -'` for a difference).
 
    **Declared copies.** A comment that names another function as the source or the mirror of its code ("Mirrors
    placeLeftTallShed", "as in renderToSVG") nominates the pair. Open the named function, follow its calls to the code
@@ -513,7 +511,7 @@ nothing for a check that finds nothing:
    read. The Action says how each new unit gets it: as a parameter, from one helper beside the new units, or computed
    again.
 3. **Call sites** (the Action changes a signature): the Action lists each call site, tests included, and each import
-   that it adds (`from.ts → to.ts`).
+   that it adds (`from → to`).
 4. **Lost callers** (a merge, a move or an inline): each unit whose call sites or importers fall to one or zero. At
    zero, apply the liveness channels and the published-unit rule (Terms) before the Action deletes the unit or
    removes its `export`. At one, Within-skill precedence decides whether the unit stays.

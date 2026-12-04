@@ -51,6 +51,8 @@ parameters are a recorded gap no hunter audits.
 (`pyproject.toml` / `setup.cfg` `console_scripts` / `entry_points`); dunder methods (`__enter__`, `__eq__`);
 dotted-path strings in settings (Django `INSTALLED_APPS`, Celery task names); `importlib.import_module`.
 
+**Not a finding** (Dead Code Paths): the exhaustiveness arm `case _: assert_never(x)`.
+
 ## Unnecessary Abstractions — Python signals
 
 In addition to the shared signals: an ABC/Protocol with one implementation and no live seam (SKILL.md Terms); a

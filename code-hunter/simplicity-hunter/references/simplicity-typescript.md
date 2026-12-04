@@ -23,6 +23,9 @@ one: it is also a JSDoc tag on single symbols. Scan globs:
 Exact semantic parity includes designed-in differences (e.g. `Object.groupBy` returns a null-prototype object and
 coerces non-symbol keys).
 
+**Replaceable dependencies** (Reinvented Primitives): the whole class is in Delegated to tools (eslint-plugin-depend),
+so there is no TypeScript table.
+
 ## Dead code — ownership and liveness hooks
 
 **Ownership:** an `export` or a file that nothing imports is in Delegated to tools (knip). Unused parameters are a
@@ -30,6 +33,8 @@ recorded gap no hunter audits.
 
 **Liveness hooks** beyond the shared channels (SKILL.md Terms): `package.json` `exports` / `bin`; JSX use
 (`<Foo />`); dynamic `import()`, including `lazy(() => import('./Page'))`; file-based routes.
+
+**Not a finding** (Dead Code Paths): the exhaustiveness arm `default: assertNever(x)`.
 
 ## Coexisting Generations — Phase 4
 

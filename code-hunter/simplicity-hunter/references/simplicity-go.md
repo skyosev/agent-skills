@@ -1,6 +1,6 @@
 # Simplicity Hunter — Go reference
 
-Contents: Generated-code eligibility · Language-only categories · Reinvented Primitives · Dead code — ownership and liveness hooks · Coexisting Generations — Go carve-outs and Phase 4 · Delegated to tools · Error-handling note · Phase 2 — complexity scans · Phase 3 — Duplication list and exclude
+Contents: Generated-code eligibility · Language-only categories · Reinvented Primitives · Dead code — ownership and liveness hooks · Over-Parameterized APIs — Go signals · Coexisting Generations — Go carve-outs and Phase 4 · Delegated to tools · Error-handling note · Phase 2 — complexity scans · Phase 3 — Duplication list and exclude
 
 ## Generated-code eligibility
 
@@ -82,6 +82,14 @@ pointer type, so invariant-hunter's Defensive Access does not apply.
 **Liveness hooks** beyond the shared channels (SKILL.md Terms): build tags (`//go:build`, `// +build`); `init`;
 `//go:linkname`; cgo `//export`; a run-time interface check (`x.(interface{ validate() error })`) that calls an
 unexported method — after the method is deleted the code still compiles, and the call silently stops.
+
+**Not a finding** (Dead Code Paths): the exhaustiveness arm `default: panic("unreachable")`.
+
+## Over-Parameterized APIs — Go signals
+
+- **4+ parameters** (Over-Parameterized APIs): `ctx context.Context` does not count. The Phase 2 scan counts it.
+- **Booleans** (Over-Parameterized APIs): the signal has no Go form. A boolean parameter that a condition tests is in
+  Delegated to tools (revive `flag-parameter`).
 
 ## Coexisting Generations — Go carve-outs and Phase 4
 
