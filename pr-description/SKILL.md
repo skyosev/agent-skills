@@ -52,7 +52,7 @@ Keep the repo's title format (look at its recent merged PRs). Do not change the 
 
 The visible part is the overview: a reviewer who never opens the fold must still know the purpose of the PR and everything they must act on before merge. The `<details>` block holds reference that only some reviewers need. Its summary names the content, so a reviewer can decide whether to open it; never use a model or tool name as the summary. Leave a blank line after `</summary>` and before `</details>`, or GitHub and GitLab show the Markdown inside as raw text. With nothing to fold, leave out the block.
 
-Write the visible part, everything above `<details>`, to a target: about 150 words when the TL;DR has no Example, and about 250 when it has one.
+Keep the visible part, everything above `<details>`, under a ceiling: about 150 words when the TL;DR has no Example, and about 250 when it has one. A draft under the ceiling still goes through the length pass.
 
 ### TL;DR
 
@@ -147,8 +147,8 @@ Three passes, in this order:
 
    Skip the rest, such as a guess that is right, a word it did not need to restate the PR, or a question about how a claim was checked.
 
-   A fix replaces the sentence; it does not add an explanation beside it. If the fix needs a new term, use a plain word instead. Dispatch a second cold reader only when the first one restated the problem or the change wrongly. When you cannot dispatch a subagent, list every noun the draft uses for a thing in the project, and beside each the sentence that says what it is; a noun without such a sentence is a finding.
-3. **Length.** Start with the sentences the cold reader could skip. For each sentence, ask: does an earlier sentence or term already say or imply it? Can the reader get it faster from the diff? Would the reader miss it if it went? Cut it unless the answers are no, no, yes. Then apply the Solution to each case the description lists: a case it already predicts is a repeat, so cut it unless it is the Example. Then check the fold line: move to the visible part each folded fact that a reviewer must act on before merge, and fold each visible section that only some reviewers need. Then count the visible part against the target (`sed '/<details>/,$d' <draft> | wc -w`). While it is over, cut again with these questions. What is still over goes to the user (Output).
+   Before you reword a sentence, ask whether the length pass would cut it; if it would, cut it and list it under Length cuts. A fix replaces the sentence; it does not add an explanation beside it. If the fix needs a new term, use a plain word instead. Dispatch a second cold reader only when the first one restated the problem or the change wrongly. When you cannot dispatch a subagent, list every noun the draft uses for a thing in the project, and beside each the sentence that says what it is; a noun without such a sentence is a finding.
+3. **Length.** Start with the sentences the cold reader could skip. For each sentence, ask: does an earlier sentence or term already say or imply it? Can the reader get it faster from the diff? Would the reader miss it if it went? Cut it unless the answers are no, no, yes. Then apply the Solution to each case the description lists: a case it already predicts is a repeat, so cut it unless it is the Example. Then check the fold line: move to the visible part each folded fact that a reviewer must act on before merge, and fold each visible section that only some reviewers need. Then count the visible part against the ceiling (`sed '/<details>/,$d' <draft> | wc -w`). While it is over, cut again with these questions. What is still over goes to the user (Output).
 
 A rewrite of a short description that already passes these checks stays about as long as it was. Each sentence you add must fix a wrong or missing fact, not restate one.
 
@@ -160,19 +160,23 @@ The draft is done when the TL;DR alone lets a reader predict the PR's effect on 
 2. Show the user this message, one line per item:
 
    ```
-   <visible words> visible words (target <n>), <n> folded. Draft: <path>
+   <visible words> visible words (ceiling <n>), <n> folded. Draft: <path>
    Reader: <who reads it, and what they do not know>
    Clarity fixes (<n> fixed, <n> skipped):
    - "<old words>" → "<new words>"
+   Length cuts (<n>):
+   - "<cut words>" (<which question it failed>)
+   Kept although the cold reader could skip it:
+   - "<words>" (<what the reader would lose>)
    Left out (ask for any):
    - <fact> (<where it is: a commit, the diff, the ticket>)
    Not verified: <claim> (<the check it needs>)
-   Over target: <section>: <why a reviewer needs it>
+   Over ceiling: <section>: <why a reviewer needs it>
    Approve or edit:
    Title: <title>
    <the draft, word for word>
    ```
 
-   Without the draft, the message is about 200 words. The Reader, Left out, Not verified and Over target lines are each one clause of at most 12 words, plus the part in parentheses. A clarity fix is the two quoted phrases and the arrow: the phrase that changed, at most eight words on each side, so that each side reads without the draft. A Not verified line names a claim that the draft still makes. For a new draft, Left out holds at most five facts a reviewer is most likely to ask about. For a rewrite, the first line gives old → new, and Left out holds each fact you dropped from the old description, with the reason (in the diff, repeats X, history, no reader). The Not verified and Over target lines appear only when they have an item.
+   Without the draft, the message is about 200 words. The Reader, Left out, Not verified and Over ceiling lines are each one clause of at most 12 words, plus the part in parentheses. A clarity fix is the two quoted phrases and the arrow: the phrase that changed, at most eight words on each side, so that each side reads without the draft. A Length cuts or Kept line quotes at most eight words of the sentence, enough to read without the draft. A length cut names the question it failed: repeats X, in the diff, or not missed. A Kept line names the fact the reader would lose. Each sentence the cold reader could skip appears in Length cuts or in Kept. A Not verified line names a claim that the draft still makes. For a new draft, Left out holds at most five facts a reviewer is most likely to ask about. For a rewrite, the first line gives old → new, and Left out holds each fact you dropped from the old description, with the reason (in the diff, repeats X, history, no reader). The Kept, Not verified and Over ceiling lines appear only when they have an item.
 3. The visible part is the user's promise to the reviewer that it is worth their time, so the message ends with the draft word for word. Apply the user's edits to the draft.
 4. Only after the user approves, create the PR with the draft as its body (`gh pr create --body-file <draft>`). Update an existing PR (`gh pr edit <n> --body-file <draft>`) only when the user says so.
