@@ -225,10 +225,11 @@ security-sensitive string (SQL fragments, HTML, paths) is no hunter's finding; s
 
 **Signals:**
 
-- Bare strings for IDs, emails, URLs, currencies, or status codes
+- Bare strings for IDs, emails, URLs, currencies, or status codes that the code does not validate, whose defect is a
+  missing identity type. A bare value that the code validates, once or at several call sites, is invariant-hunter's
+  Runtime Checks Promotable to Types.
 - Two same-typed parameters that could be accidentally swapped (a transfer taking the source and destination account
   IDs as two plain strings)
-- Validation for a "typed" string scattered across call sites instead of enforced at construction
 - Floating-point money
 - Integers for durations without unit clarity
 - Raw string comparisons for status/state instead of typed constants or unions
