@@ -9,7 +9,7 @@ Contents: Applicability · Generated-code and test-path eligibility · Language 
 | Hardcoded Secrets | **yes** | `security-common.md` scans: connection strings and `Authorization` literals |
 | Injection | **yes, no DOM sinks** | `database/sql` and builders, `exec.Command`, `os` file calls, `text/template` and `template.HTML`, `http.Get` / `NewRequest`, `http.Redirect`, response headers |
 | Unvalidated Boundary Input | **yes** | a decoded body saved with no validation call; `copier.Copy` / `mapstructure.Decode` of a whole request; a CGO call fed by a boundary with no length or range check; `Status(n)` from a body |
-| Insecure Configuration | **yes** | CORS middleware, `http.Cookie`, octal file modes on a secret file |
+| Insecure Configuration | **yes** | CORS middleware, `http.Cookie`, octal file modes on a secret file; no `hosts` form: neither `net/http` nor gin has a host allowlist |
 | Auth Gaps | **yes** | router middleware and groups, gRPC interceptors, golang-jwt parsing, webhook signatures, fail-open middleware |
 | Sensitive Data Exposure | **yes** | log calls with credential words or a whole request; `err.Error()` and `debug.Stack()` in responses |
 | Weak Cryptography | **yes** | `crypto/md5`, `crypto/sha1`, `golang.org/x/crypto/blowfish`, `math/rand`, `==` / `bytes.Equal` on a MAC, `bcrypt.MinCost` |
@@ -48,6 +48,8 @@ judged by that version.
   intended (`regexp.QuoteMeta` missing) is a logic bug, not a finding here.
 - **`text/template`** whose output is a config file, CLI output, or generated code, never an `http.ResponseWriter`.
 - **`import "unsafe"`, `reflect`, `//go:linkname`, `//go:nosplit`** on sight: no exploit path.
+- **gin's debug mode** (the default when neither `GIN_MODE` nor `gin.SetMode` selects release): it writes route lists,
+  request dumps, and stack traces to the server's log, and its recovery middleware answers 500 with no body.
 
 ## Per-category Go content
 

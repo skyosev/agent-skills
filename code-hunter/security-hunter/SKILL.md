@@ -228,7 +228,9 @@ A permissive transport or framework setting that is effective in production.
 - `cors` — a wildcard or reflected origin with credentials.
 - `cookie` — a session cookie without `Secure`, `HttpOnly`, or `SameSite`.
 - `csrf` — protection disabled or exempted on a state-changing route with cookie auth.
-- `debug` — debug mode, GraphQL introspection or playground, a switch that puts error detail in every response.
+- `debug` — a debug mode, counted for what it shows a client: error detail in a response, an interactive debugger, an
+  introspection endpoint; GraphQL introspection or playground; a switch that puts error detail in every response. A
+  mode that only adds server-side log output is not a finding.
 - `perms` — a group- or other-readable mode (`0644`, `0640`, `0755`) on a file the code shows holds a secret, key, or
   token; and a form the language reference adds.
 - `headers` — a CSP with `unsafe-inline` / `unsafe-eval`, or a CSP switched off, on a page that renders user content.
