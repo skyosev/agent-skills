@@ -56,12 +56,16 @@ Style Drift row.
 Comment syntax is `//`. Godoc convention: a doc comment on an exported symbol starts with the symbol's name. That
 opening is convention, not slop — see Verbose Documentation.
 
+- **Restating comments** (Redundant Comments): `// Initialize the slice` above `var items []Item`;
+  `// Check for errors` above `if err != nil`; `// Loop through items` above a `for` line.
+
 ### Verbose Documentation
 
 - Godoc on an unexported function restating its name or body
 - `// param: name - the name` style parameter prose
 - Godoc describing the implementation instead of the behavior
 - Godoc on an interface method that restates the method name
+- **Return entries** (Verbose Documentation): no Go form.
 
 ### Style Drift
 
@@ -79,6 +83,10 @@ opening is convention, not slop — see Verbose Documentation.
 
 Not a finding: `import _ "pkg"` for side effects; `var _ Iface = (*T)(nil)` compile-time assertions; `_ = x` where
 the project's lint config requires it for an intentionally ignored return.
+
+Not covered here:
+
+- **Skipped tests** (Trivially Dead Code): `t.Skip()`, reason or not, is test-hunter's.
 
 ### Hedging and Narration
 

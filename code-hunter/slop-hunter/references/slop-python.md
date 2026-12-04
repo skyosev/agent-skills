@@ -23,8 +23,8 @@ PY_FILES=$(printf '%s\n' $CANDIDATES | rg '\.pyi?$' \
 
 ### Redundant Comments
 
-Comment syntax is `#`. `# Initialize the list` above `items = []`; `# Loop through items` above `for item in items:`;
-`# Handle the case where x is None` above `if x is None:`.
+Comment syntax is `#`. `# Initialize the list` above `items = []`; `# Return the result` above `return result`;
+`# Loop through items` above `for item in items:`; `# Handle the case where x is None` above `if x is None:`.
 
 ### Verbose Documentation
 
@@ -38,13 +38,28 @@ Sphinx). Markers:
 - `__init__` docstrings listing the parameters assigned to `self`
 - A block where every section is present and none adds anything beyond the signature
 
+### Style Drift
+
+- **Baseline rung 1** (Style Drift): a docstring `convention` in Ruff's pydocstyle settings. Ruff resolves the nearest
+  config, not one repo-wide file; a monorepo with two configs has two baselines.
+- **Signals** (Style Drift): none listed. Judge any convention that no rule in Delegated to tools enforces.
+
 ### Trivially Dead Code
 
 - `TODO` / `FIXME` without owner, ticket, or condition
 - Bare `# noqa`, `# nosec`, `# pylint: disable=…` with no trailing reason
+- **Silenced binding** (Trivially Dead Code): no Python form.
 
-A public name with no importers anywhere is no hunter's; a public name imported only inside its
-own package → boundary-hunter Dead Exports.
+Not covered here:
+
+- **Type-checker suppressions** (Trivially Dead Code): `# type: ignore`, `# pyright: ignore`, reason or not, are no
+  hunter's.
+- **Coverage pragmas and skipped tests** (Trivially Dead Code): `# pragma: no cover`, `@pytest.mark.skip`, reason or
+  not, are test-hunter's.
+- **Unused public names** (Trivially Dead Code): a public name with no importers anywhere is no hunter's, unless
+  `__all__` lists it or a package `__init__.py` re-exports it: then it is boundary-hunter's Dead Exports. A public name
+  that only modules inside its own package import is not a finding (boundary-hunter, Dead Exports: "that is how
+  modules share").
 
 ### Hedging and Narration
 

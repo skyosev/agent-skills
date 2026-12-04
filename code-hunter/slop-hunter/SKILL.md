@@ -17,13 +17,13 @@ public docs (→ doc-hunter); comments that call the code a hack or a workaround
 dependency defect but not when the workaround can go, whatever the marker (→ doc-hunter, Unexplained Workarounds); names
 that the code contradicts (→ doc-hunter, Misleading Comments and Names); comments over non-trivial code (→ smell-hunter,
 Comments as Deodorant); live but unreachable logic (→ simplicity-hunter, Dead Code Paths); unused functions and
-constants (no hunter owns them); exported dead symbols in Go and Python (→ boundary-hunter, Dead Exports); generic
-package / module names (→ boundary-hunter, Generic Boundary Names); stuttering names as package design (no hunter owns
-them); type-checker suppressions (`# type: ignore`, `@ts-ignore`, `@ts-expect-error`) (no hunter owns them); error-chain
-correctness and swallowed errors (→ exception-hunter); discarded error returns (no hunter owns them); narration that
-leaks a secret: a log call, or a connection string or an `Authorization` value in a comment (→ security-hunter); other
-secrets in comments (no hunter owns them); test quality (→ test-hunter). Where ownership is *contested*, the category's
-**Ownership:** note in What to Hunt is authoritative.
+constants (no hunter owns them); exported dead symbols (→ boundary-hunter, Dead Exports, or no hunter where
+boundary-hunter's language reference delegates them to a tool); generic package / module names (→ boundary-hunter,
+Generic Boundary Names); stuttering names as package design (no hunter owns them); type-checker suppressions (no hunter
+owns them); error-chain correctness and swallowed errors (→ exception-hunter); discarded error returns (no hunter owns
+them); narration that leaks a secret: a log call, or a connection string or an `Authorization` value in a comment
+(→ security-hunter); other secrets in comments (no hunter owns them); test quality (→ test-hunter). Where ownership is
+*contested*, the category's **Ownership:** note in What to Hunt is authoritative.
 
 Hunter names are unsuffixed. A hunter not installed under that name is installed per language
 (`perf-hunter-py`, `perf-hunter-ts`): route to the one matching the finding's language.
@@ -37,7 +37,7 @@ Category names are canonical: the heading here, in What to Hunt, and in the repo
 | Redundant Comments | Comment restates trivial code, a name, or a language construct | Delete |
 | Verbose Documentation | Doc block restates the signature it sits on | Strip the redundant part |
 | Style Drift | Breaks the per-file convention baseline where no lint rule states it | Conform |
-| Trivially Dead Code | Vague `TODO`, bare linter suppression, Go `_ = x` | Delete, or justify the suppression |
+| Trivially Dead Code | Vague `TODO`, bare linter suppression, a silenced binding | Delete, or justify the suppression |
 | Hedging and Narration | Speculative or apologetic comments; logging that narrates flow | Delete; keep concrete constraints with references |
 | Unnecessary Error Wrapping *(Go only)* | Wrapping that adds words, not context | Wrap once where context is meaningful |
 
@@ -67,8 +67,8 @@ A comment that restates trivial code, a name, or a language construct.
 
 **Signals:**
 
-- `// Initialize the slice` above `var items []Item`; `# Return the result` above `return result`
-- `// Check for errors` above `if err != nil`; `// Loop through items` above a `for` line
+- "Initialize the list" above the line that creates the list; "Return the result" above a return
+- "Check for errors" above an error check; "Loop through items" above a loop
 - Comments explaining standard-library usage
 - Section dividers (`// ---- Helper Functions ----`) in a file where each section holds fewer than three declarations
 - `# Handle the case where...` before a trivial `None` / `nil` / `undefined` check — the *comment* is slop here; a
@@ -102,15 +102,15 @@ A doc block that restates the symbol it sits on.
 **Signals:**
 
 - Doc on a private or unexported symbol restating its name or body
-- `@param` / `:param:` / `Args:` entries repeating the parameter name or type (`@param name - the name`)
-- `@returns` / `:returns:` / `Returns:` restating the return type annotation
+- Parameter entries repeating the parameter name or type (the language reference lists their forms)
+- Return entries restating the return type annotation (the language reference lists their forms)
 - Docs describing the implementation rather than the contract
 - A block where every section is present and none adds anything beyond the signature
 
 **Action:** Strip the redundant part.
 
-**Not a finding:** a restating summary line on a public or exported symbol — presence there is convention (godoc,
-public API docs). Redundant tags on the same block *are* findings.
+**Not a finding:** a restating summary line on a public or exported symbol — presence there is convention. Redundant
+tags on the same block *are* findings.
 
 **Ownership:** whether a public doc says the right thing is doc-hunter's. Whether it says anything at all beyond
 the signature is here.
@@ -122,8 +122,7 @@ formatter or a lint rule enforces is not judged here: each reference lists it un
 
 **Convention baseline, resolved per file, in this order — the first source that yields a convention wins:**
 
-1. Configuration that states a convention judged here, such as a docstring `convention` in Ruff's pydocstyle
-   settings. Ruff resolves the nearest config, not one repo-wide file; a monorepo with two configs has two baselines.
+1. Configuration that states a convention judged here.
 2. Repository instructions: `CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`, `.editorconfig`, convention docs.
 3. The dominant pattern in comparable established code nearby. Two styles split evenly is no dominant pattern.
 4. The language style guide, named in the reference.
@@ -131,8 +130,7 @@ formatter or a lint rule enforces is not judged here: each reference lists it un
 No source yields a convention → no finding; record `baseline uncertain: <concern>` in Scope. Prescribing a
 convention is not an audit. A finding whose baseline source cannot be named is not reportable.
 
-**Signals:** `slop-go.md` lists the Go signals. In Python and TypeScript, judge only a convention that no rule in the
-reference's Delegated to tools enforces.
+**Signals:** the language reference lists them, or says which conventions to judge.
 
 **Action:** Conform.
 
@@ -148,24 +146,22 @@ Text and declarations that compile or parse but do nothing, and can be judged in
 
 - `TODO` / `FIXME` / `XXX` with no owner, ticket, or concrete condition. A marker comment that calls the code a hack
   or a workaround, or that names a dependency defect the code works around, is doc-hunter's (Unexplained Workarounds)
-- Linter suppression with no stated reason: bare `//nolint`, `// #nosec`; `# noqa`, `# nosec`, `# pylint: disable`;
-  `// eslint-disable*`, `// biome-ignore` — each without a trailing reason. Type-checker suppressions
-  (`# type: ignore`, `# pyright: ignore`, `// @ts-ignore`, `// @ts-expect-error`) are not covered here, with or
-  without a reason
-- Go only: `_ = x` silencing a non-error binding the author meant to use
+- Linter suppression with no stated reason (the language reference lists its forms). Type-checker suppressions are
+  not covered here, with or without a reason
+- A discard that silences a non-error binding the author meant to use; the language reference names its form, or says
+  the language has none
 
 **Action:** Delete. For a suppression: delete it, or state the reason.
 
 **Not a finding:** a `TODO` with an owner, ticket, or concrete condition; a linter suppression with a stated reason;
-a language idiom the reference's Trivially Dead Code section lists as intentional (e.g. Go blank-identifier forms).
+a language idiom the reference's Trivially Dead Code section lists as intentional.
 
 **Ownership:** live-but-unreachable *logic* (guards already guaranteed, stale flags) is simplicity-hunter's Dead Code
 Paths, which demands liveness evidence; zero-call helpers, unused functions, and unused constants are no hunter's.
-Exported dead symbols in Go and Python are boundary-hunter's Dead Exports. Type-checker suppressions, reason or not, are
-not covered here. `_ = f()` where `f` returns an `error` is not covered here. Coverage pragmas (`# pragma: no cover`,
-`/* istanbul ignore … */`, `/* c8 ignore … */`, `/* v8 ignore … */`) and skipped tests (`t.Skip()`,
-`@pytest.mark.skip`), reason or not, are test-hunter's: whether a test can fail is one line, one hunter. TypeScript
-skips outside a diff and `.only` are no hunter's.
+Exported dead symbols are boundary-hunter's Dead Exports, or no hunter's where boundary-hunter's language reference
+delegates them to a tool. Type-checker suppressions, reason or not, are not covered here. A discarded error return is
+not covered here. Coverage pragmas and skipped tests, reason or not, are test-hunter's: whether a test can fail is one
+line, one hunter. A skip or focus form that test-hunter's language reference delegates to a tool is no hunter's.
 
 ### Hedging and Narration
 
@@ -179,7 +175,7 @@ Speculative, apologetic, or self-referential text, and logging that narrates con
   information
 - Task history: `// now uses the v2 client`, `// changed to UTC`, `// added on client feedback`, `// tried a map
   first`. It belongs in the commit or the PR
-- Logging that narrates flow through a logger: `log.Println("entering X")`, `logger.debug("starting")`
+- Logging that narrates flow through a logger: an "entering X" or "starting" message
 
 **Action:** Delete. Keep comments that document a concrete constraint or a known issue with a reference.
 
@@ -211,14 +207,15 @@ condition, a stated reason), no other category does.
 **Deleted text gets one row.** When an Action deletes whole lines or a whole comment, no other row reports text
 inside them.
 
-**Doc style.** A doc block in another style than the baseline (Google, NumPy, or Sphinx docstrings; JSDoc tag form)
-→ Style Drift. Verbose Documentation judges only redundancy.
+**Doc style.** A doc block in another style than the baseline (the language reference names its styles) → Style
+Drift. Verbose Documentation judges only redundancy.
 
 ## Test-code scope
 
 Test files are **fully in scope** for every category. Noise inside a test — comments, docs, style — is slop; whether a
-test can fail — its assertions, skips, and coverage pragmas — is test-hunter's, except a TypeScript skip or `.only`
-outside a diff, which is no hunter's. Test paths are listed in each language reference.
+test can fail — its assertions, skips, and coverage pragmas — is test-hunter's, except a skip or focus form that
+test-hunter's language reference delegates to a tool, which is no hunter's. Test paths are listed in each language
+reference.
 
 ## Severity and Impact
 
@@ -322,7 +319,8 @@ impact.
    there. Established files outside it are *read* as **context**: that is where the convention baseline comes from.
 
 5. **Establish the convention baseline** for every eligible file, in the Style Drift order. Note the documentation
-   style in use (godoc; Google, NumPy, or Sphinx docstrings; JSDoc). Record every concern with no resolvable baseline as `baseline uncertain: <concern>`.
+   style in use (the language reference names its styles). Record every concern with no resolvable baseline as
+   `baseline uncertain: <concern>`.
 
 ### Phase 2: Scan for Noise
 

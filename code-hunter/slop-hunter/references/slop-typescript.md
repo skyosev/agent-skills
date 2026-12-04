@@ -39,11 +39,29 @@ JSDoc markers:
 - `@returns` restating the return type
 - `@description` narrating the implementation rather than the contract
 
+### Style Drift
+
+- **Doc style** (Style Drift): JSDoc. A block whose tag form breaks the baseline is Style Drift.
+- **Signals** (Style Drift): none listed. Judge any convention that no rule in Delegated to tools enforces.
+
 ### Trivially Dead Code
 
 - `TODO` / `FIXME` without owner, ticket, or condition
-- Bare `// eslint-disable`, `// eslint-disable-next-line <rule>`, `// biome-ignore lint/<rule>` with no trailing
-  reason (`-- reason` for ESLint, `: reason` for Biome)
+- Bare `// eslint-disable`, `// eslint-disable-line`, `// eslint-disable-next-line <rule>`, `// biome-ignore` (such as
+  `// biome-ignore lint/<rule>`) with no trailing reason (`-- reason` for ESLint, `: reason` for Biome)
+- **Silenced binding** (Trivially Dead Code): no TypeScript form.
+
+Not covered here:
+
+- **Type-checker suppressions** (Trivially Dead Code): `// @ts-ignore`, `// @ts-expect-error`, reason or not, are no
+  hunter's.
+- **Coverage pragmas** (Trivially Dead Code): `/* istanbul ignore … */`, `/* c8 ignore … */`, `/* v8 ignore … */`,
+  reason or not, are test-hunter's.
+- **Skipped and focused tests** (Trivially Dead Code): test-hunter keeps a skip a diff adds and an unconditional
+  Playwright `test.fixme()` or Mocha `this.skip()`. It delegates the other unconditional skips, and `.only`, to ESLint
+  or Biome, so those are no hunter's.
+- **Exported dead symbols** (Trivially Dead Code): no hunter's; boundary-hunter delegates TypeScript Dead Exports to
+  knip.
 
 ### Hedging and Narration
 
