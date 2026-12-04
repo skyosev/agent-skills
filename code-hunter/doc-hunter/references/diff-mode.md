@@ -44,19 +44,19 @@ git show "$MB:<deleted path>"                                                 # 
   - its doc comment, when the change left the comment untouched.
   - every comment inside it that the change left untouched, whatever the comment's age: a claim is checked, never
     trusted (the comment standard).
-  - its name. `git diff -U0` omits the `func GetRate` line when only the body changed.
+  - its name. `git diff -U0` omits the declaration line when only the body changed.
 
 ## Removed and renamed symbols
 
 - Collect the declarations that the change removed: removed lines (`^-`) that match the reference's declaration
   patterns, plus the declarations of each path in `<run>/deleted.txt` at the merge base (`git show "$MB:<path>"`).
-- A declaration is removed when its package no longer declares it (Go: the directory; Python: the module; TypeScript:
-  the file), and a method when its type no longer does (identity `Type.Method`). A same name declared elsewhere does
+- A declaration is removed when its declaring unit (the language reference's Diff mode section names it) no longer
+  declares it, and a method when its type no longer does (identity `Type.Method`). A same name declared elsewhere does
   not hide the removal.
 - Search the whole repository's comments for references to each removed name, with the reference's removed-name scan. A
-  hit counts in reference syntax: a Go doc link (`[Name]`, `[pkg.Name]`, `[Type.Method]`), a backtick span in Go or
-  TypeScript, a TypeScript `@see`. A bare word counts only when the name is not a plain word: it has an inner capital,
-  an underscore, or a digit (`handleLegacy`, `parse_rate`). A removed `Close` never matches "Close the body".
+  hit counts in the reference syntax that the language reference's removed-name scan matches. A bare word counts only
+  when the name is not a plain word: it has an inner capital, an underscore, or a digit (`handleLegacy`, `parse_rate`).
+  A removed `Close` never matches "Close the body".
 - Read each hit. It counts only when it refers to the removed declaration: same package, or qualified by it.
 - A stale reference in the target scope is anchored at the comment. Stale references outside the scope produce one
   finding at the in-scope removal site — `file:line (removed: <name>)`, or `<path> (deleted)` for a deleted file —

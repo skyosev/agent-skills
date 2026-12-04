@@ -9,7 +9,7 @@ Contents: Applicability · Generated-code and test-path eligibility · Doc-comme
 | Unexplained Business Rules | **yes** | Thresholds in comparisons and in `const` declarations; a source comment on the `const` covers its uses |
 | Non-Obvious Algorithms | **yes** | `RegExp` constructors and regex literals; bit operations are found by reading |
 | Unexplained Workarounds | **yes** | `setTimeout`, `requestAnimationFrame`, `queueMicrotask`; `navigator.userAgent` and `process.platform` branches |
-| Undocumented Contracts | **yes** | A `throw` that callers catch (`@throws`); `process.env` reads outside entry files and configuration modules; no concurrency form. `undefined` returned for an error is exception-hunter's (Swallowed Errors) |
+| Undocumented Contracts | **yes** | A `throw` that callers catch (`@throws`); `process.env` reads outside entry points and configuration modules; no concurrency form. `undefined` returned for an error is exception-hunter's (Swallowed Errors) |
 | Misleading Comments and Names | **yes** | `@see` to removed symbols; mapping objects as mapping sites; expiry against the lockfile |
 
 ## Generated-code and test-path eligibility
@@ -25,7 +25,8 @@ are also ineligible.
 
 ## Doc-comment form
 
-- **Convention:** TSDoc, or JSDoc where the project uses it.
+- **Convention:** TSDoc, or JSDoc where the project uses it: its existing doc comments use JSDoc type braces
+  (`@param {Type} name`).
 - **Attachment:** a doc comment is a `/** … */` block immediately before a declaration. A `//` comment is never a doc
   comment.
 - **Tags:** TSDoc `@param name -`, `@returns`, `@throws`, `{@link Name}`; JSDoc `@param {Type} name`.
@@ -54,9 +55,9 @@ Read each open package's `exports`, `main`, and `types`, and its tsconfig's `out
   numeric literal with no name (`@typescript-eslint/no-magic-numbers` with `ignore: [-1, 0, 1]`, or Biome
   `noMagicNumbers`); a `@param` name the signature lacks (`jsdoc/check-param-names`); a `TODO [>=version]` or
   `TODO [date]` in the rule's bracket syntax whose condition has passed (`unicorn/expiring-todo-comments`).
-- ESLint's `jsdoc/require-jsdoc`, only when a Library unit is in scope (SKILL.md Terms): an exported function, arrow
-  function, class, or method with no doc comment (`publicOnly: true`, and `require` on for `FunctionDeclaration`,
-  `ArrowFunctionExpression`, `ClassDeclaration`, `MethodDefinition`).
+- ESLint's `jsdoc/require-jsdoc`, only when a Library unit is in scope (Public symbol and Library unit, above): an
+  exported function, arrow function, class, or method with no doc comment (`publicOnly: true`, and `require` on for
+  `FunctionDeclaration`, `ArrowFunctionExpression`, `ClassDeclaration`, `MethodDefinition`).
 - TypeDoc, only when the project builds its docs with TypeDoc: a `{@link Name}` that does not resolve
   (`validation.invalidLink`).
 
@@ -101,7 +102,8 @@ delegated.
 
 Declaration pattern, applied to the removed lines of `git diff -U0 "$MB"` (`references/diff-mode.md`) and, without the
 leading `-`, to each deleted `.ts` path at the merge base:
-`^-.*\b(function|class|interface|type|enum|const|let)\s+(\w+)`. A method's identity is `Class.method`.
+`^-.*\b(function|class|interface|type|enum|const|let)\s+(\w+)`. A method's identity is `Class.method`. A
+declaration's unit is its file.
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" || exit 1

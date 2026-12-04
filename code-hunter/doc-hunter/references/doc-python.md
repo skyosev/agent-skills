@@ -89,7 +89,7 @@ is unresolved: no finding. A date is compared with today's date.
 
 Declaration pattern, applied to the removed lines of `git diff -U0 "$MB"` (`references/diff-mode.md`) and, without the
 leading `-`, to each deleted `.py` path at the merge base: `^-\s*(async\s+)?(def|class)\s+(\w+)`. A method's identity is
-`Class.method`.
+`Class.method`. A declaration's unit is its module.
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" || exit 1

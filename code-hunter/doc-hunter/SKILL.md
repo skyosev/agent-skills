@@ -22,10 +22,10 @@ returned for an error (→ exception-hunter); Go errors discarded by `_ =` (no h
 discarded promises are not covered here; code that needs a "what" comment, intentional complexity whose stated reason is
 stale (→ simplicity-hunter); unused code under `// IMPORTANT: do not remove` (→ boundary-hunter for an export, else no
 hunter); an implementation that breaks a *documented* interface contract (→ solid-hunter); Go aliases without a
-migration comment (→ type-hunter); generic package names (→ boundary-hunter); doctests and Go `Example` functions (→
-test-hunter); a connection string or an `Authorization` value in a comment (→ security-hunter); other secrets in
-comments (no hunter owns them). Where ownership is *contested*, the category's **Ownership:** note in What to Hunt is
-authoritative.
+migration comment (→ type-hunter); generic package names (→ boundary-hunter); doctests a runner executes and Go
+`Example` functions (→ test-hunter); a connection string or an `Authorization` value in a comment (→ security-hunter);
+other secrets in comments (no hunter owns them). Where ownership is *contested*, the category's **Ownership:** note in
+What to Hunt is authoritative.
 
 Hunter names are unsuffixed. A hunter not installed under that name is installed per language
 (`perf-hunter-py`, `perf-hunter-ts`): route to the one matching the finding's language.
@@ -243,10 +243,10 @@ on OS, browser, runtime, or library version). A platform branch or a delay that 
 - An order the dependency documents as standard use (flush before close, unlock after lock).
 - A form the language reference lists as not a finding.
 
-**Ownership:** an order of the project's own API is smell-hunter's Temporal Coupling. A workaround for the project's
-own design is smell-hunter's Comments as Deodorant. Vague `TODO` / `FIXME` / `XXX` comments that do not call the code
-a hack or a workaround, and name no defect, are slop-hunter's work items. A `# type: ignore` without a reason is not
-covered here.
+**Ownership:** an order of the project's own API is smell-hunter's Temporal Coupling. A workaround for the project's own
+design is smell-hunter's Comments as Deodorant. Vague `TODO` / `FIXME` / `XXX` comments that do not call the code a hack
+or a workaround, and name no defect, are slop-hunter's work items. A suppression comment with no stated reason is not
+covered here: a linter suppression is slop-hunter's Trivially Dead Code, and a type-checker suppression is no hunter's.
 
 **Evidence bar:** Missing — the cause, or for `defect` the removal condition — and the Why-search result.
 

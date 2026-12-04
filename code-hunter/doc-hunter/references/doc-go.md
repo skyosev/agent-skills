@@ -58,8 +58,8 @@ rg -l --type go --glob '!**/vendor/**' --glob '!**/testdata/**' --glob '!**/_*/*
 
 - golangci-lint: a numeric literal with no name (`mnd`); an exported symbol's doc comment that does not start with its
   name, as when it names another symbol (staticcheck `ST1020`, `ST1021`, `ST1022`, enabled in staticcheck `checks`).
-- golangci-lint's `revive`, only when a Library unit is in scope (SKILL.md Terms): an exported symbol or a package
-  with no doc comment (`exported`, `package-comments`).
+- golangci-lint's `revive`, only when a Library unit is in scope (Public symbol and Library unit, above): an exported
+  symbol or a package with no doc comment (`exported`, `package-comments`).
 
 ## Phase 2 — doc scans
 
@@ -107,7 +107,8 @@ unresolved: no finding. A date is compared with today's date.
 Declaration patterns, applied to the removed lines of `git diff -U0 "$MB"` (`references/diff-mode.md`) and, without the
 leading `-`, to each deleted `.go` path at the merge base:
 
-- `^-func (\([^)]*\) )?(\w+)` — functions and methods; a method's identity is `Type.Method`.
+- `^-func (\([^)]*\) )?(\w+)` — functions and methods; a method's identity is `Type.Method`. A declaration's unit is
+  its directory (the package).
 - `^-type (\w+)`.
 - `^-(const|var) (\w+)` — single-line declarations.
 - `^-\s*(\w+)\s*=` inside `const` and `var` groups.
