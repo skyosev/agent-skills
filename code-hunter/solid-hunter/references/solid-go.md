@@ -29,10 +29,13 @@ Vendored trees (`vendor/`), `testdata/`, lockfiles, and Markdown-only inputs are
   a twelve-method interface "for" its callers. This is the Fat Interfaces remedy, not an extra abstraction.
 - **Composition over inheritance.** Embedding is composition; there is no base class and no override. LSP applies to
   interface satisfaction only.
+- **Enumeration is bounded.** Every implementor satisfies its interface implicitly; the only declared edge is an
+  optional `var _ I = (*T)(nil)` assertion. Implementors are found by reading the interface's consumers and those
+  assertions, and the report's Scope records the gap.
 - **Explicit wiring in `main()`.** Constructing dependencies at the top and passing them down is the composition root
   working as designed. wire and fx are recognized as roots where already present; neither is recommended for adoption.
-- **Optional interfaces are idiomatic.** `if wt, ok := w.(io.WriterTo); ok { … }` with a fallback is capability
-  dispatch and never a finding.
+- **Optional interfaces are idiomatic.** `if wt, ok := w.(io.WriterTo); ok { … }` with a fallback, as `io.Copy` does,
+  or a check for `http.Flusher`, is capability dispatch and never a finding.
 
 ## Per-category Go content
 
@@ -59,12 +62,14 @@ a type switch over a sealed interface used as variant dispatch; a `bool` paramet
 sites. Remedy vocabulary, smallest first: a `map[Kind]X` lookup table when the arms select a value; one shared function
 when the arms differ by a single call; an interface with one implementation per variant, dispatched through a
 `map[Kind]Iface`, only when the arms carry behavior. Registration in each variant's `init()` is the standard way to
-keep the core package ignorant of variants — recommend it only when the map itself is the remedy.
+keep the core package ignorant of variants — recommend it only when the map itself is the remedy. A `bool` parameter
+dispatched at one site is no hunter's in Go.
 
 Go has **no compile-time exhaustiveness** for type switches or string kinds: a sealed set's missing arm is scored by
 no hunter (invariant-hunter scores only a type switch over an *open* interface that neither rejects nor falls back),
 and `default: panic("unreachable")` is the best available and never a finding of any hunter. Neither
-decides openness here.
+decides openness here. Where the registry gate fails (SKILL.md), that `default` arm, panicking with the unhandled kind,
+is the standalone fix to recommend: a missed variant fails at run time, never at compile time.
 
 ### Broken Substitution — Go forms
 
@@ -77,12 +82,17 @@ decides openness here.
   type-hunter's Embedding Antipatterns judges promoted *surface* on an exported struct, never this
 
 **Implicit satisfaction** is why the contract must be named from the interface's documentation, its consumers, or a
-doc comment on the method — not from the method name. When the interface is undocumented and the branch merely adds an
-extra (`Vacuum` outside `Store`), there is no finding. The bare single-value form there
-(`store.(*memStore)`) is not covered here, and neither is the two-value check.
+doc comment on the method — not from the method name. A concrete-type check that only unlocks an extra —
+`if pg, ok := store.(*PostgresStore); ok { pg.Vacuum() }`, where `Vacuum` is outside `Store`'s contract — is no
+finding, whether the interface is documented or not. In that role the bare single-value form
+(`store.(*PostgresStore)`) is not covered here, and neither is the two-value check.
 
 A bare `store.(*memStore)` in a compensating role is **one** finding here, with the guard form noted in Action.
 `payload.(map[string]any)` on decoded JSON is not a contract type at all, and is not covered here.
+
+An interface sealed by an unexported marker method (`interface{ sealed() }`) over data structs is a **data variant
+set**, not a contract type. A type switch on it is narrowing, not a compensating branch: no finding here, and its
+missing arm is no hunter's (see Rigid Extension Points — Go forms).
 
 ### Fat Interfaces — Go forms
 
@@ -123,6 +133,7 @@ control — reported only when the Evidence names what that costs.
 - **wire** — a `//go:build wireinject` file, `wire.Build(…)`, or a generated `wire_gen.go`: provider functions are
   roots. **fx** — `fx.Provide`, `fx.Invoke`, `fx.New`: providers are roots and an fx-resolved dependency counts as a
   live seam for the existence test.
+- **Prescribed method shapes:** no Go construct in this list prescribes one.
 
 ## Phase 2 — solid scans
 
@@ -144,6 +155,9 @@ rg -H -n -U --pcre2 '^import\s*\((?s).*?\)' --type go $EXCLUDE -- $GO_FILES
 
 # Fat Interfaces / Broken Substitution: interface declarations (then enumerate implementors and consumers)
 rg -H -n 'type\s+\w+\s+interface' --type go $EXCLUDE -- $GO_FILES
+
+# Broken Substitution: implementation assertions, the only declared implementor edge (consumers find the rest)
+rg -H -n 'var\s+_\s+[\w.]+\s*=' --type go $EXCLUDE -- $GO_FILES
 
 # Rigid Extension Points: switches on a discriminant, and type switches used as variant dispatch
 rg -H -n 'switch\s+\w' --type go $EXCLUDE -- $GO_FILES

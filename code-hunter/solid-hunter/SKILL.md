@@ -10,13 +10,13 @@ Audit code for **design that resists change**, in the five SOLID categories belo
 designed for change?"; anything else belongs to another hunter.
 
 **Not covered (owned by other hunters):** whether an abstraction should exist at all, function-body mixed concerns,
-boolean parameters dispatched at one site (→ simplicity-hunter; Go: no hunter owns them); file-level accumulation,
-misplaced entity transitions, a class that should be a function, the *write* to a mutable global (→ smell-hunter);
-exhaustiveness arms and narrowing on data variant sets (→ invariant-hunter); import direction between layers and
-external types in domain signatures (→ boundary-hunter); package naming and directory legibility (→ boundary-hunter);
-test design (→ test-hunter); AI-generated noise and cosmetic style (→ slop-hunter). Where ownership is *contested*, the
-category's **Ownership:** note in What to Hunt is authoritative. Cross-reference a candidate another hunter owns instead
-of scoring it.
+boolean parameters dispatched at one site (→ simplicity-hunter, or no hunter where the language reference says so);
+file-level accumulation, misplaced entity transitions, a class that should be a function, the *write* to a mutable
+global (→ smell-hunter); exhaustiveness arms and narrowing on data variant sets (→ invariant-hunter); import direction
+between layers and external types in domain signatures (→ boundary-hunter); package naming and directory legibility
+(→ boundary-hunter); test design (→ test-hunter); AI-generated noise and cosmetic style (→ slop-hunter). Where
+ownership is *contested*, the category's **Ownership:** note in What to Hunt is authoritative. Cross-reference a
+candidate another hunter owns instead of scoring it.
 
 Hunter names are unsuffixed. A hunter not installed under that name is installed per language
 (`perf-hunter-py`, `perf-hunter-ts`): route to the one matching the finding's language.
@@ -36,48 +36,51 @@ Category names are canonical: the heading here, in What to Hunt, and in the repo
 ## Core Principles
 
 1. **Scans nominate; reading decides.** Nothing is a finding until implementors, consumers, and the composition roots
-   have been read. A `&X{}` match, a `switch`, an `isinstance` is a location to inspect, never evidence.
+   have been read. A scan match is a location to inspect, never evidence.
 
 2. **Pragmatism over dogma.** SOLID manages change: report design that creates real maintenance friction. A cosmetic
    departure from a pattern is no finding.
 
 3. **Respect the language.** Calibrate to the audited language's idioms; the loaded reference carries the
-   calibration. Go's small consumer-defined interfaces, composition over inheritance, and explicit `main()` wiring,
-   Python's duck typing, and TypeScript's structural typing are idiomatic, never findings.
+   calibration, and an idiom its principles name is never a finding.
 
 ## Terms
 
-- **Unit** — the construct a category is judged on (package, struct, class, interface, ABC/Protocol, abstract class).
-  Each language reference's Applicability table names it per category; the category names are unit-neutral.
+- **Unit** — the construct a category is judged on. Each language reference's Applicability table names it per
+  category; the category names are unit-neutral.
 - **Actor** — a stakeholder or concern whose requests change the code: persistence, transport, billing rules,
   notification. SRP's evidence is *named actors*, never method count.
 - **Service dependency** — a collaborator that does I/O or holds process-external state: database, network,
   filesystem, queue, clock, randomness (a client, repository, gateway, mailer). Distinguished from a **value** (DTO,
-  dataclass, struct literal, config object, builder, slice, map) and from a pure in-process helper (parser, formatter,
-  validator): constructing either is never a DIP finding, and a value is never an ISP subject.
+  record, config object, builder, collection) and from a pure in-process helper (parser, formatter, validator):
+  constructing either is never a DIP finding, and a value is never an ISP subject.
 - **Composition root** — a function that builds dependencies and passes them *into other units' constructors*, and
-  never stores or calls them itself: Go `main()`, wire/fx providers; Python app factory, container module, `Depends`
-  providers; TypeScript entry point, Nest module, container registration. Direct instantiation there is wiring, never
-  a finding. The distinguishing evidence is **who keeps the object**: a root hands it on; a unit's own constructor
-  (`NewSvc`, `__init__`, `constructor`) that builds a service and stores it in the unit's field is
-  self-instantiation, whatever file it lives in.
+  never stores or calls them itself: the program's entry point, an app factory, a dependency-injection container's
+  providers or registrations (each language reference lists its forms). Direct instantiation there is wiring, never a
+  finding. The distinguishing evidence is **who keeps the object**: a root hands it on; a unit's own constructor that
+  builds a service and stores it in the unit's field is self-instantiation, whatever file it lives in.
 
 ## Not a finding on these grounds alone
 
-- **Functional-style code** — plain functions and closures are not struct/class subjects: no finding demands that
-  objects be introduced. Record the style (Phase 1 step 6). In a primarily functional codebase Broken Substitution,
-  Fat Interfaces, Concrete Dependency Chains, and struct/class-level Responsibility Sprawl fire only where structs,
-  classes and interfaces exist; Rigid Extension Points and Go package-level Responsibility Sprawl fire regardless — a
-  package of functions serving persistence AND transport AND rules is Responsibility Sprawl at the package unit.
-- **A constructor parameter a named framework construct injects** (Nest `@Injectable` constructor injection, FastAPI
-  `Depends`, wire/fx providers) — the container is the composition root. The construct must be named; "this project
-  uses Nest" is not evidence.
-- **A method shape a named framework construct prescribes** (Django class-based view handlers, Angular lifecycle
-  hooks) — the member's existence and signature are exempt. Its body is evaluated normally: a `get()` that also sends
-  email and writes an audit log is sprawl in the body — simplicity-hunter's Mixed Concerns — not a mandated shape.
-  *Is* a Responsibility Sprawl finding when members *outside* the prescribed shape serve a second actor.
+- **Functional-style code** — plain functions and closures are not type subjects: no finding demands that objects be
+  introduced. Record the style (Phase 1 step 6). In a primarily functional codebase Broken Substitution, Fat
+  Interfaces, Concrete Dependency Chains, and Responsibility Sprawl at a type fire only where types and interfaces
+  exist; Rigid Extension Points, and Responsibility Sprawl at a unit the language reference defines over plain
+  functions, fire regardless.
+- **A constructor parameter a named framework construct injects** (examples in each language reference's framework
+  carve-outs) — the container is the composition root. The construct must be named; that the project uses the
+  framework is not evidence.
+- **A method shape a named framework construct prescribes** (examples in each language reference's framework
+  carve-outs) — the member's existence and signature are exempt. Its body is evaluated normally: a prescribed handler
+  that also sends email and writes an audit log is sprawl in the body — simplicity-hunter's Mixed Concerns — not a
+  mandated shape. *Is* a Responsibility Sprawl finding when members *outside* the prescribed shape serve a second
+  actor.
 
 ## What to Hunt
+
+Each category is stated here in terms every language shares: definition, signals, evidence bar, Severity, and
+Ownership. Its forms in each language — the unit it is judged on, the syntax that signals it, the forms that are not
+findings, the Action's vocabulary, and a form another hunter or no hunter owns — are only in that language reference.
 
 ### Responsibility Sprawl (SRP)
 
@@ -102,13 +105,13 @@ named actors can change independently.
 
 **Action:** extract per actor; the original delegates or dissolves.
 
-**Ownership:** split by unit. A class (and, in Go, a package or struct) serving two actors is here. A *file*
-accumulating unrelated responsibilities is smell-hunter's God Module. A class that should be a function is
-smell-hunter's Class Abuse; the placement of entity transitions is smell-hunter's Anemic Domain Model. A *function body*
-mixing fetch, transform and persist is simplicity-hunter's Mixed Concerns. Package *naming and directory legibility*
-(`util`, `common`, `models` of unrelated domains) is boundary-hunter's Generic Boundary Names, and a Go name/directory
-mismatch is no hunter's; Go package-level responsibility analysis, including multiple files in a package spanning
-unrelated concerns, stays here.
+**Ownership:** split by unit. A unit (see Terms) serving two actors is here. A *file* accumulating unrelated
+responsibilities is smell-hunter's God Module. A class that should be a function is smell-hunter's Class Abuse; the
+placement of entity transitions is smell-hunter's Anemic Domain Model. A *function body* mixing fetch, transform and
+persist is simplicity-hunter's Mixed Concerns. Package *naming and directory legibility* (`util`, `common`, `models` of
+unrelated domains) is boundary-hunter's Generic Boundary Names; a unit name that differs from its directory is no
+hunter's where the language reference says so. Responsibility analysis of a unit, including several files of one unit
+spanning unrelated concerns, stays here.
 
 ### Rigid Extension Points (OCP)
 
@@ -122,9 +125,9 @@ elsewhere, a plugin architecture in another subsystem, or a discriminant sourced
 
 **Signals:**
 
-- `switch` / `if-elif` / `if-else` on a discriminant in several sites
+- A branch on one discriminant in several sites
 - A factory with a growing switch and no registration mechanism
-- Hard-coded strategy selection (`if typ == "email" { sendEmail() } else if typ == "sms" { sendSMS() }`)
+- Hard-coded strategy selection: a branch on a kind value that picks the function to call
 - A **boolean parameter** — a two-member discriminant held to the same bar: its choice dispatched at two or more
   sites, the set shown open
 
@@ -136,14 +139,14 @@ here: leave it out of the list and judge the bar on the sites that remain.
 **Registry gate.** A registry or dispatch table is the remedy only where the scattered arms share one responsibility —
 near-identical bodies answering the same question. Sites that serve different consumers with deliberately different
 answers (one resolves a template, one a rate limit, one an icon) do not consolidate: a record spanning them becomes a
-heterogeneous bag of weak callbacks. There, recommend the cheap standalone fix — exhaustive dispatch with
-`assertNever`-style arms so the next variant is a compile error — and raise no finding here.
+heterogeneous bag of weak callbacks. There, recommend the cheap standalone fix — exhaustive dispatch with the arm the
+language reference names, so a missed variant fails as early as the language allows — and raise no finding here.
 
-**Not a finding:** exhaustiveness arms, present or absent. The arms make each addition a compile error; they do not
-remove the cost of editing every site — an open set with arms at every site and scattered dispatch is still a finding,
-and a set with no openness evidence is withdrawn however many sites switch on it. A single dispatch site consuming a
-foreign result type to answer its own question — one site is not scattered dispatch, and a registry for one consumer
-is gold plating.
+**Not a finding:** exhaustiveness arms, present or absent. The arms make a missed variant fail as early as the
+language allows; they do not remove the cost of editing every site — an open set with arms at every site and scattered
+dispatch is still a finding, and a set with no openness evidence is withdrawn however many sites switch on it. A single
+dispatch site consuming a foreign result type to answer its own question — one site is not scattered dispatch, and a
+registry for one consumer is gold plating.
 
 **Action:** the smallest seam that removes the per-site edit — a lookup table when the arms only select a value, a
 shared function when the arms differ by one call, an interface with one implementation per variant only when the arms
@@ -154,11 +157,10 @@ recommended — the finding then names the cost instead.
 **Ownership:** three-way split by the openness test. Here: scattered dispatch on an **open variant set** whose arms
 share one responsibility. smell-hunter's Shotgun Surgery keeps **non-variant** scattering — adding a field touches
 mappers, validators and serializers; a config concept spanning layers; a rename that is find-and-replace — including
-scattering only git history reveals. invariant-hunter keeps **exhaustiveness** on an `if` / `else` or `isinstance`
-chain: the missing arm, no design change (Leaky Discriminated Unions in Python and TypeScript). No hunter scores a
-missing arm in a TypeScript `switch`, a Python `match`, or a Go type switch over a sealed set (see `solid-go.md`). The
-last two are orthogonal to this one; a single union can carry one finding of each at different anchors. A boolean
-dispatched at one site is simplicity-hunter's Over-Parameterized APIs (Go: no hunter owns it).
+scattering only git history reveals. invariant-hunter keeps **exhaustiveness** — the missing arm, no design change —
+in the forms the language reference routes to it; the reference also names the forms no hunter scores. The last two
+are orthogonal to this one; a single union can carry one finding of each at different anchors. A boolean dispatched at
+one site is simplicity-hunter's Over-Parameterized APIs, or no hunter's where the language reference says so.
 
 ### Broken Substitution (LSP)
 
@@ -166,10 +168,9 @@ An implementor fails the contract its abstraction promises, or a consumer carrie
 implementor.
 
 **Contract type vs data variant** — the LSP/invariant ownership test. A *contract type* is a behavioral abstraction
-with methods (interface, ABC, Protocol, abstract class). A *data variant set* is a union of shapes (TypeScript
-discriminated-union members, `Literal`-discriminated dataclasses, a Go sealed interface over data structs). For a
+with methods. A *data variant set* is a union of data shapes. Each language reference names the forms of both. For a
 base class carrying both fields and methods: if the base declares abstract or overridable behavior the consumer
-calls, it is a contract type; a dataclass hierarchy with no overridable methods is a data variant set.
+calls, it is a contract type; a hierarchy of plain data types with no overridable methods is a data variant set.
 
 **Compensating branch** — a consumer branch that exists because one implementor cannot honor the contract (skip the
 transaction for `InMemoryRepo`, catch the not-implemented error from `ReadOnlyStore`). The consumer form of the
@@ -177,12 +178,12 @@ finding.
 
 **Signals:**
 
-- Not-implemented / unsupported throws, raises, or panics in an implementing member
+- An implementing member that fails as not implemented or unsupported
 - A silent zero return or no-op instead of the promised behavior
 - Narrowed preconditions — the implementor rejects input the abstraction accepts
 - Widened error cases — the implementor fails where the contract implies success
-- Consumer `isinstance` / `instanceof` / `x.(T)` / type switch **on a contract type** — this nominates only; the
-  branch must *compensate* for a contract failure to be a finding
+- A consumer's runtime type check **on a contract type** — this nominates only; the branch must *compensate* for a
+  contract failure to be a finding
 
 **Evidence bar:** name the promised behavior — shown by the contract's documentation, its abstract method's stated
 behavior, or a consumer that relies on it; a method's name alone is not a promise — the implementor that breaks it and
@@ -190,21 +191,18 @@ how (throws/panics not-implemented, silent zero/no-op, narrowed input, widened e
 the abstraction has a path to the broken member. For the consumer form: the compensating branch, the guarantee it
 gives up, and the implementor it compensates for.
 
-**Not a finding:** capability dispatch with a fallback — checking for an optional interface (`io.WriterTo` in
-`io.Copy`, a `Flusher`, a `SupportsBatch` Protocol) and falling back to the base contract when absent; *is* a finding
-when the branch exists because an implementor cannot honor what the base contract promises. A concrete-type check
-that only unlocks an extra (`if pg, ok := store.(*PostgresStore); ok { pg.Vacuum() }` where `Vacuum` is outside
-`Store`'s contract) — nothing in the contract is broken, and the consumer constructs nothing and reads no global, so
-it is no DIP finding either.
+**Not a finding:** capability dispatch with a fallback — checking for an optional interface and falling back to the
+base contract when absent; *is* a finding when the branch exists because an implementor cannot honor what the base
+contract promises. A concrete-type check that only unlocks an extra, a member outside the contract — nothing in the
+contract is broken, and the consumer constructs nothing and reads no global, so it is no DIP finding either.
 
 **Action:** a narrower abstraction or composition — the type stops claiming what it cannot honor. Where the consumer
 branch stays for now, the Action names the guard form.
 
-**Ownership:** narrowing on a contract type to special-case an implementor is here, **whatever the guard form** — a bare
-`x.(T)` in that role is one Broken Substitution finding, the guard noted in Action, and the only finding at that site.
-Narrowing on a data variant set, guarded or not, and assertions from `any` / open data (JSON, config, `interface{}`
-payloads) are invariant-hunter's in Python. In Go, invariant-hunter keeps a type switch over an open interface with no
-rejecting `default`; the other Go forms and the TypeScript forms are not covered here (see `solid-go.md`).
+**Ownership:** narrowing on a contract type to special-case an implementor is here, **whatever the guard form** — an
+unguarded assertion in that role is one Broken Substitution finding, the guard noted in Action, and the only finding
+at that site. Narrowing on a data variant set, guarded or not, and assertions from open data (decoded JSON,
+configuration payloads) are invariant-hunter's or no hunter's, as the language reference routes them.
 
 ### Fat Interfaces (ISP)
 
@@ -232,7 +230,7 @@ with a single consumer that uses all twelve proves nothing about production widt
 **Action:** split into role interfaces. One consumer that uses everything keeps a composite — it does not close the
 finding; the others get role interfaces.
 
-**Ownership:** no live seam → simplicity-hunter (Unnecessary Abstractions; in Go, Interface Pollution) — an existence
+**Ownership:** no live seam → simplicity-hunter, in the category the language reference names — an existence
 question, never a finding here. Live seam → here, judged per affected consumer.
 
 ### Concrete Dependency Chains (DIP)
@@ -242,10 +240,9 @@ module/package-level one instead of receiving it.
 
 **Signals:**
 
-- `new X()` / `X()` / `&X{}` / `pkg.X{}` / `NewX()` of a **service** inside a constructor or method
-- `self.client = EmailClient()` in `__init__`; `this.mailer = new SmtpMailer()` in a constructor
+- Construction of a **service** inside a constructor or method
 - A package/module-level service read inside business logic
-- Static or classmethod calls to a concrete utility that holds state or does I/O
+- Static or class-level method calls to a concrete utility that holds state or does I/O
 
 **Evidence bar:** name the instantiation or global-read site inside the unit and the service dependency it creates or
 reads; confirm the unit is **not** a composition root (who keeps the object — see Terms); and state **what the caller
@@ -254,8 +251,7 @@ shared resource.
 
 **Not a finding:** direct instantiation in a composition root — wiring, in every language. A constructor parameter
 *typed* as a concrete class — the finding is the unit **creating** the dependency. A stdlib handle opened and closed
-inside one method on a path or address the method received (`os.Open(path)`, `open(path)`) — resource use, not a
-collaborator.
+inside one method on a path or address the method received — resource use, not a collaborator.
 
 **Action:** accept the concrete dependency in the constructor. Recommend an **abstraction** only when a second
 implementation or a test double already exists — an imagined double justifies none.
@@ -269,8 +265,8 @@ The **write** to a global after initialization is smell-hunter's Mutable Global 
 
 ### Within-skill routing — Broken Substitution vs Fat Interfaces
 
-The same stub fires both: `ReadOnlyStore.Save()` panicking is an implementor failing its contract (LSP) and an
-interface forcing a stub (ISP). Each category clears its own bar first. When both clear:
+The same stub fires both: `ReadOnlyStore.Save()` reporting not implemented is an implementor failing its contract (LSP)
+and an interface forcing a stub (ISP). Each category clears its own bar first. When both clear:
 
 - **Broken Substitution** when the implementor is held as the abstraction by some consumer. Reachability of the broken
   member sets Severity (High reached, Medium held but unreached) — it does not decide ownership.
@@ -413,9 +409,9 @@ every handler touches is High impact at Medium severity.
    concrete. A stated policy is respected and acknowledged in the report's `Policy:` line.
 
 6. **Identify the composition root(s) and the architecture style.** Roots are identified by **what a function does** —
-   constructs, wires, returns or runs, decides nothing about the domain — not by path; `cmd/`, `main.go`, an app
-   factory, a container module, a Nest module nominate the search. Existing wire / fx / container wiring is
-   recognized as a root; neither is recommended for adoption. Record the style in Scope as
+   constructs, wires, returns or runs, decides nothing about the domain — not by path; the nominations each language
+   reference lists point the search. Existing container wiring is recognized as a root and never recommended for
+   adoption. Record the style in Scope as
    `Architecture style: {struct-based / class-based / mixed / functional (limited findings)}`; a functional style
    limits which categories fire (see Not a finding: functional-style code).
 
@@ -443,10 +439,10 @@ Project-wide, across the context surface (Phase 1 step 4, Two surfaces). For eac
 - **Actors**: who asks for changes to each member — inferred from the member's concern (persistence, transport,
   rules, notification), corroborated by history where it is available.
 
-Structural typing bounds this phase: regex finds `implements` clauses and explicit subclassing only. Unannotated
-structural implementors (TypeScript, Python `Protocol`) are found by reading the interface's consumers. Record in
-Scope what was searched and that implementors outside the searched consumers — external packages included — are not
-found; findings claim the enumerated set only.
+Structural typing bounds this phase: a scan finds only the implementation edges a language declares, and each language
+reference says which. Implementors that declare none are found by reading the interface's consumers. Record in Scope
+what was searched and that implementors outside the searched consumers — external packages included — are not found;
+findings claim the enumerated set only.
 
 ### Phase 4: Evaluate Each Finding
 

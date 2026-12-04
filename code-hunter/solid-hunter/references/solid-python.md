@@ -42,8 +42,11 @@ vocabulary, smallest first: a `dict[Kind, X]` lookup when the arms select a valu
 differ by a single call; a Protocol with one implementation per variant, dispatched through a `dict[Kind, Protocol]`,
 only when the arms carry behavior.
 
-Exhaustiveness — `case _: assert_never(x)`, pyright's `reportMatchNotExhaustive` — is not covered here and never
-decides openness.
+Exhaustiveness — `case _: assert_never(x)`, pyright's `reportMatchNotExhaustive` — never decides openness. A missing
+arm on an `if` / `elif` or `isinstance` chain over a data variant set is invariant-hunter's Leaky Discriminated Unions;
+a missing arm in a `match` is no hunter's. Where the registry gate fails (SKILL.md), the standalone fix to recommend is
+a final `case _:` or `else:` arm calling `assert_never(x)`: a missed variant fails when mypy or pyright runs, and at
+run time otherwise.
 
 ### Broken Substitution — Python forms
 
@@ -55,8 +58,11 @@ decides openness.
   service typed against `Repository` whose ABC declares `transaction()`
 
 `if isinstance(repo, PostgresRepo): repo.vacuum()` where `vacuum` is outside `Repository` unlocks an extra — no
-finding. `isinstance(node, Leaf)` over `Node = Leaf | Branch` dataclasses narrows a **data variant set** —
-invariant-hunter's, not here.
+finding. `isinstance(sink, SupportsBatch)` on a `@runtime_checkable` Protocol, falling back to the base contract when
+it is false, is capability dispatch — no finding. `isinstance(node, Leaf)` over `Node = Leaf | Branch` dataclasses
+narrows a **data variant set** — invariant-hunter's, not here. A `Literal`-discriminated union of dataclasses, and a
+dataclass hierarchy with no overridable methods, are data variant sets too. A `cast()` on decoded JSON or another `Any`
+value is invariant-hunter's Unguarded Type Assertions.
 
 ### Fat Interfaces — Python forms
 

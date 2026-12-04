@@ -45,9 +45,11 @@ smallest first: a `Record<Kind, X>` lookup when the arms select a value; one sha
 single call; an interface with one implementation per variant, dispatched through a `Record<Kind, Iface>`, only when
 the arms carry behavior.
 
-Exhaustiveness — `default: assertNever(kind)`, typescript-eslint's `switch-exhaustiveness-check` — is not
-covered here and never decides openness. Four sites that each end in `assertNever` are still a finding when
-the set is open.
+Exhaustiveness — `default: assertNever(kind)`, typescript-eslint's `switch-exhaustiveness-check` — never decides
+openness. Four sites that each end in `assertNever` are still a finding when the set is open. A missing arm on an
+`if` / `else` chain over the discriminant is invariant-hunter's Leaky Discriminated Unions; a missing arm in a `switch`
+is no hunter's. Where the registry gate fails (SKILL.md), the standalone fix to recommend is a
+`default: return assertNever(kind)` arm: a missed variant is a compile error.
 
 ### Broken Substitution — TypeScript forms
 
@@ -59,7 +61,8 @@ the set is open.
 
 `if (store instanceof PostgresStore) store.vacuum()` where `vacuum` is outside the contract unlocks an extra —
 no finding. Narrowing on a **discriminated union** (`if (node.kind === 'leaf')`, `instanceof` over union members with no
-shared behavioral contract) is not covered here.
+shared behavioral contract) is not covered here, and neither is an `as T` on `JSON.parse` output or another `any`
+value.
 
 ### Fat Interfaces — TypeScript forms
 
