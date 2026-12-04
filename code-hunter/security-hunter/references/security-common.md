@@ -1,6 +1,6 @@
 # Security Hunter — common reference
 
-Contents: All-file list · Delegated to tools · Phase 2 — all-file and manifest scans · Phase 4 — every language
+Contents: All-file list · Delegated to tools · Phase 2 — all-file and manifest scans · Not a finding on these grounds alone — Go modules · Phase 4 — every language
 
 Read in every run, before any language reference: it holds the scans that do not depend on a language, so a
 repository with no supported source still gets the connection-string and dependency scans.
@@ -86,6 +86,18 @@ disables escaping; a dependency range in `pyproject.toml` (judged only by the lo
 through data another tenant stored (no column inventory). Codebase mode lists tracked files only, so an untracked `.env`
 is not scanned (correct: it is not committed).
 
+## Not a finding on these grounds alone — Go modules
+
+The scans above nominate these in every run, so their exemptions live here: a scope that holds only `go.mod` or a
+deployment file loads no Go reference.
+
+- **`GOFLAGS=-mod=mod`**: `go.sum` is still verified.
+- **A `replace` to a path inside the repository** (a monorepo module, a `go.work` member: tracked and reviewed like
+  any other source), to a versioned fork, or in a module the repository never deploys (a tools module).
+- **A `go.mod` with no requirements**, and so no `go.sum`.
+- **`GOPRIVATE` / `GONOSUMDB` set to the organization's own namespace** that the module path shows: the expected
+  configuration; a wider value is the finding.
+
 ## Phase 4 — every language
 
 - For each credential literal: is the value a placeholder, a vendor's published example, or a credential? What does
@@ -103,4 +115,5 @@ is not scanned (correct: it is not committed).
   recorded version?
 - For each manifest hit: is the manifest in the target scope? Which file does the Dockerfile or CI install from, and
   is a lockfile committed beside it?
+- For each `replace` hit: does the target leave the repository, and is the module deployed?
 - For each `GOPRIVATE` / `GONOSUMDB` value: is it wider than the namespace the module path shows?

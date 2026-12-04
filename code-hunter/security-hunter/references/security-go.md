@@ -48,12 +48,6 @@ judged by that version.
   intended (`regexp.QuoteMeta` missing) is a logic bug, not a finding here.
 - **`text/template`** whose output is a config file, CLI output, or generated code, never an `http.ResponseWriter`.
 - **`import "unsafe"`, `reflect`, `//go:linkname`, `//go:nosplit`** on sight: no exploit path.
-- **`GOFLAGS=-mod=mod`**: `go.sum` is still verified.
-- **A `replace` to a path inside the repository** (a monorepo module, a `go.work` member: tracked and reviewed like
-  any other source), to a versioned fork, or in a module the repository never deploys (a tools module).
-- **A `go.mod` with no requirements**, and so no `go.sum`.
-- **`GOPRIVATE` / `GONOSUMDB` set to the organization's own namespace** that the module path shows: the expected
-  configuration; a wider value is the finding.
 
 ## Per-category Go content
 
@@ -184,4 +178,3 @@ spans several statements before `next`.
 - For each fail-open chain: does the error branch reach `next` or the handler without writing a denial?
 - For each `jwt.Parse`: does the key func check the signing method (`jwt.WithValidMethods`, or a `switch` on
   `token.Method`)? Is `ParseUnverified` output trusted?
-- For each `replace` hit: does the target leave the repository, and is the module deployed?

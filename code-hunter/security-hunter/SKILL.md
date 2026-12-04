@@ -147,18 +147,19 @@ assign whose result is read for inherited keys). Each language reference's scans
 language has. LDAP and XPath injection have no scan and no Phase 4 question, so they are not kinds.
 
 **Signals:** each language reference's scans nominate the sinks; the boundary inventory supplies the sources. Two
-shapes no scan names: a list-form command whose program accepts option-like arguments from input; a lexical path
-check (each language reference names its forms) under a base that can hold attacker-created entries (an upload
-directory), which a symlink defeats.
+shapes no scan names: a list-form command whose program accepts option-like arguments from input; a path check the
+language reference names, lexical or one that follows links, under a base that can hold attacker-created entries (an
+upload directory): a planted link defeats the lexical form, and a swap between the check and the open defeats the form
+that follows links.
 
 **Not a finding:**
 
 - A parameterized query (placeholders with the values passed separately, in the forms the language reference names);
   query text that is a literal or a constant; a table or column name chosen from an allowlist.
 - A command in list form whose program is a literal and takes no option-like argument from input.
-- A path checked with a lexical check the language reference names, on the same value the open uses, under a base
-  that holds no entries an attacker created; an open that refuses to leave its base, on any base, where the language
-  reference names one; a file name taken from an allowlist, or an id mapped to a path.
+- A path checked with a check the language reference names, lexical or one that follows links, on the same value the
+  open uses, under a base that holds no entries an attacker created; an open that refuses to leave its base, on any
+  base, where the language reference names one; a file name taken from an allowlist, or an id mapped to a path.
 - A redirect to a URL validated against an allowlist of hosts or paths, or built from a path-only input with a
   leading `/` and no `//`, `\\`, or scheme.
 - SSRF: a URL whose host is literal or chosen from an allowlist; a client with an outbound allowlist the code shows.
@@ -448,7 +449,7 @@ excluded.
 
 **Not a finding:**
 
-- The Go module cases the Go reference's Not-a-finding list names (`replace`, `go.sum`, `GOPRIVATE`, `GOFLAGS`).
+- The Go module cases `security-common.md`'s Not-a-finding list names (`replace`, `go.sum`, `GOPRIVATE`, `GOFLAGS`).
 - Caret and tilde ranges with a lockfile committed that the install step uses (`npm ci`, `pnpm install
   --frozen-lockfile`, `poetry install`, `uv sync`); `requirements.in` unpinned beside a pinned `requirements.txt`. A
   `poetry.lock` beside a `requirements.txt` that the Dockerfile installs with `pip install -r` constrains nothing: the

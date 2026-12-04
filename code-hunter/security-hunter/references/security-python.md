@@ -75,12 +75,18 @@ remedy is proposed only when that version supports it; a default is judged by th
 ### Injection — Python forms
 
 - **Parameterized query:** `%s` or `?` placeholders with a tuple passed to `execute`, or an ORM call with a dict.
-- **Lexical path check:** `Path.resolve().is_relative_to(base)` (3.9) on the same value the open uses. Under a base
-  that can hold attacker-created entries, a symlink defeats it.
+- **Lexical path check:** `os.path.normpath` or `os.path.abspath` of the joined path, then
+  `os.path.commonpath([base, path]) == base` or a separator-terminated prefix (`path.startswith(base + os.sep)`), on
+  the same value the open uses. Under a base that can hold attacker-created entries, a planted link defeats it.
+- **Path check that follows links:** `Path.resolve().is_relative_to(base)` (3.9), or `os.path.realpath` with the same
+  comparison, on the same value the open uses. It resolves the links that exist at check time, so a planted link is
+  caught; a swap of a path component for a link between the check and the open defeats it. On a writable base, the
+  Evidence names the path the open uses, that the check resolved it against the trusted base, and that an attacker
+  can change that path between the check and the open.
 - **Markup sinks:** `Markup(...)`, `mark_safe(...)`, `format_html` given an f-string, `render_template_string`, a
   template with autoescape off. Escaping and sanitizing: Jinja2 or Django autoescape, `html.escape`, bleach. A value
   placed in a URL attribute (`href="{{ url }}"`) is not in a markup sink: escaping leaves a `javascript:` URL working.
-- **Action:** placeholders; the path check above, and on a writable base `openat2` with `RESOLVE_BENEATH`, or a
+- **Action:** placeholders; the path checks above, and on a writable base `openat2` with `RESOLVE_BENEATH`, or a
   `realpath` check on the opened file; autoescape, `html.escape`, or bleach; `yaml.safe_load`, or JSON instead of
   `pickle`. A distinct type for the validated string: `NewType`.
 
@@ -170,7 +176,7 @@ rg -H -n -U --pcre2 'except\b[^\n]*:\s*\n\s*(pass|return\s+(True|None|user|reque
 rg -H -n --pcre2 '\b0o[0-7]?[0-7](?:[4-7][0-7]|[0-7][4-7])\b' --type py $EXCLUDE -- $PY_FILES
 # Sensitive Data Exposure: credential words in prints and logs; exception text in responses
 rg -H -n -i --pcre2 '\b(print|log\w*\.(info|debug|warning|warn|error|exception|critical))\([^\n]*\b(password|passwd|pw|token|secret|authorization|cookie|api[_-]?key|ssn|card|request\.(json|form|data|headers|body))\b' --type py $EXCLUDE -- $PY_FILES
-rg -H -n --pcre2 'traceback\.(format_exc|print_exc)\(|["\x27](error|detail|message)["\x27]\s*:\s*(str\(|repr\(|f["\x27][^"\x27]*\{(e|err|exc)\b)|detail\s*=\s*(str\(|repr\(|f["\x27][^"\x27]*\{(e|err|exc)\b)|PROPAGATE_EXCEPTIONS\s*=\s*True' --type py $EXCLUDE -- $PY_FILES
+rg -H -n --pcre2 'traceback\.(format_exc|print_exc)\(|["\x27](error|detail|message)["\x27]\s*:\s*(str\(|repr\(|f["\x27][^"\x27]*\{(e|err|exc)\b)|detail\s*=\s*(str\(|repr\(|f["\x27][^"\x27]*\{(e|err|exc)\b)' --type py $EXCLUDE -- $PY_FILES
 # Weak Cryptography: primitives (then name the use); cipher constructions (then read whether the IV or nonce is a
 # constant); secret comparisons; hashing inventory
 rg -H -n -i --pcre2 'hashlib\.(md5|sha1)\(|hashlib\.new\(\s*["\x27](md5|sha1)|\brandom\.(random|randint|choice|choices|randrange|getrandbits|sample|uniform)\(|\buuid\.uuid1\(' --type py $EXCLUDE -- $PY_FILES
