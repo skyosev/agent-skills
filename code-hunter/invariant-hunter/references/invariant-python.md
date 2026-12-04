@@ -9,7 +9,7 @@ Contents: Applicability of universal categories · Generated-code and test-path 
 | Unguarded Type Assertions | **yes** | `cast()` and checker-satisfying `assert x is not None` |
 | Loose Optionality | **yes** | `Optional[T]` / `T \| None` fields and parameters |
 | Defensive Access in Non-Boundary Code | **yes** | `is not None` / `or default` on always-present values |
-| Leaky Discriminated Unions | **yes** | `Literal` discriminant over dataclass variants; a **variant hierarchy** (dataclass or sealed data classes with no overridable behavior) narrowed by `isinstance`; `match`. A hierarchy whose base declares abstract or overridable behavior the consumer calls is a *contract type* → solid-hunter |
+| Leaky Discriminated Unions | **yes** | `Literal` discriminant over dataclass variants; a **variant hierarchy** (dataclass or sealed data classes with no overridable behavior) narrowed by `isinstance`; `match`, a consumer form whose exhaustiveness alone is delegated (Delegated to tools). A hierarchy whose base declares abstract or overridable behavior the consumer calls is a *contract type* → solid-hunter |
 | Runtime Checks Promotable to Types | **yes** | `TypeGuard` / `TypeIs`, validated-state `NewType`, `frozen=True`, `tuple` / `frozenset` config |
 
 **No language-only categories.** Exception handling — bare `except`, catch-and-log, silent fallbacks, `raise from`
@@ -30,7 +30,7 @@ Markdown-only inputs are also ineligible.
 
 ### Unguarded Type Assertions — Python markers
 
-- `cast(T, x)` with no preceding check, or after a check on a *different* value
+- `cast(T, x)` with no preceding check, or after a check on a *different* object
 - `assert x is not None` written to satisfy the checker where the upstream type should be non-optional. An
   `assert` that guards a genuine runtime possibility is a guard, not a finding.
 
@@ -114,8 +114,8 @@ rg -H -n 'NewType\(|frozen=True|Annotated\[' --type py $EXCLUDE -- $PY_FILES
 
 For each `cast()`:
 
-- Is there a preceding check on the same value, and does the type definition tie it to the claim (variant class,
-  `Literal`-discriminated dataclass)? Yes → not a finding. Check on a different value, or one class with `kind: str`
+- Is there a preceding check on the same object, and does the type definition tie it to the claim (variant class,
+  `Literal`-discriminated dataclass)? Yes → not a finding. Check on a different object, or one class with `kind: str`
   → finding.
 - `cast(Any, …)` is not covered here. `cast(Leaf, s)` to a variant of a `Literal`-discriminated
   union → Leaky Discriminated Unions (`cast past discriminant`).

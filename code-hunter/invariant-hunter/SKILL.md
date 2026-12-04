@@ -45,7 +45,7 @@ reference holds its forms of each category; the Go-only categories are defined w
 
 - **Guard** — a runtime check that narrows a type or establishes a fact: a presence check, a runtime type test, a
   narrowing function, a type assertion that reports failure instead of crashing, a schema validation. A validation
-  guards by behaviour, in three cases: a failure-*returning* API (one that returns the failure as a value) guards only
+  guards by behavior, in three cases: a failure-*returning* API (one that returns the failure as a value) guards only
   when the failure branch is inspected; a *throwing*, validation-only check guards the unchanged input even when its
   return value is discarded; a *transforming* validation (coercion, defaults, sanitizing) guards only the returned
   value, so the claimed property holds for the output, not the input. A library call and a hand-written check are
@@ -81,7 +81,7 @@ construction contract that ties a preceding check to the claimed property.
 
 - **A runtime-guarded assertion.** The cast or assertion follows a check the checker cannot correlate, *and* the type
   definition ties that check to the asserted property (a type test on a sibling field of a variant class). *Is* a
-  finding when the guard is absent, checks a different value, or when nothing in the representation makes the checked
+  finding when the guard is absent, checks a different object, or when nothing in the representation makes the checked
   fact (a `kind` value) imply the asserted property (a field's type).
 - **A schema-validated boundary parse** whose downstream type is derived from the schema.
 
