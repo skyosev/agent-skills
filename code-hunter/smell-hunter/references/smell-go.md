@@ -148,8 +148,8 @@ constants rather than raw comparisons. The type system then prevents mixing `Use
 - `var once sync.Once` with `var instance *Service`
 
 An effectively-constant lookup table (`var weekdayMap = map[string]time.Weekday{...}`) is the read-only-table
-Not-a-finding: Go has no `const` maps, so `var` is the only option, and filling the table in `init()` is
-initialization. A `//nolint:gochecknoglobals` with a read-only comment is corroborating, not decisive.
+Not-a-finding: Go has no `const` maps, so `var` is the only option, and filling the table in `init()` is initialization
+(Initialization, below). A `//nolint:gochecknoglobals` with a read-only comment is corroborating, not decisive.
 
 - **Initialization** (Mutable Global State): `init()` and package-level initializers.
 

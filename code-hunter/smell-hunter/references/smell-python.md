@@ -6,7 +6,7 @@ Contents: Applicability of conditional categories · Generated-code eligibility 
 
 | Category | Applicable | Reason |
 | -------- | ---------- | ------ |
-| Primitive Obsession | **yes** | owned here as domain modeling; type-hunter keeps `NewType`/alias mechanics |
+| Primitive Obsession | **yes** | owned here as domain modeling; type-hunter audits existing aliases (Alias vs Named Type Mechanics), and `NewType` is a remedy here |
 | God Module | **yes** | the `.py` file is the module unit; nothing else in the party claims it |
 | Mutable Global State | **yes** | module-level mutable globals and stateful singletons |
 | Anemic Domain Model | **yes** | entity/service split is common in Python codebases |

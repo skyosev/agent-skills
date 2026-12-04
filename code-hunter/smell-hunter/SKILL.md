@@ -12,10 +12,10 @@ changes are localized, domain concepts are modeled explicitly, language idioms a
 
 **Not covered (owned by other hunters):** long method / mixed concerns, dead code, speculative generality, boolean
 parameters, interface pollution, replacing a project implementation with an equivalent existing primitive (Reinvented
-Primitives) (→ simplicity-hunter); callback hell and unflattened promise chains (no hunter owns them); missing "why"
-documentation (→ doc-hunter); magic numbers (no hunter owns them); the construct of an existing enum, constant group, or
-Go/Python alias (→ type-hunter); SOLID violations (→ solid-hunter); module boundary and dependency direction (→
-boundary-hunter); invariant enforcement (→ invariant-hunter); security (→ security-hunter); test quality (→
+Primitives) (→ simplicity-hunter); callback hell and unflattened asynchronous chains (no hunter owns them); missing
+"why" documentation (→ doc-hunter); magic numbers (no hunter owns them); the construct of an existing enum, constant
+group, or Go/Python alias (→ type-hunter); SOLID violations (→ solid-hunter); module boundary and dependency direction
+(→ boundary-hunter); invariant enforcement (→ invariant-hunter); security (→ security-hunter); test quality (→
 test-hunter); AI-generated noise and cosmetic style (→ slop-hunter).
 
 Hunter names are unsuffixed. A hunter not installed under that name is installed per language
@@ -175,12 +175,12 @@ two or more statements or a compound condition sits over non-trivial code.
 
 **Signals:**
 
-- `// Convert the user data to the format expected by the billing system` above a 20-line block that should be an
+- A comment "Convert the user data to the format expected by the billing system" above a 20-line block that should be an
   extracted `toBillingFormat()`
 - Comments explaining complex boolean expressions instead of extracting named helpers
 - Inline comments at each step of a long function, creating "sections" that should be separate functions
 - Comments explaining workarounds for the code's *own* design rather than external constraints
-- `// This is confusing because...` — writing this comment means refactor instead
+- A comment "This is confusing because..." — writing this comment means refactor instead
 
 **Action:** Extract the commented block into an intent-revealing function; replace complex expressions with named
 variables or helpers; split long functions at the comment boundaries. Keep only *why* comments — business rules,
@@ -237,9 +237,9 @@ security-sensitive string (SQL fragments, HTML, paths) is no hunter's finding; s
 **Action:** Define a domain type with validating construction, so the type system prevents mixing. Remedy vocabulary
 is per-language — see the reference.
 
-**Not a finding: two same-typed parameters that cannot be transposed in practice** — adjacent `string` parameters
-are not Primitive Obsession when call sites cannot plausibly swap them (different shapes, one always literal,
-compile-time keyed). *Is* a finding when a swap would type-check and silently change behavior.
+**Not a finding: two same-typed parameters that cannot be transposed in practice** — adjacent string parameters are not
+Primitive Obsession when call sites cannot plausibly swap them (different shapes, one always literal, compile-time
+keyed). *Is* a finding when a swap would type-check and silently change behavior.
 
 ### God Module *(conditional)*
 
