@@ -37,7 +37,7 @@ marks a category that is n/a in some language; each language reference's Applica
 | Leaked Internals | A consumed export exposing *how* the unit works | Unexport the member; expose the behavior through a method or an owned type |
 | Deep Imports | A consumer reaching past the unit's public entry | Import from the entry; expose the symbol there; enforce with the language's mechanism where it has one |
 | Dependency Direction Violations | A module edge pointing outward against the layer map, or an edge an explicit prohibition names | Move the type to its owner; inject from the composition root; invert only where the language leaves no other break |
-| Cyclic Dependencies *(conditional)* | A runtime import cycle whose module-level read fails from an entry | Extract the shared concept into a third module, or invert the edge |
+| Cyclic Dependencies *(Python, TypeScript)* | A runtime import cycle whose module-level read fails from an entry | Extract the shared concept into a third module, or invert the edge |
 | External Type Leaks | An external type crossing inward | An owned type or interface declared in the inward unit, implemented and converted at the edge |
 | Generic Boundary Names | A package or directory unit named for what it contains, not what it provides | Name after the capability; split by capability |
 
@@ -90,14 +90,14 @@ marks a category that is n/a in some language; each language reference's Applica
   Type Leaks are positive observations and are reported in open units.
 - **Layer map** — an ordering of units inward. Sources, in precedence: (1) repository instructions and ADRs
   (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`, `docs/**/adr*/`, `docs/**/*adr*.md`, `docs/architecture/` — named files,
-  never the whole `docs/` tree); (2) a contract the language reference names as an ordering; (3) conventional
-  directory names from the fixed inner / middle / edge vocabulary in each reference's "Layer map" section — requiring
-  two or more tiers present as **sibling directories under one parent** (`src/domain` and `src/infra`) and no name used
-  in two tiers. `service`, `services`, `api`, `app`, and `models` are deliberately absent: `service/` names a
-  microservice as often as a middle tier, `api/` holds domain contracts as often as transport, `app/` is Next.js's
-  router, `models/` is generic. Recorded as `Layer map: {source} — {mapping}`. Tiers annotate nodes by directory, so
-  two files of one package can carry different tiers. Tiers are read from a recorded source — never inferred from the
-  graph, from fan-in, or from who imports an external.
+  never the whole `docs/` tree); (2) a contract the language reference names as an ordering; (3) conventional directory
+  names from the fixed inner / middle / edge vocabulary in each reference's "Layer map, prohibitions, and policy"
+  section — requiring two or more tiers present as **sibling directories under one parent** (`src/domain` and
+  `src/infra`) and no name used in two tiers. `service`, `services`, `api`, `app`, and `models` are deliberately absent:
+  `service/` names a microservice as often as a middle tier, `api/` holds domain contracts as often as transport, `app/`
+  is Next.js's router, `models/` is generic. Recorded as `Layer map: {source} — {mapping}`. Tiers annotate nodes by
+  directory, so two files of one package can carry different tiers. Tiers are read from a recorded source — never
+  inferred from the graph, from fan-in, or from who imports an external.
 - **Boundary source** — what a Dependency Direction Violations or External Type Leaks finding needs before it exists:
   either the layer map (an ordering violated) or an **explicit prohibition** naming the edge or the external — a
   contract rule from the prohibition sources each language reference lists, or a repository instruction. **No

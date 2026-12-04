@@ -119,10 +119,12 @@ Dead Exports candidates, so the member-granularity Dead Exports row reaches expo
   and a package that *is* reachable is by definition not protected. The Public entry cell names the parent package.
   Action: import from the parent, exposing the symbol there; enforce it by moving the sub-package under the parent's
   `internal/`.
-- `exposure` — a sub-package imported only by its parent or the parent's siblings, not under `internal/`, with no
-  outside importer yet, in **any** module. Action: move it under the `internal/` of the nearest
-  common parent of all its importers — `pkg/crypto/internal/impl` when only `pkg/crypto` imports it,
-  `pkg/internal/impl` when `pkg/auth` imports it too. Public entry cell: `none yet — exposure`. Severity Low.
+- `exposure` — a sub-package imported only by its parent or the parent's siblings, under no `internal/` at or below the
+  nearest common parent of its importers, with no outside importer yet, in **any** module. A root `internal/` that holds
+  the whole module does not count: it restricts nothing between the module's own packages. Action: move it under the
+  `internal/` of the nearest common parent of all its importers — `pkg/crypto/internal/impl` when only `pkg/crypto`
+  imports it, `pkg/internal/impl` when `pkg/auth` imports it too. Public entry cell: `none yet — exposure`. Severity
+  Low.
 
 A Go sub-package of a package that is itself the entry (a package with no parent API, imported directly by design) is
 not a deep import.
@@ -262,7 +264,8 @@ For each import edge:
 
 For each package:
 
-- Only its parent or the parent's siblings import it, and it is not under `internal/` → Deep Imports `exposure`.
+- Only its parent or the parent's siblings import it, and no `internal/` at or below their nearest common parent holds
+  it (a root `internal/` over the whole module does not count) → Deep Imports `exposure`.
 - Generic name, and two or more unrelated capabilities enumerated → Generic Boundary Names.
 - Responsibilities spanning actors → solid-hunter; cross-reference, do not score.
 
