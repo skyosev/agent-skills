@@ -1,6 +1,6 @@
 ---
 name: pr-description
-description: Write or rewrite a pull request description that gives the overview of the PR in as few words as clarity allows. Opens with a TL;DR (Problem — the cause, then what the user sees; one Before / After Example, optional for purely technical changes; Solution), keeps only what a reader cannot get from the diff, folds reference that only some reviewers need into a <details> block, and reports what it cut. Use whenever you create a PR or MR, when the user asks to write, rewrite, tighten, shorten or clean up a PR description or body, or says a PR description is too long, vague or hard to scan.
+description: Write or rewrite a pull request description that gives the overview of the PR in as few words as clarity allows. Opens with a TL;DR (Problem — the cause, then what the user sees; one Before / After Example, optional for purely technical changes; Solution), keeps only what a reader cannot get from the diff, folds reference that only some reviewers need into a <details> block, and lists what it left out. Use whenever you create a PR or MR, when the user asks to write, rewrite, tighten, shorten or clean up a PR description or body, or says a PR description is too long, vague or hard to scan.
 ---
 
 # PR Description
@@ -38,7 +38,9 @@ Keep the repo's title format (look at its recent merged PRs). Do not change the 
 
 **Solution:** …
 
-<visible optional sections>
+<**What else changes:** facts the Solution does not predict>
+
+<other visible optional sections>
 
 <details>
 <summary><what the block holds, e.g. "Side effects, known gaps, call tree"></summary>
@@ -50,11 +52,13 @@ Keep the repo's title format (look at its recent merged PRs). Do not change the 
 
 The visible part is the overview: a reviewer who never opens the fold must still know the purpose of the PR and everything they must act on before merge. The `<details>` block holds reference that only some reviewers need. Its summary names the content, so a reviewer can decide whether to open it; never use a model or tool name as the summary. Leave a blank line after `</summary>` and before `</details>`, or GitHub and GitLab show the Markdown inside as raw text. With nothing to fold, leave out the block.
 
+Write the visible part, everything above `<details>`, to a target: about 150 words when the TL;DR has no Example, and about 250 when it has one.
+
 ### TL;DR
 
 1. **Problem:** one or two sentences, general: the cause in plain words, then what the user sees because of it. Not a single case. When the PR changes something the reader may not know (test data, a tool, a convention), first say in one sentence what it is and what it is for. "The user" is then whoever uses it, such as the person who reads the test score.
 2. **Example:** one case with real values (times, names, amounts), as Before / After of what the user sees. Before shows the Problem and After shows the Solution: pick the case that shows this most clearly, and among such cases the one where a reader would guess wrong. A case that goes the other way belongs under Risk. Give only the values the case needs.
-3. **Solution:** one or two sentences, general: what the system now does. State it as a rule, so the reader can predict any case from it.
+3. **Solution:** one or two sentences, general: what the system now does. State it as a rule, so the reader can predict any case from it. The TL;DR ends with it: a fact the rule does not predict goes under What else changes, and a step it implies, such as one commit or clean-up, stays in the diff.
 
 The Example comes before the Solution, so the reader sees one concrete case before the general rule. Problem and Solution alone must still tell the reader the purpose of the PR. The Example only makes it concrete.
 
@@ -62,7 +66,11 @@ The Example is optional for a purely technical change: one that changes no busin
 
 ### Optional sections
 
-Add a section only when you can name the reader who needs it and the TL;DR does not already serve that reader. Visible:
+Add a section only when you can name the reader who needs it and the TL;DR does not already serve that reader.
+
+- **What else changes**: behaviour the reader would not predict from the Solution: a side effect, a second fix, a changed stored text, a deleted test and what still covers it, a case where the rule surprises. One bullet each. Visible when a reviewer must act on an item before merge; otherwise folded.
+
+Visible:
 
 - **What other repos must do**: the change another service, the front end or another team must make, with the file or field. Check each request against that repo first; drop the ones already done.
 - **Risk**: a change that is hard to undo (migration, deleted data, removed API field), or one that reaches further than the diff suggests (other screens, other consumers).
@@ -72,12 +80,11 @@ Add a section only when you can name the reader who needs it and the TL;DR does 
 
 Folded:
 
-- **What else changes**: behaviour the reader would not predict from the Solution: a side effect, a second fix, a case where the rule surprises. One bullet each.
 - **Known gaps**: what the PR knowingly leaves broken, as the outcome a user sees, and the follow-up.
 - Structural views larger than the TL;DR sketch (writing rule 6).
 
 The fold is for reference, not for what you would otherwise cut. Leave out, in both parts, what the diff, the commits or CI already show, and what no reader acts on:
-- file-by-file change lists, test lists, golden-file names, counts of tests that passed;
+- file-by-file change lists, lists of deleted or renamed symbols, test lists, golden-file names, counts of tests that passed;
 - refactors with no visible effect: one line at most ("`X` moved to `Y`; output unchanged");
 - history: what was tried, how the bug was found, earlier review rounds;
 - a table or list of cases that the Solution sentence already decides;
@@ -131,23 +138,30 @@ Three passes, in this order:
    - every sentence it read twice;
    - words that may name one thing;
    - numbers or claims that do not agree;
-   - what the text asks whom to do before merge.
+   - what the text asks whom to do before merge;
+   - every sentence it could skip and still restate the problem and the change.
 
-   Tell it to list every case and to suggest no rewrite. Then act on each finding: fix it, or skip it because the reader line covers the word. A rewrite replaces the sentence; it does not add an explanation beside it. If the fix needs a new term, use a plain word instead. Dispatch a second cold reader only when the first one restated the problem or the change wrongly. When you cannot dispatch a subagent, list every noun the draft uses for a thing in the project, and beside each the sentence that says what it is; a noun without such a sentence is a finding.
-3. **Length.** For each sentence, ask: does an earlier sentence or term already say or imply it? Can the reader get it faster from the diff? Would the reader miss it if it went? Cut it unless the answers are no, no, yes. Then apply the Solution to each case the description lists: a case it already predicts is a repeat, so cut it unless it is the Example. Then check the fold line: move to the visible part each folded fact that a reviewer must act on before merge, and fold each visible section that only some reviewers need. If the visible part is still longer than one screen (about 300 words), check that each visible optional section names its reader. This is a signal to check, not a limit: a PR with two fixes may need more.
+   Tell it to list every case and to suggest no rewrite. Then fix only:
+   - the sentences that led to a wrong part of its restatement, guessed or not;
+   - a claim it read differently from what the PR does, numbers or claims that disagree, and two names for one thing.
+
+   Skip the rest, such as a guess that is right, a word it did not need to restate the PR, or a question about how a claim was checked.
+
+   A fix replaces the sentence; it does not add an explanation beside it. If the fix needs a new term, use a plain word instead. Dispatch a second cold reader only when the first one restated the problem or the change wrongly. When you cannot dispatch a subagent, list every noun the draft uses for a thing in the project, and beside each the sentence that says what it is; a noun without such a sentence is a finding.
+3. **Length.** Start with the sentences the cold reader could skip. For each sentence, ask: does an earlier sentence or term already say or imply it? Can the reader get it faster from the diff? Would the reader miss it if it went? Cut it unless the answers are no, no, yes. Then apply the Solution to each case the description lists: a case it already predicts is a repeat, so cut it unless it is the Example. Then check the fold line: move to the visible part each folded fact that a reviewer must act on before merge, and fold each visible section that only some reviewers need. Then count the visible part against the target (`sed '/<details>/,$d' <draft> | wc -w`). While it is over, cut again with these questions. What is still over goes to the user (Output).
 
 A rewrite of a short description that already passes these checks stays about as long as it was. Each sentence you add must fix a wrong or missing fact, not restate one.
 
-Clarity adds words; length cuts them. The balance is right when the TL;DR alone lets a reader predict the PR's effect on a case it does not list, and no sentence can go without the reader losing a fact.
+The draft is done when the TL;DR alone lets a reader predict the PR's effect on a case it does not list, and no sentence can go without the reader losing a fact.
 
 ## Output
 
 1. Write the draft to a file in the scratchpad.
 2. Show the user:
    - the reader line, and the clarity list: one line per finding of the cold reader that you fixed (**before → after**), and the count you skipped;
-   - for a rewrite, the cut list: each fact from the old description that you dropped, one line each, with the reason (in the diff, repeats X, history, no reader);
+   - **Left out**, one line per fact, so the user can ask for any of it back: for a new draft, at most five facts a reviewer is most likely to ask about, each with where it is (a commit, the diff, the ticket); for a rewrite, each fact you dropped from the old description, with the reason (in the diff, repeats X, history, no reader);
    - any fact you corrected or could not verify;
-   - the word count, old → new, for the visible part and the fold;
+   - the word count of the visible part against the target (old → new for a rewrite), and of the fold; when over the target, each section that holds the excess and why a reviewer needs it;
    - the path to the draft.
 3. The visible part is the user's promise to the reviewer that it is worth their time. Show it to the user word for word and ask them to approve or edit it. Apply their edits to the draft.
 4. Only after the user approves, create the PR with the draft as its body (`gh pr create --body-file <draft>`). Update an existing PR (`gh pr edit <n> --body-file <draft>`) only when the user says so.
