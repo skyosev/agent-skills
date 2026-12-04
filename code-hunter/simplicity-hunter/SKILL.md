@@ -250,8 +250,8 @@ likely it looks to grow.
 - Booleans creating branching burden, ambiguous call sites, or reachable combinations readers must reason about.
   Caller count is not a complexity measure.
 - Option/config objects with mostly unused fields; catch-all keyword-argument / options pass-throughs.
-- **Constant arguments** — a parameter every caller passes with the same value (nil, zero, or one constant). The
-  finding cites every call site.
+- **Constant arguments** — a parameter every caller passes with the same value (an absent value, zero, or one constant).
+  The finding cites every call site.
 
 **Action:** Split by use case, or reduce to parameters callers actually use. A flag that must stay needs sharp naming
 and, when transitional, a removal plan.
@@ -468,7 +468,8 @@ Done when every scan has run and every hit belongs to a candidate, and in diff s
 
    **Declared copies.** A comment that names another function as the source or the mirror of its code ("Mirrors
    placeLeftTallShed", "as in renderToSVG") nominates the pair. Open the named function, follow its calls to the code
-   that the comment describes, and compare as in step 3. The language reference's Phase 3 block holds the scan.
+   that the comment describes, and compare as in step 3. The scan is in the language reference's Phase 3 block, where
+   the reference has one.
 3. **Compare.** Open every hit's enclosing body and compare after normalizing names and values. Cite only the region
    that matches (see Duplication: Scope the claim to the shared region).
 
@@ -514,8 +515,8 @@ nothing for a check that finds nothing:
 3. **Call sites** (the Action changes a signature): the Action lists each call site, tests included, and each import
    that it adds (`from → to`).
 4. **Lost callers** (a merge, a move or an inline): each unit whose call sites or importers fall to one or zero. At
-   zero, apply the liveness channels and the published-unit rule (Terms) before the Action deletes the unit or
-   removes its `export`. At one, Within-skill precedence decides whether the unit stays.
+   zero, apply the liveness channels and the published-unit rule (Terms) before the Action deletes the unit or makes it
+   private (the language reference names the edit). At one, Within-skill precedence decides whether the unit stays.
 
 **Generated anchors.** A candidate whose anchor file carries the reference's generated-code marker is reported once, at
 the generator input (config, template, or schema) when that input is in the target scope, and dropped otherwise.
