@@ -575,9 +575,10 @@ Tests (Weakened in diff), at `<path> (deleted)`.
 
 5. **Record the test toolchain** per language, with the reference's detection section: the test framework and its
    version, the double library, and anything else that section records (a language version; whether a command
-   type-checks the test files). A version comes from the lockfile or installed metadata. A manifest range decides a
-   gate only when every version it admits falls on the same side of it. An unknown version is recorded
-   (`<framework> version: unknown`), and the signals gated on it are skipped.
+   type-checks the test files). A version comes from the lockfile or installed metadata; with neither, it is recorded
+   as `<framework> version: unknown`. A manifest range gives no version, but it decides a gate when every version it
+   admits falls on the same side of it. A signal is skipped when its gate is unresolved: neither a version nor a range
+   decides it.
 
 6. **Identify the critical code** in scope (Terms). Name each critical unit and why it is critical; Coverage Gaps
    candidates come from reading these units: their branches, limits, error paths, and state transitions. In diff and
@@ -669,7 +670,7 @@ Assign **Severity and Impact** to every finding. Nothing is held back; `Audit co
 reported finding.
 
 Done when every candidate is a reported finding, dropped under a named Not-a-finding case or a failed evidence bar,
-skipped on an unknown version, handed off to its owning hunter, or counted in the `not assessed` line.
+skipped on an unresolved version gate, handed off to its owning hunter, or counted in the `not assessed` line.
 
 ### Phase 7: Produce Report
 

@@ -30,8 +30,9 @@ printf '%s\n' $PY_FILES | grep -Ev "$TEST_RE" > <run>/python-prod.txt || echo /d
 - **Version source:** a lockfile (`uv.lock`, `poetry.lock`, `pdm.lock`, `Pipfile.lock`, a `requirements*.txt` pin
   `pytest==…`), else installed metadata, read with the project environment's interpreter (`.venv/bin/python` when
   present, never through a wrapper that syncs first): `<python> -c 'import importlib.metadata as m;
-  print(m.version("pytest"))'`. No lockfile and no environment: a range
-  such as `pytest>=7` in `pyproject.toml` decides nothing, and the version is `unknown`.
+  print(m.version("pytest"))'`. No lockfile and no environment: the version is `unknown`. A range in `pyproject.toml`
+  still decides a gate when every version it admits falls on one side of it (SKILL.md Phase 1 step 5); `pytest>=7`
+  straddles the 8.4.0 gate and decides nothing there.
 - **Framework:** pytest, or `unittest` run by pytest or by `python -m unittest`.
 - **Async plugins:** pytest-asyncio and its mode (`asyncio_mode` in `[tool.pytest.ini_options]`, `pytest.ini`,
   `setup.cfg`, `tox.ini`; the default is `strict`), anyio's pytest plugin (`@pytest.mark.anyio`), pytest-trio.
