@@ -129,9 +129,16 @@ Run the real `post` after the dry run accepts every comment, and one time only: 
 
 ## 7. Report
 
-Give the user one table with a row per finding: its label, and its place or the reason it has no comment. Then give:
+Show the user this report, one line per item:
 
-- one line for each finding of the cold reader that you fixed (before → after), and the count that you skipped;
-- each claim of the review that you corrected or dropped, with the reason;
-- each disagreement between findings that the review itself holds;
-- the link that `post` printed, and that nothing is published until they submit the review there.
+```
+Drafts: <the link that `post` printed>. Nothing is published until you submit the review there.
+| Finding | Label | Place, or why it has no comment |
+| <the finding> | <label> | <path:line, or the reason> |
+Clarity fixes (<n> fixed, <n> skipped); the five that change most:
+- "<old words>" → "<new words>"
+Corrected: <claim of the review> (<reason>)
+Review disagrees: <the disagreement> (<the findings>)
+```
+
+Without the table, the report is about 150 words. The table has a row per finding of the review. A clarity fix is the two quoted phrases and the arrow: the phrase that changed, at most eight words on each side, so that each side reads without the comments. List at most five fixes: the ones that most change what the author understands. Corrected holds each claim of the review that you corrected or dropped. The finding, Corrected and Review disagrees lines are each one clause of at most 12 words, plus the part in parentheses, and the Corrected and Review disagrees lines appear only when they have an item.
