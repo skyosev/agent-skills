@@ -162,7 +162,10 @@ in a collection instead of a name (reading).
 
 ## Phase 4 — Python-specific evaluation
 
-- For each broad handler: what is its expected failure? Does it re-raise `CancelledError` in async code?
+- For each broad handler: what is its expected failure? In async code, does a bare `except:` or an
+  `except BaseException` re-raise `CancelledError`? Ask it of `except Exception` only when the supported versions
+  include one below 3.8 (a `requires-python` range that admits 3.7 counts). With no version source, do not ask it of
+  `except Exception`: 3.7 reached end of life in June 2023, and from 3.8 that handler cannot catch the cancellation.
 - For each `CancelledError` handler: whose cancellation is it, the current task's (finding when suppressed) or a
   child's that this code cancelled and now joins? A join is not a finding only when it re-raises when
   `current_task().cancelling()` is set.
