@@ -40,7 +40,7 @@ Hunter names are unsuffixed. A hunter not installed under that name is installed
 ## Not a finding on these grounds alone
 
 - **A shape the specific framework construct mandates** — exempt only the shape the named construct requires, and
-  name the construct. "This project uses Nest" is not evidence; "Angular `@Component` must be a class" is. Framework
+  name the construct. The framework's name alone is not evidence; the construct that requires the shape is. Framework
   carve-outs are listed per language in the reference.
 
 ## What to Hunt
@@ -146,10 +146,9 @@ setters.
 
 **Ownership:** the coupling and its redesign are owned here. An order that a protocol, a third-party library, the OS, or
 a framework imposes on the project's code is doc-hunter's Unexplained Workarounds. A wrapper the project writes around
-such an order is the project's own API, and stays here. The construction test with invariant-hunter, Go only: a type
-that can be *constructed* invalid — zero value usable, no constructor — is invariant-hunter's Zero-Value Traps; a
-validly constructed value whose *methods* must be called in order (`Init` before `Run`, `Build` before required setters)
-is here. In Python and TypeScript the construction test does not route away; both cases stay here.
+such an order is the project's own API, and stays here. The construction test with invariant-hunter: a validly
+constructed value whose *methods* must be called in order (`Init` before `Run`, `Build` before required setters) is
+here; a type that can be *constructed* invalid is here too, or invariant-hunter's where the language reference says so.
 
 ### Comments as Deodorant
 
@@ -203,10 +202,10 @@ discriminated pattern — one type per state — or a method-local variable inst
 
 **Ownership:** the discriminant test with invariant-hunter. **No discriminant exists yet** — optional fields meaningful
 in different states, mutually exclusive optionals, "only valid when X" — is here, and the remedy introduces the
-per-state type. **A discriminant exists** and fields leak across variants, a parallel flag duplicates it, or an
-`isinstance` chain lacks an exhaustiveness arm → invariant-hunter's Leaky Discriminated Unions. The transfer is Python
-and TypeScript only: for Go, where that category is n/a, a tagged struct with fields meaningful only in some states
-stays here whether or not a tag exists.
+per-state type. **A discriminant exists** and fields leak across variants, a parallel flag duplicates it, or a
+conditional chain over the discriminant or the variant types lacks an exhaustiveness arm → invariant-hunter's Leaky
+Discriminated Unions. Where the language reference says that category does not apply, fields meaningful only in some
+states stay here whether or not a discriminant exists.
 
 **Enumerate the producers before recommending a type split.** When every producer of the type already pairs the field
 correctly and only a hand-built value could reach the bad state, the finding is Low and the remedy is the minimal
@@ -219,15 +218,16 @@ Primitive types for domain concepts deserving their own named or branded types.
 
 **Ownership:** primitive obsession as *domain modeling* is owned here; this category needs a primitive with **no named
 construct yet**. An existing constant group or enum built with the wrong construct is type-hunter's Enum Construct
-Mechanics; an existing Go or Python alias used as an identity type is its Alias vs Named Type Mechanics; TypeScript
-aliases stay here under brand-or-withdraw. Boolean parameters belong to simplicity-hunter. Brands encoding
-*validated* state (parse-don't-validate) belong to invariant-hunter; a missing brand for a security-sensitive string
-(SQL fragments, HTML, paths) is no hunter's finding; security-hunter names brands as a remedy.
+Mechanics; an existing alias used as an identity type is its Alias vs Named Type Mechanics, or stays here where the
+language reference's Applicability table says so. Boolean parameters belong to simplicity-hunter. A brand or named
+type encoding *validated* state (parse-don't-validate) belongs to invariant-hunter; a missing type for a
+security-sensitive string (SQL fragments, HTML, paths) is no hunter's finding; security-hunter names it as a remedy.
 
 **Signals:**
 
 - Bare strings for IDs, emails, URLs, currencies, or status codes
-- Two same-typed parameters that could be accidentally swapped (`Transfer(from, to string, amount int)`)
+- Two same-typed parameters that could be accidentally swapped (a transfer taking the source and destination account
+  IDs as two plain strings)
 - Validation for a "typed" string scattered across call sites instead of enforced at construction
 - Floating-point money
 - Integers for durations without unit clarity
@@ -271,9 +271,9 @@ label on a 100-line file is noise.
 Globals holding mutable state, creating hidden coupling and test interference.
 
 **Write after initialization** — a rebinding *or* an in-place mutation (element store, append, mutating method
-call) of a global that can run after package or module initialization finishes. Go `init()` and package-level
-initializers, Python and TypeScript module top level are initialization; a lazy first-use assignment is not. The
-smell is a write after initialization, not the declaration keyword.
+call) of a global that can run after package or module initialization finishes. The language reference names what
+counts as initialization; a lazy first-use assignment never does. The smell is a write after initialization, not the
+declaration keyword.
 
 **Signals:**
 

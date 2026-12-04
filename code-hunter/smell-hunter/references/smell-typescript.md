@@ -81,6 +81,8 @@ Values built with `as const` are read-only tables (the read-only-table Not-a-fin
 **Singleton split (see SKILL.md).** TypeScript forms: a stateful `getInstance()` returning an object that holds data;
 a stateless one is remedied by module-level named exports.
 
+- **Initialization** (Mutable Global State): the module top level.
+
 ### Anemic Domain Model — TypeScript evidence
 
 TypeScript forms of the required evidence:

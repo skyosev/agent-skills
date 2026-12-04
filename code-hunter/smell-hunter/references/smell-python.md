@@ -54,6 +54,8 @@ action reduces it to re-exports.
 **Singleton split (see SKILL.md).** Python forms: a stateful `__new__` / `_instance` / metaclass singleton; a
 stateless one is remedied by module-level functions.
 
+- **Initialization** (Mutable Global State): the module top level.
+
 ### Anemic Domain Model — Python evidence
 
 Python forms of the required evidence:
@@ -79,6 +81,11 @@ it; a Pydantic request model or ORM row mapper with no behavior of its own.
 Accept all required dependencies in `__init__` and return a fully initialized object; use a context manager to
 enforce setup/teardown ordering; use factory functions; use dataclasses with required (default-less) fields to force
 completeness at construction.
+
+### Temporary Field — Python routing
+
+- **Variant chain** (Temporary Field): an `isinstance` chain over the variant types that lacks an exhaustiveness arm
+  is invariant-hunter's Leaky Discriminated Unions.
 
 ## Framework carve-outs
 

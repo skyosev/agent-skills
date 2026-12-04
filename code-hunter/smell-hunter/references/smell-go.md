@@ -130,7 +130,9 @@ Action column when the move crosses packages that already reference each other.
 Extract a named struct. Signature-only clumps become a parameter struct; clumps recurring across struct definitions
 become a shared embedded or composed type.
 
-### Primitive Obsession — Go remedies
+### Primitive Obsession — Go forms and remedies
+
+- **Swappable parameters** (Primitive Obsession): `Transfer(from, to string, amount int)`.
 
 Define a named type and a validating constructor: `type UserID string` with `func NewUserID(s string) (UserID,
 error)`; `type Money int64` in cents rather than `float64`; `time.Duration` rather than a bare `int`; typed string
@@ -149,11 +151,22 @@ An effectively-constant lookup table (`var weekdayMap = map[string]time.Weekday{
 Not-a-finding: Go has no `const` maps, so `var` is the only option, and filling the table in `init()` is
 initialization. A `//nolint:gochecknoglobals` with a read-only comment is corroborating, not decisive.
 
-### Temporal Coupling — Go remedies
+- **Initialization** (Mutable Global State): `init()` and package-level initializers.
+
+### Temporal Coupling — Go remedies and routing
 
 Constructor functions returning a fully initialized struct; a builder whose `Build()` validates required fields;
 state-machine types where each state is a distinct type exposing only its valid transitions; dependencies accepted in
 the constructor rather than through separate `Set*` methods.
+
+- **Construction test** (Temporal Coupling): a type that can be *constructed* invalid — zero value usable, no
+  constructor — is invariant-hunter's Zero-Value Traps. A validly constructed value whose *methods* must be called in
+  order stays here.
+
+### Temporary Field — Go routing
+
+- **Tagged struct** (Temporary Field): invariant-hunter's Leaky Discriminated Unions does not apply in Go. A tagged
+  struct with fields meaningful only in some states stays here whether or not a tag exists.
 
 ## Framework carve-outs
 
