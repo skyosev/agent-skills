@@ -357,8 +357,8 @@ A primitive that does not provide the property its use needs.
 - A comparison that is not constant-time on a `signature`, `hmac`, `token`, or `otp` (a timing leak).
 - For `encryption`: the weak ciphers, modes, and IV handling the language reference names. In every language, a
   hand-rolled hash or cipher.
-- JWT verification that lets the token choose between HMAC and a public key (`algorithm confusion`), at the library
-  versions and key forms the language references' version gates name.
+- JWT verification that lets the token choose between HMAC and a public key (`algorithm confusion`), at the version
+  gates or the key-function question the language reference names.
 
 **Not a finding:**
 

@@ -55,6 +55,7 @@ judged by that version.
 
 ### Injection — Go forms
 
+- **Taint tool** (the Recommendations entry): gosec with `G701`–`G710` included; it traces within one package.
 - **Parameterized query:** `$1` or `?` placeholders, with the values passed as arguments to `Query` / `Exec`.
 - **Lexical path checks:** `filepath.IsLocal` on the name, or `filepath.Join` / `Clean` of the base and the name
   followed by a prefix check against `base + string(filepath.Separator)`, on the same value the open uses. Under a

@@ -35,8 +35,8 @@ counts findings only:
 - rate limiting when the repository applies no limiter anywhere: the entry names the credential routes and says a
   gateway may provide the limit;
 - a taint analyzer for Injection when the repository runs none (one `rg` for its configuration, or its name in a CI
-  workflow): gosec with `G701`–`G710` included (Go; it traces within one package), Semgrep Community Edition (within
-  one function), or CodeQL (across functions; free for public repositories). This hunter still reports Injection.
+  workflow): the taint tool the language reference names, Semgrep Community Edition (within one function), or CodeQL
+  (across functions; free for public repositories). This hunter still reports Injection.
 
 *The Evidence cell* in SKILL.md is, per table, the last column before Severity: Credential (Hardcoded Secrets), Path
 (Injection), Reaches (Unvalidated Boundary Input), Effective In (Insecure Configuration), Evidence (Auth Gaps), Channel
