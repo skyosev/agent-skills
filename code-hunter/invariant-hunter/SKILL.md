@@ -185,6 +185,10 @@ place: no arm that makes the checker fail when a variant is missing, no return t
 missing case. A final arm that fails at runtime is *runtime rejection*, not exhaustiveness; it drops the finding to
 Low and is named in Action, it does not close it.
 
+**Anchor:** the union's declaration, for a discriminant that is not the single source of truth and for a field
+meaningful on some variants only; the consumer function's declaration, for a consumer with no exhaustiveness
+enforcement; the cast's line, for a cast past the discriminant.
+
 **Action:** one discriminant; a compile-time exhaustiveness arm; variant-scoped fields; narrow by control flow.
 
 **Ownership:** the discriminant test (see Terms), plus the contract/variant test: a union of **data shapes** is here;
@@ -207,6 +211,9 @@ A guard, assertion, or validation that a type could carry.
 
 **Immutability is promotable only where the type blocks the actual mutation path.** The language forms and their
 limits are in each language reference.
+
+**Anchor:** the declaration of the function that performs the check, when one does; else the first check, by path
+then line.
 
 **Action:** promote, or keep runtime with a stated complexity reason.
 
@@ -345,6 +352,21 @@ impact at Medium severity.
    there. Files outside it, test files included, are *read* as **context**: judging whether an optional field is
    always present requires reading every producer, wherever it lives. Diff and path scope narrow the manifest, never
    the context reading.
+
+   **Anchor precedence.** Every finding anchors at one line. Inside the eligible scope (the target scope; in
+   simplicity-hunter's area mode, the reader's area) that line is, in order: the category's anchor, as its **Anchor:**
+   line or its own text states it (in SKILL.md, or in the language reference for a form); else an anchor rule in
+   `references/report-format.md`; else the one site the category's definition names. When that line is outside the
+   eligible scope, the hunter's own rule for the case decides first: test-hunter anchors test-quality findings only at
+   in-scope test files, and an out-of-scope blind test or divergent double becomes one Coverage Gap at the production
+   unit; exception-hunter's Unmatchable Failures needs only its Location, the consumer's match site, in scope, else
+   there is no finding; doc-hunter anchors a stale reference outside the scope at the removal site. Otherwise the
+   finding anchors at another site the category's definition names, when that site is in the eligible scope; among
+   several, the one whose path sorts first, then the lowest line. A line the finding cites only as context is never an
+   anchor, and with no eligible site there is no finding at this scope. Eligibility is by file: in diff mode a
+   changed-line rule decides which candidates count, not where they anchor, so a declaration whose body changed anchors
+   at its declaration line. The deleted-path locations a report format names stay as they are: `<path> (deleted)` and
+   `file:line (removed: <name>)`.
 
 5. **Read repository instructions** (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`) for stated policies: trust boundaries
    and sanctioned patterns. A stated policy is respected, acknowledged in the report's `Policy:` line, and overridden

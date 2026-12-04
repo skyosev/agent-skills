@@ -148,6 +148,8 @@ dispatch is still a finding, and a set with no openness evidence is withdrawn ho
 dispatch site consuming a foreign result type to answer its own question — one site is not scattered dispatch, and a
 registry for one consumer is gold plating.
 
+**Anchor:** the declaration of the discriminant the dispatch sites switch on: its type, or its field.
+
 **Action:** the smallest seam that removes the per-site edit — a lookup table when the arms only select a value, a
 shared function when the arms differ by one call, an interface with one implementation per variant only when the arms
 carry behavior. The Action states **what each added concept removes**, so the net benefit is defensible: an interface,
@@ -195,6 +197,9 @@ gives up, and the implementor it compensates for.
 base contract when absent; *is* a finding when the branch exists because an implementor cannot honor what the base
 contract promises. A concrete-type check that only unlocks an extra, a member outside the contract — nothing in the
 contract is broken, and the consumer constructs nothing and reads no global, so it is no DIP finding either.
+
+**Anchor:** the declaration line of the implementor's method that breaks the contract; the implementor type's
+declaration when no single method does.
 
 **Action:** a narrower abstraction or composition — the type stops claiming what it cannot honor. Where the consumer
 branch stays for now, the Action names the guard form.
@@ -403,6 +408,21 @@ every handler touches is High impact at Medium severity.
    there. Files outside it, test files included, are *read* as **context**: enumerating an interface's consumers, an
    abstraction's implementors, or a discriminant's dispatch sites routinely leaves any diff scope. Diff and path scope
    narrow the manifest, never the context reading.
+
+   **Anchor precedence.** Every finding anchors at one line. Inside the eligible scope (the target scope; in
+   simplicity-hunter's area mode, the reader's area) that line is, in order: the category's anchor, as its **Anchor:**
+   line or its own text states it (in SKILL.md, or in the language reference for a form); else an anchor rule in
+   `references/report-format.md`; else the one site the category's definition names. When that line is outside the
+   eligible scope, the hunter's own rule for the case decides first: test-hunter anchors test-quality findings only at
+   in-scope test files, and an out-of-scope blind test or divergent double becomes one Coverage Gap at the production
+   unit; exception-hunter's Unmatchable Failures needs only its Location, the consumer's match site, in scope, else
+   there is no finding; doc-hunter anchors a stale reference outside the scope at the removal site. Otherwise the
+   finding anchors at another site the category's definition names, when that site is in the eligible scope; among
+   several, the one whose path sorts first, then the lowest line. A line the finding cites only as context is never an
+   anchor, and with no eligible site there is no finding at this scope. Eligibility is by file: in diff mode a
+   changed-line rule decides which candidates count, not where they anchor, so a declaration whose body changed anchors
+   at its declaration line. The deleted-path locations a report format names stay as they are: `<path> (deleted)` and
+   `file:line (removed: <name>)`.
 
 5. **Read repository instructions** (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`) for stated policies: the architecture
    style the project chose, framework conventions, sanctioned wiring mechanisms, layers that are deliberately

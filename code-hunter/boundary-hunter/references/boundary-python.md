@@ -101,6 +101,9 @@ Any consumed non-underscore name whose member fails the rewrite test: a function
 the Python-specific form: **an `__init__.py` re-exporting a `_name`**, with an external consumer — the package
 published what it marked private.
 
+**Anchor**, by form: a consumed non-underscore member anchors at its definition; a `_name` the package publishes
+anchors at the `__all__` entry that lists it, else at the `__init__.py` re-export.
+
 ### Deep Imports — Python forms
 
 - `from pkg._impl import x` / `import pkg._impl` — the private path is the entry bypassed, whatever `pkg/__init__.py`

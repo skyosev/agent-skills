@@ -171,6 +171,9 @@ that follows links.
 `file:line`; the Sink cell names the kind and the call; the finding states the auth in front of the boundary (none,
 session, admin). No source traced → no finding.
 
+**Anchor:** the sink: the statement that performs the unsafe operation (an assignment such as `target[key] = …`, a
+query or exec call), or the call into a library sink such as a recursive merge.
+
 **Action:** parameterize; list-form commands with a literal program; the path checks above, and on a writable base an
 open that refuses to leave the base, or a `realpath` check on the opened file; an escaping template, a text-only
 assignment, or a sanitizer; a host allowlist for outbound URLs; a safe loader, or a data-only format in place of an
@@ -254,6 +257,8 @@ In cell.
 **Evidence bar:** the Setting and Value cells; the Effective In cell names the file the deployment loads (or
 `unconditional`, or `unknown`). For `cookie`, the cookie's role (session, CSRF, preference).
 
+**Anchor:** the line that sets the value; a permissive default anchors at the construction that takes it.
+
 **Action:** an origin allowlist; `Secure; HttpOnly; SameSite=Lax` on session cookies; CSRF middleware or a non-cookie
 auth; debug and introspection off in production; `0600` for secret files, `0755` at most for anything else.
 
@@ -301,6 +306,10 @@ field, its source, and the decision or write it reaches. `idor`: the id source, 
 ownership (or the record's owner column that is never compared). `fail-open`: the check and the error path that
 continues. `unverified-signature`: the decode call, the library, and the claim the code trusts. `session`: the issue
 site and the missing field.
+
+**Anchor:** by kind. `no-auth`: the route's registration. `client-claim`: the decision or write the field reaches.
+`idor`: the load. `fail-open`: the check's error branch. `unverified-signature`: the decode call. `session`: the issue
+site.
 
 **Action:** apply the peer's middleware; decide from the session or a verified token, never from the body; compare
 the record's owner or tenant with the session; deny on error; token verification with a pinned algorithm list; the
@@ -666,6 +675,21 @@ history); a per-route middleware fix on one of forty routes is Low; a global bod
    there. Files outside it, test files included, are *read* as **context** (the boundary, the middleware chain, the
    settings module, the deployment files, a lockfile). Diff and path scope narrow the manifest, never the context
    reading.
+
+   **Anchor precedence.** Every finding anchors at one line. Inside the eligible scope (the target scope; in
+   simplicity-hunter's area mode, the reader's area) that line is, in order: the category's anchor, as its **Anchor:**
+   line or its own text states it (in SKILL.md, or in the language reference for a form); else an anchor rule in
+   `references/report-format.md`; else the one site the category's definition names. When that line is outside the
+   eligible scope, the hunter's own rule for the case decides first: test-hunter anchors test-quality findings only at
+   in-scope test files, and an out-of-scope blind test or divergent double becomes one Coverage Gap at the production
+   unit; exception-hunter's Unmatchable Failures needs only its Location, the consumer's match site, in scope, else
+   there is no finding; doc-hunter anchors a stale reference outside the scope at the removal site. Otherwise the
+   finding anchors at another site the category's definition names, when that site is in the eligible scope; among
+   several, the one whose path sorts first, then the lowest line. A line the finding cites only as context is never an
+   anchor, and with no eligible site there is no finding at this scope. Eligibility is by file: in diff mode a
+   changed-line rule decides which candidates count, not where they anchor, so a declaration whose body changed anchors
+   at its declaration line. The deleted-path locations a report format names stay as they are: `<path> (deleted)` and
+   `file:line (removed: <name>)`.
 
 5. **Record the security context** per language (report-format.md says which Scope lines print):
    - **Language versions:** from the sources each reference's Language facts and version gates name; a version that

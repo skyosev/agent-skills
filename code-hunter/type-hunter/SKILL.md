@@ -140,6 +140,8 @@ naming it once reduces concepts.
 tags, or consumer — *is* a finding when both are hand-written, live in one layer serving one boundary, and a
 consolidation path at equal precision exists. Two types sharing some members, each with its own members.
 
+**Anchor:** the derived declaration: the one the Action derives from the other, or deletes.
+
 **Action:** derive from the source with the mechanism the language reference names, or delete the copy and use the
 survivor; when no consolidation path fits, drop. For a repeated inline expression: name it once.
 
@@ -390,6 +392,21 @@ every handler imports is High impact at Medium severity; a phantom parameter on 
    there. Files outside it, test files and generated files included, are *read* as **context**: finding the canonical
    declaration, enumerating instantiations, reading a promoted method's consumers, and checking every site of a copy
    to be deleted routinely leave any diff scope. Diff and path scope narrow the manifest, never the context reading.
+
+   **Anchor precedence.** Every finding anchors at one line. Inside the eligible scope (the target scope; in
+   simplicity-hunter's area mode, the reader's area) that line is, in order: the category's anchor, as its **Anchor:**
+   line or its own text states it (in SKILL.md, or in the language reference for a form); else an anchor rule in
+   `references/report-format.md`; else the one site the category's definition names. When that line is outside the
+   eligible scope, the hunter's own rule for the case decides first: test-hunter anchors test-quality findings only at
+   in-scope test files, and an out-of-scope blind test or divergent double becomes one Coverage Gap at the production
+   unit; exception-hunter's Unmatchable Failures needs only its Location, the consumer's match site, in scope, else
+   there is no finding; doc-hunter anchors a stale reference outside the scope at the removal site. Otherwise the
+   finding anchors at another site the category's definition names, when that site is in the eligible scope; among
+   several, the one whose path sorts first, then the lowest line. A line the finding cites only as context is never an
+   anchor, and with no eligible site there is no finding at this scope. Eligibility is by file: in diff mode a
+   changed-line rule decides which candidates count, not where they anchor, so a declaration whose body changed anchors
+   at its declaration line. The deleted-path locations a report format names stay as they are: `<path> (deleted)` and
+   `file:line (removed: <name>)`.
 
 5. **Read repository instructions** (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`) for stated policies: a chosen
    enum style, a deliberate request/response split, a published package surface, generics kept for a documented

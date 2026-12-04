@@ -474,6 +474,21 @@ impact at Medium severity; a dead export in a leaf is Low.
    scope narrow the manifest, never the context reading. A finding anchors at the export declaration, the consumer's
    import line, the leaking signature, or the package clause; report-format.md gives the cycle and unit anchors.
 
+   **Anchor precedence.** Every finding anchors at one line. Inside the eligible scope (the target scope; in
+   simplicity-hunter's area mode, the reader's area) that line is, in order: the category's anchor, as its **Anchor:**
+   line or its own text states it (in SKILL.md, or in the language reference for a form); else an anchor rule in
+   `references/report-format.md`; else the one site the category's definition names. When that line is outside the
+   eligible scope, the hunter's own rule for the case decides first: test-hunter anchors test-quality findings only at
+   in-scope test files, and an out-of-scope blind test or divergent double becomes one Coverage Gap at the production
+   unit; exception-hunter's Unmatchable Failures needs only its Location, the consumer's match site, in scope, else
+   there is no finding; doc-hunter anchors a stale reference outside the scope at the removal site. Otherwise the
+   finding anchors at another site the category's definition names, when that site is in the eligible scope; among
+   several, the one whose path sorts first, then the lowest line. A line the finding cites only as context is never an
+   anchor, and with no eligible site there is no finding at this scope. Eligibility is by file: in diff mode a
+   changed-line rule decides which candidates count, not where they anchor, so a declaration whose body changed anchors
+   at its declaration line. The deleted-path locations a report format names stay as they are: `<path> (deleted)` and
+   `file:line (removed: <name>)`.
+
 5. **Read repository instructions** (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`) and the named ADR paths for the
    **layer map**, **explicit prohibitions**, and **policy**: a stated layering, a sanctioned coupling, a generated
    type the project deliberately puts in its domain, a package documented as published. Then read the contract

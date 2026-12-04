@@ -36,6 +36,7 @@ SHARED = [
     ("SKILL.md", "- Comment contradicts the code it describes", None, COMMENT_RULE),
     ("SKILL.md", "*Trivial* code is one statement", None, COMMENT_RULE),
     ("SKILL.md", "**Delegated to tools.**", None, DELEGATING),
+    ("SKILL.md", "**Anchor precedence.**", None, HUNTERS),
 ]
 
 # Definitions copied from their owner, mid-paragraph or with different wrapping, so compared as normalized text:
