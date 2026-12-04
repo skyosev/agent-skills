@@ -73,8 +73,8 @@ printf '%s\n' $PY_FILES | grep -Ev "$TEST_RE" > <run>/python-prod.txt || echo /d
 - **Private attributes** (Brittle): `_attr` on the subject, when the public API shows the same outcome.
 - **Doubles** (Test Double Misuse): `create_autospec(Real)` and `autospec=True` bind a double to the real signatures.
   `spec` / `spec_set` bind attribute names only; call signatures stay unchecked, so a signature drift behind them is a
-  divergence. `Mock()` / `MagicMock()`, or `patch()` without `autospec=True`, with no `spec` standing in for a project
-  type, are unbound.
+  divergence. A `Mock()` or `MagicMock()` with no `spec`, or a `patch()` with neither `spec` nor `autospec=True`, is
+  unbound when it stands in for a project type.
 - **Unreached patch** (Test Double Misuse): `patch("pkg.billing.charge")` when the subject did
   `from pkg.billing import charge`; the patch replaces a name the subject never looks up.
 - **Shared state:** a `session`-, `package`-, or `module`-scoped fixture that tests mutate; a patcher started with

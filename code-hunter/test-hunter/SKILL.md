@@ -654,7 +654,7 @@ and follow it.
 
 For each candidate, in the working tree: apply the general Not-a-finding list and the category's own Not-a-finding
 line first; apply the within-skill routing, and if it moved the candidate, the routed category's Not-a-finding line
-too; clear the category's evidence bar; then apply the loaded reference's version-gated and config-gated signals.
+too; clear the category's evidence bar; then apply the gated signals the loaded reference names.
 
 **Siblings.** A scan nominates a pattern; a finding has a reason (a fixture too small to reach the guard, a schema
 field with no lower bound). When a candidate becomes a finding, search for that reason in the same test file and in

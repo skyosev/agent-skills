@@ -15,8 +15,9 @@ runner's) → `skipped — command updates snapshots`.
 The command runs as the project defines it: no added `-race`, no `-count` re-runs, never an added update flag. Two
 additions only:
 
-- Jest and Vitest only: set `CI=1`, so a missing snapshot fails instead of being written. Other runners keep the
-  environment as it is, because the project's tests may read `CI`.
+- The runner setting the language reference's Test execution section names, so a missing snapshot fails instead of
+  being written. A runner it does not name keeps the environment as it is, because the project's tests may read
+  `CI`.
 - Coverage output goes into the run directory, with the runner's own flag from the language reference, when the
   command passes it to the runner: directly, or after `--` through a package script. Through a Makefile target or a
   CI script, only redirect output the command already writes; add no flag.

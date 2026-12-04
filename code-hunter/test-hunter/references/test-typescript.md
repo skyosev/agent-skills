@@ -151,6 +151,7 @@ The symbol search misses these entry points:
   --coverage.reportsDirectory=<run>/coverage`, only when its coverage provider is installed (`npm test -- --coverage`).
 - **Update flags:** Jest `-u` / `--updateSnapshot`, and `ci: false` in the config, which writes new snapshots under CI;
   Vitest `-u` / `--update`, and `update: true` in the config; Playwright `-u` / `--update-snapshots`.
+- **Missing snapshots:** Jest and Vitest only: set `CI=1`, so a missing snapshot fails instead of being written.
 
 ## Evidence path form
 
