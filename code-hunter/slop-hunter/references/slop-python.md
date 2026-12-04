@@ -46,7 +46,7 @@ Sphinx). Markers:
 
 ### Trivially Dead Code
 
-- `TODO` / `FIXME` without owner, ticket, or condition
+- `TODO` / `FIXME` / `XXX` without owner, ticket, or condition
 - Bare `# noqa`, `# nosec`, `# pylint: disable=…` with no trailing reason
 - **Silenced binding** (Trivially Dead Code): no Python form.
 

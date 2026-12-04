@@ -71,8 +71,8 @@ A comment that restates trivial code, a name, or a language construct.
 - "Check for errors" above an error check; "Loop through items" above a loop
 - Comments explaining standard-library usage
 - Section dividers (`// ---- Helper Functions ----`) in a file where each section holds fewer than three declarations
-- `# Handle the case where...` before a trivial `None` / `nil` / `undefined` check — the *comment* is slop here; a
-  guard already guaranteed by preceding logic is simplicity-hunter's Dead Code Paths
+- A comment "Handle the case where..." before a trivial `None` / `nil` / `undefined` check — the *comment* is slop here;
+  a guard already guaranteed by preceding logic is simplicity-hunter's Dead Code Paths
 
 **Action:** Delete.
 
@@ -153,8 +153,8 @@ Text and declarations that compile or parse but do nothing, and can be judged in
 
 **Action:** Delete. For a suppression: delete it, or state the reason.
 
-**Not a finding:** a `TODO` with an owner, ticket, or concrete condition; a linter suppression with a stated reason;
-a language idiom the reference's Trivially Dead Code section lists as intentional.
+**Not a finding:** a `TODO` with an owner, ticket, or concrete condition; a linter suppression with a stated reason; a
+language idiom the reference's Trivially Dead Code section lists as intentional, where it lists any.
 
 **Ownership:** live-but-unreachable *logic* (guards already guaranteed, stale flags) is simplicity-hunter's Dead Code
 Paths, which demands liveness evidence; zero-call helpers, unused functions, and unused constants are no hunter's.

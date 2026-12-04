@@ -46,7 +46,7 @@ JSDoc markers:
 
 ### Trivially Dead Code
 
-- `TODO` / `FIXME` without owner, ticket, or condition
+- `TODO` / `FIXME` / `XXX` without owner, ticket, or condition
 - Bare `// eslint-disable`, `// eslint-disable-line`, `// eslint-disable-next-line <rule>`, `// biome-ignore` (such as
   `// biome-ignore lint/<rule>`) with no trailing reason (`-- reason` for ESLint, `: reason` for Biome)
 - **Silenced binding** (Trivially Dead Code): no TypeScript form.

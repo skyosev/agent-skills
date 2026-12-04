@@ -79,7 +79,7 @@ opening is convention, not slop — see Verbose Documentation.
 
 - `_ = x` silencing a non-error binding the author meant to use
 - Bare `//nolint` or `//nolint:<linter>` with no trailing `// reason`; bare `// #nosec` or `// #nosec <rule>`
-- `TODO` / `FIXME` without owner, ticket, or condition
+- `TODO` / `FIXME` / `XXX` without owner, ticket, or condition
 
 Not a finding: `import _ "pkg"` for side effects; `var _ Iface = (*T)(nil)` compile-time assertions; `_ = x` where
 the project's lint config requires it for an intentionally ignored return.
