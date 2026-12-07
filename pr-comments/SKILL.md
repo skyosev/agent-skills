@@ -87,6 +87,7 @@ The reader is the author of the change. The author knows the code: its identifie
   - Two comments on different problems do not describe them with the same words.
 - A sentence that speaks to the person who asked for the review ("the findings you supplied") speaks to the author instead, or goes.
 - Inline code is for names: an identifier, a path, a short value. A line of code, an error message or an output that the comment quotes stands in a code block of its own.
+- Write a commit as its hash in backticks, such as `27b4a576`: `post` turns each commit of the pull request into a link to it. Write a link to any other commit yourself.
 - Quote code only from other places: the diff already shows the commented lines.
 
 A suggestion block holds the full new text of the commented lines, with their indentation. An empty block deletes them. Use one only when the review gives the exact replacement and the code still works after that block alone is applied. Say every other fix in words: a rename with callers elsewhere, a fix that needs a second edit.

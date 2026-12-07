@@ -21,6 +21,7 @@ comments.json:
 
 A body may hold one ```suggestion block. It replaces exactly the commented lines of the new file.
 A place written as `dir/file.py:8` or `dir/file.py:8-12` becomes a link to those lines at the head commit.
+A commit of the pull request written as its hash, `27b4a576`, becomes a link to that commit.
 Nothing is published: GitHub gets one pending review, GitLab gets draft notes.
 """
 import hashlib
@@ -28,12 +29,14 @@ import json
 import re
 import subprocess
 import sys
+from types import SimpleNamespace
 from urllib.parse import quote, urlparse
 
 SUGGESTION_FENCE = re.compile(r"^```suggestion[ \t]*$", re.M)
 COMMENT_KEYS = {"path", "line", "start_line", "old_line", "body"}
 PREVIEW_CHARS = 300
 PLACE_IN_TEXT = re.compile(r"`((?:[\w.@+-]+/)+[\w.@+-]+):(\d+)(?:-(\d+))?`")
+COMMIT_IN_TEXT = re.compile(r"(?<!\[)`([0-9a-f]{7,40})`(?!\])")
 CODE_BLOCK = re.compile(r"(^```.*?^```)", re.M | re.S)
 
 
@@ -176,17 +179,25 @@ def place(comment, files, lines_outside_hunks_allowed):
             "range": [line_counters(entry, False, number) for number in (start, line)]}
 
 
-def link_places(text, blob_url, range_join):
-    """Turns each `dir/file:line` outside a code block into a short link to that line of the head commit.
+def add_links(text, links):
+    """Turns each `dir/file:line` outside a code block into a short link to that line of the head commit, and each
+    `hash` of a commit of the pull request into a link to that commit. A hash of no such commit stays code.
 
     The link targets go at the end of the text, so the sentences stay readable in the edit box.
     """
     targets = {}
 
+    def link_commit(found):
+        shas = [sha for sha in links.commits if sha.startswith(found[1])]
+        if len(shas) != 1:
+            return found[0]
+        targets[found[1]] = (f"{links.commit_url}/{shas[0]}", links.commits[shas[0]].replace('"', '\\"'))
+        return f"[{found[1]}][]"
+
     def link(found):
         path, first, last = found[1], found[2], found[3]
         span = first + (f"-{last}" if last else "")
-        target = f"{blob_url}/{quote(path)}#L{first}" + (f"{range_join}{last}" if last else "")
+        target = f"{links.blob_url}/{quote(path)}#L{first}" + (f"{links.range_join}{last}" if last else "")
         label = f"{path.rsplit('/', 1)[1]}:{span}"
         if targets.get(label, (target,))[0] != target:
             label = f"{path}:{span}"  # another folder has a file of this name
@@ -195,7 +206,8 @@ def link_places(text, blob_url, range_join):
 
     # ponytail: the path is not checked against the repository, and a file in the root folder (no "/") stays
     # code, because `host.com:8080` looks the same. List the tree of the head commit when a wrong link shows up.
-    linked = "".join(part if part.startswith("```") else PLACE_IN_TEXT.sub(link, part) for part in CODE_BLOCK.split(text))
+    linked = "".join(part if part.startswith("```") else COMMIT_IN_TEXT.sub(link_commit, PLACE_IN_TEXT.sub(link, part))
+                     for part in CODE_BLOCK.split(text))
     return linked + "".join(["\n"] + [f'\n[{label}]: {target} "{title}"' for label, (target, title) in targets.items()]) * bool(targets)
 
 
@@ -244,11 +256,17 @@ class GitHub:
         self.head, self.url = pull["head"]["sha"], pull["html_url"]
         self.title, self.description = pull["title"], pull["body"]
         self.blob_url, self.range_join = f"{self.url.split('/pull/')[0]}/blob/{self.head}", "-L"
+        self.commit_url = f"{self.url.split('/pull/')[0]}/commit"
         # ponytail: GitHub refuses this diff above 20,000 lines or 300 files; build it from git when a PR that big shows up.
         code, self.diff, err = run(["gh", "api", "--hostname", self.host, f"repos/{self.repo}/pulls/{self.number}",
                                     "-H", "Accept: application/vnd.github.diff"])
         if code:
             raise ApiError(err.strip())
+
+    def load_commits(self):
+        # ponytail: first 100 commits; page when a pull request has more.
+        self.commits = {c["sha"]: c["commit"]["message"].split("\n")[0]
+                        for c in self.api(f"repos/{self.repo}/pulls/{self.number}/commits?per_page=100")}
 
     def threads(self):
         # ponytail: first 100 threads, reviews and comments; page when a PR has more.
@@ -354,7 +372,11 @@ class GitLab:
         self.head = self.refs["head_sha"]
         self.title, self.description = merge_request["title"], merge_request["description"]
         self.blob_url, self.range_join = f"{self.url.split('/-/merge_requests/')[0]}/-/blob/{self.head}", "-"
+        self.commit_url = f"{self.url.split('/-/merge_requests/')[0]}/-/commit"
         self.diff = self.api(f"{self.base}/raw_diffs", raw=True)
+
+    def load_commits(self):
+        self.commits = {c["id"]: c["title"] for c in self.pages(f"{self.base}/commits")}
 
     def threads(self):
         def place_of(position):
@@ -467,9 +489,10 @@ def main(argv):
             return 0
         # ponytail: each text gets its own link targets. Two general comments that name files of one name and line
         # in different folders share one GitHub review text, and the first target wins. Link the joined text then.
+        host.load_commits()
         for placed in placed_comments:
-            placed["body"] = link_places(placed["body"], host.blob_url, host.range_join)
-        summary = link_places(review.get("summary", "").strip(), host.blob_url, host.range_join)
+            placed["body"] = add_links(placed["body"], host)
+        summary = add_links(review.get("summary", "").strip(), host)
         failures, url = host.post(placed_comments, summary)
         for index, reason in failures:
             print(f"FAILED {'summary' if index is None else f'comments[{index}]'}: {reason}")
@@ -522,11 +545,16 @@ rename to new.py
         except ValueError:
             continue
         raise AssertionError(f"accepted {wrong}")
-    linked = link_places("See `a/b.py:8` and `c/b.py:8`, not `b.py:8`.\n\n```\n`a/b.py:9`\n```\n`a/b.py:3-5`", "https://h/blob/s", "-L")
+    links = SimpleNamespace(blob_url="https://h/blob/s", range_join="-L", commit_url="https://h/commit",
+                            commits={"27b4a57698292753": 'Say "x"', "27b4a57f00": "other", "fa9a6e2c58d38405": "fix"})
+    linked = add_links("See `a/b.py:8` and `c/b.py:8`, not `b.py:8`.\n\n```\n`a/b.py:9`\n```\n`a/b.py:3-5`", links)
     assert linked.startswith("See [b.py:8][] and [c/b.py:8][], not `b.py:8`.\n\n```\n`a/b.py:9`\n```\n[b.py:3-5][]\n\n"), linked
     assert linked.endswith('[b.py:8]: https://h/blob/s/a/b.py#L8 "a/b.py:8"\n[c/b.py:8]: https://h/blob/s/c/b.py#L8 "c/b.py:8"\n'
                            '[b.py:3-5]: https://h/blob/s/a/b.py#L3-L5 "a/b.py:3-5"'), linked
-    assert link_places("no place here", "u", "-") == "no place here"
+    assert add_links("no place here", links) == "no place here"
+    linked = add_links("In `27b4a576`, not `27b4a5` or `27b4a57` or `1234567`; [`fa9a6e2c`](u).\n```\n`27b4a576`\n```", links)
+    assert linked == ("In [27b4a576][], not `27b4a5` or `27b4a57` or `1234567`; [`fa9a6e2c`](u).\n```\n`27b4a576`\n```\n\n"
+                      '[27b4a576]: https://h/commit/27b4a57698292753 "Say \\"x\\""'), linked
     print("self-check passed")
 
 
