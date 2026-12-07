@@ -14,7 +14,8 @@ the input must survive in the output.
 
 ## When NOT to use
 
-- User-facing copy, human documentation, marketing text
+- Documentation and work messages that people read: use `text-declutter`
+- User-facing copy, marketing text
 - Contracts, licenses, compliance text
 - Changelogs, commit messages, quoted excerpts — anything attributed to someone
 - Text where exact wording is the point: error-message catalogues, test fixtures, translations
