@@ -54,16 +54,24 @@ On GitHub the general comments join the summary in the text of the pending revie
 
 **Cause:** <why it goes wrong, with the evidence that the review gives>
 
-**Fix:** <the change in words>   (or a suggestion block in place of this paragraph)
-
-**Trade-off:** <what the fix costs>
+**Fix:** <the change in words, in its shortest form>   (or a suggestion block in place of this paragraph)
 ```
 
-The Example, Cause, Fix and Trade-off paragraphs exist only when the review gives one: a finding with no case that has values has no Example paragraph, a finding whose first sentence already says the cause has no Cause paragraph, a finding with no fix has no Fix paragraph, and "Trade-off: none" gives no Trade-off paragraph.
+A comment holds what the author needs to see the problem and to start the fix: the problem, one case, the cause with the one piece of evidence that proves it, the change, and each decision that the change needs from a person. The author knows the code and works out the rest. These parts of a finding stay in the review, and the report names them (Left out): the steps of the fix, the rules for corner cases, the callers to change, the list of tests, a second example, more evidence for the cause, and what the fix costs.
+
+The Example, Cause and Fix paragraphs exist only when the review gives one: a finding with no case that has values has no Example paragraph, a finding whose first sentence already says the cause has no Cause paragraph, and a finding with no fix has no Fix paragraph. When the change needs a decision from a person, the Fix paragraph says what must be decided and who decides. For two fixes that the review leaves open, it names both, each with its cost in one sentence. For two requirements that conflict, it names both and the case where they conflict.
 
 Cases that differ on two things (a request and a state, an input and a result) go in a table.
 
-A comment with more than about 300 words folds what only the person who makes the fix needs into a `<details>` block: the rules for corner cases, the callers to change, the list of tests. The first sentence, the Example, the Cause and the Fix in its shortest form stay outside the block. The summary of the block names its content. Leave a blank line after `</summary>` and before `</details>`, or the Markdown inside shows as raw text.
+Each comment has a ceiling, in words counted without code blocks:
+
+| Label | Ceiling |
+| --- | --- |
+| `nit` | about 60 words |
+| `suggestion`, `question`, `consideration` | about 120 words |
+| `issue` | about 200 words |
+
+While a comment is over its ceiling, cut the sentence that the author would miss least. A comment stays over only when the next cut would remove a part of the problem or of the change that the author must act on; the report then names the comment and that part (Over ceiling).
 
 | Label | Use it when |
 | --- | --- |
@@ -77,7 +85,7 @@ The decoration is `(blocking)` for a finding in the highest severity group of th
 
 The reader is the author of the change. The author knows the code: its identifiers, and the words that its comments and its UI use. The author has not seen the review, and reads each comment alone, in its own thread.
 
-- Keep the facts, the evidence and the fix of the review. Every claim in the comment comes from the review. The one addition you can make is what you checked in the head commit: a place (`path:line`), such as the caller of a renamed function, or what the code does today where the review proposes a change.
+- Every claim in the comment comes from the review. The one addition you can make is what you checked in the head commit: a place (`path:line`), such as the caller of a renamed function, or what the code does today where the review proposes a change.
 - Keep the facts, not the words. The Reader section and the Writing rules of the `pr-description` skill (`../pr-description/SKILL.md`, from this skill's directory) apply to every comment. A word that the review made up for a thing is new to the author: use the name that the code or the UI gives the thing, or say the plain thing. Give each thing one name in all comments.
 - A claim about the pull request itself (its title, its description, its commits) must hold for the pull request as `threads` and `git log` show it now. The review can be older: correct the claim, or drop it.
 - Each comment stands alone:
@@ -140,6 +148,9 @@ Clarity fixes (<n> fixed, <n> skipped); the five that change most:
 - "<old words>" → "<new words>"
 Corrected: <claim of the review> (<reason>)
 Review disagrees: <the disagreement> (<the findings>)
+Over ceiling: <place>, <words> words (<the part that the author must act on>)
+Left out, still in the review:
+- <the finding>: <the parts, such as steps, tests, cost>
 ```
 
-Without the table, the report is about 150 words. The table has a row per finding of the review. A clarity fix is the two quoted phrases and the arrow: the phrase that changed, at most eight words on each side, so that each side reads without the comments. List at most five fixes: the ones that most change what the author understands. Corrected holds each claim of the review that you corrected or dropped. The finding, Corrected and Review disagrees lines are each one clause of at most 12 words, plus the part in parentheses, and the Corrected and Review disagrees lines appear only when they have an item.
+Without the table and the Left out lines, the report is about 150 words. The table has a row per finding of the review. A clarity fix is the two quoted phrases and the arrow: the phrase that changed, at most eight words on each side, so that each side reads without the comments. List at most five fixes: the ones that most change what the author understands. Corrected holds each claim of the review that you corrected or dropped. Left out has one line for each finding whose comment leaves out a part of the finding: the finding in at most six words, then the parts by name in at most ten words, with no parentheses. The finding, Corrected, Review disagrees and Over ceiling lines are each one clause of at most 12 words, plus the part in parentheses, and the Corrected, Review disagrees, Over ceiling and Left out lines appear only when they have an item.
