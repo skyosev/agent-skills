@@ -1,6 +1,7 @@
 ---
 name: linear-ticket
 description: Use when creating a new Linear ticket (issue) from a bug, an observation or a request, or when splitting work into a parent ticket and its children.
+disable-model-invocation: true
 ---
 
 # Linear Ticket
@@ -17,7 +18,7 @@ The Reader section and the Writing rules of the `pr-description` skill (`../pr-d
 
 Read what the ticket depends on: the parent, the related tickets, a search for duplicates, and the titles of the team's recent tickets. For a ticket with a parent, follow the parent links upward to the ancestor that holds the group's Desired Outcome, and collect every ruling on the way. Take the title format and the provenance fields from the project's instructions; they outrank recent titles.
 
-Done when you can name the parent's Why, the owning ancestor's Desired Outcome, those rulings, the title format, and any duplicate. When the work holds several items, read `splitting.md` in this skill's directory now.
+Done when you can name the parent's Why, the owning ancestor's Desired Outcome, those rulings, the title format, and any duplicate. When the work holds several items, read `references/splitting.md` in this skill's directory now.
 
 ## 2. Draft
 
@@ -87,7 +88,7 @@ A ticket with a parent carries What, Why and Acceptance Criteria. Every other ti
 
 The test: an engineer can start a child without opening its parent.
 
-**An image**: read `images.md` before you place or upload one.
+**An image**: read `references/images.md` before you place or upload one.
 
 ## 3. Check
 
@@ -126,4 +127,4 @@ Approve or edit:
 
 After an edit, show the message again. When the user declines, write nothing.
 
-After approval, create the parent first, then each child with the parent's ID, then the relations (`blocks`, `blockedBy`, `relatedTo`). An image goes last (`images.md`). Read the saved body in each result and fix any text that Linear converted. After a failed write, read what exists, report it, and create nothing twice.
+After approval, create the parent first, then each child with the parent's ID, then the relations (`blocks`, `blockedBy`, `relatedTo`). An image goes last (`references/images.md`). Read the saved body in each result and fix any text that Linear converted. After a failed write, read what exists, report it, and create nothing twice.
