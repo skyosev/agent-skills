@@ -3,7 +3,7 @@
 //   node check.mjs model.json     errors block the render (exit 1); warnings go to the hand-over
 //   node check.mjs --selftest     run the rules on an invented model in a temporary git repository
 // The rules are listed in references/fact-model.md. render.mjs runs check() before it draws anything.
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, realpathSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -298,12 +298,18 @@ function selftest() {
     { const m = base(); m.modules[0].does = 'One. Two. Three. Four.'; m.summary = 'word '.repeat(41); const { warnings } = check(m);
       const ok = warnings.some((w) => w.includes('4 sentences')) && warnings.some((w) => w.includes('summary has 41 words')) && sentences('See `a.go:1-2`. Then `x.Y` runs.').length === 2;
       if (!ok) { fails++; console.log('✗ word warnings\n    ' + warnings.join('\n    ')); } else console.log('✓ word warnings, and a full stop inside backticks ends no sentence'); }
+    { const bad = base(); bad.modules[0].where = [{ at: 'shop/cart/missing.go:1' }];
+      const link = join(dir, 'check-link.mjs'), model = join(dir, 'bad.json');
+      writeFileSync(model, JSON.stringify(bad)); symlinkSync(fileURLToPath(import.meta.url), link);
+      const r = spawnSync(process.execPath, [link, model], { encoding: 'utf8' });
+      if (r.status !== 1) { fails++; console.log('✗ started through a symbolic link, the check exits ' + r.status + ', not 1'); } else console.log('✓ started through a symbolic link, the check still runs'); }
     console.log(fails ? '\n✗ ' + fails + ' self-test case(s) failed' : '\n✓ self-test passed');
     return fails ? 1 : 0;
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 
-const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+// Node gives import.meta.url with symbolic links resolved, and argv[1] as typed: compare the real paths.
+const isMain = process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const arg = process.argv[2];
   if (arg === '--selftest') process.exit(selftest());
