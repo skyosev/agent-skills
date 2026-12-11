@@ -8,8 +8,7 @@ hunter-runs reads this file on every run that it handles. Readers and checkers r
   **Complexity documented as intentional** uses. Neither restores a list, so checkers skip steps 1 to 4.
 - In path and codebase scope, Phase 4 scans `.` in every reader. Plan line, in path and codebase scope only (in a
   diff, Phase 4 is skipped):
-  `Repeats    in every reader: the Coexisting Generations scans of the whole repository (Phase 4)`. This line is new
-  in simplicity-hunter's plan; its findings do not change.
+  `Repeats    in every reader: the Coexisting Generations scans of the whole repository (Phase 4)`.
 
 ## Checker focus
 

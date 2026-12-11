@@ -335,8 +335,8 @@ every clause about a finding's origin and verdicts goes to the merge log (step 1
 5. **Keys.** The `from:` of each finding's log entry and of each dropped line names the keys of the copies that it
    holds, the kept copy first, separated by `; `. Before Layout, check that every finding of every completed report
    has its key in exactly one place.
-6. **Action pairs.** When findings from any two reports change the same site, and the facts file has **Action
-   pairs**, open the code and run what that heading says on the two Actions together.
+6. **Action pairs.** When the facts file has **Action pairs**, run what it says on the findings of two reports that it
+   pairs: open the code, and judge their two Actions together.
 7. **A changed Action is checked again.** When the facts file has **Action checks**, run them on the final wording of
    each Action that this session writes or changes: a merge of two fixes, a joined finding, an Action that
    **Action pairs.** changed, a fix extended to another site. A checker's fix taken word for word is not checked

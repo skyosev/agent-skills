@@ -99,6 +99,11 @@ files: 6" "case 9 meta without mb"; once 9
   : > "$run/mb"
   ! split "$run" > /dev/null 2>&1 || fail "case 9: an empty mb must exit 1"
 
+  # Case 11: git ls-files lists an unmerged path once per stage, so scope.txt can hold go.mod twice.
+  mk c11 "${four[@]}"; echo go.mod >> "$run/scope.txt"
+  split "$run" 2 > /dev/null 2>&1 || fail "case 11, a path listed twice: the split failed"
+  eq "$(grep -c '^go.mod$' "$run/a1/owned.txt")" 1 "case 11, a path listed twice"
+
   # Case 10, a codebase scope: scope.txt and go.txt are ".", go-files.txt lists the Go files as rg --files -- .
   # prints them, and every file is untracked. mk does not fit: it lists go.mod in scope.txt and writes an mb.
   repo=$tmp/c10; run=$tmp/c10-run
@@ -216,7 +221,7 @@ cut -d' ' -f5 "$run/split.txt" | LC_ALL=C sort > "$run/eligible-files.txt"
 if $codebase; then
   git -c core.quotePath=false ls-files --cached --others --exclude-standard | LC_ALL=C sort -u
 else
-  paths "$run/scope.txt" | LC_ALL=C sort
+  paths "$run/scope.txt" | LC_ALL=C sort -u
 fi | LC_ALL=C comm -23 - "$run/eligible-files.txt" > "$run/not-eligible.txt"
 for k in $(seq 1 "$n"); do
   mkdir -p "$run/a$k"
