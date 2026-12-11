@@ -15,9 +15,17 @@
 # fenced code blocks, where <n> is a whole number; a heading may go on after <n>, as "### #3 · Low severity · …" does.
 # The "## Findings" heading may go on, as "## Findings (3)" does. A finding is named "<report ID> #<n>".
 #
+# A finding's anchor is the first word of its first "Location:" line, outside fenced code: the text up to the first
+# space, without a comma at its end. Its path is that word without its line part, a ":" that a digit follows, up to
+# the end of the word, with no letter, "." or "/" in it. So "a.go:87-88", "a.go:12:5" and "a.go (deleted)" all
+# anchor in a.go, "notes:2024.md:7" in notes:2024.md, and "src/api,v2/h.go:12," in src/api,v2/h.go.
+#
 # report: the report of scope k is completed when its header is "area <k>: <N> findings" ("finding" also passes), it
-# has exactly N findings, and it has an "Audit completed:" line. Its problems: "no header", "<m> findings, not <N>",
-# "no Audit completed line".
+# has exactly N findings, no two with one number, an "Audit completed:" line whose first word is N, and each
+# finding's anchor in the owned.txt beside the report: the paths where the findings of its area may anchor, one per
+# line, which split-areas.sh writes. Its problems: "no header", "<m> findings, not <N>", "two findings numbered #<n>"
+# (at the second heading with that number), "no Audit completed line", "Audit completed says <m>, the header <N>",
+# "no anchor: #<n>", "anchor outside the area: #<n> <path>". A gap in the numbers is no problem.
 #
 # verdicts: the reply of the checker of scope k, against the reports that the checker got. Its header is
 # "verify <k>: <a> kept, <b> dropped, <c> fixed". A verdict line is one of
@@ -31,7 +39,8 @@
 # kind of problem, the message names the first finding in report order (reports in argument order, findings in
 # file order); for an unknown finding, the first such line of the reply.
 #
-# Exit 0: a status line, whatever the status. Exit 2: a usage error, or a file that cannot be read.
+# Exit 0: a status line, whatever the status. Exit 2: a usage error, or a file that cannot be read: a report, its
+# owned.txt, or a verdict list. verdicts reads no owned.txt.
 set -euo pipefail
 
 # The first rules of both awk programs, so that a report's header and a reply's header are found and read alike.
@@ -45,12 +54,23 @@ report_parts() {
   LC_ALL=C awk -v k="$1" -v id="$(basename "$2" .md)" "$READ_LINES"'
     fence != "" { if (mark == fence) fence = ""; next }
     mark == "```" || mark == "~~~" { fence = mark; next }
-    line ~ /^## / { in_findings = (line ~ /^## Findings([^A-Za-z0-9_]|$)/); next }
+    line ~ /^## / { in_findings = (line ~ /^## Findings([^A-Za-z0-9_]|$)/); in_finding = 0; next }
     in_findings && line ~ /^### #[0-9]+([^0-9]|$)/ {
       n = substr(line, 6); sub(/[^0-9].*/, "", n); print "finding " id " #" n
+      in_finding = 1; located = 0
       next
     }
-    line ~ /^Audit completed:/ { print "audit" }
+    # The anchor: the first word of the first Location line, without a comma at its end, and without its line part.
+    in_finding && !located && line ~ /^Location:/ {
+      located = 1
+      a = line; sub(/^[ \t]*(- )?Location:[ \t]*/, "", a)
+      sub(/[ \t].*$/, "", a); sub(/,$/, "", a)
+      p = a; sub(":[0-9][^/.A-Za-z]*$", "", p)
+      if (a != "") print "anchor " p
+    }
+    line ~ /^Audit completed:/ {
+      m = line; sub(/^Audit completed:[ \t]*/, "", m); sub(/[ \t].*$/, "", m); print "audit " m
+    }
     END {
       if (header ~ ("^area " k ": [0-9]+ findings?([^A-Za-z0-9_]|$)")) { split(header, w, " "); print "header " w[3] }
     }
@@ -58,15 +78,22 @@ report_parts() {
 }
 
 report() {
-  report_parts "$1" "$2" | awk '
+  report_parts "$1" "$2" | LC_ALL=C awk -v owned="$3" '
+    function fail(what) { print "failed — " what; exit }
+    BEGIN { while ((getline p < owned) > 0) own[p] = 1 }
     $1 == "header" { n = $2 }
-    $1 == "finding" { found++ }
-    $1 == "audit" { audit = 1 }
+    $1 == "finding" { found++; num[found] = $NF }
+    $1 == "anchor" { anchor[found] = substr($0, length("anchor ") + 1) }
+    $1 == "audit" && !audit { audit = 1; says = $2 }
     END {
-      if (n == "") print "failed — no header"
-      else if (found + 0 != n + 0) print "failed — " (found + 0) " findings, not " n
-      else if (!audit) print "failed — no Audit completed line"
-      else print "completed"
+      if (n == "") fail("no header")
+      if (found + 0 != n + 0) fail((found + 0) " findings, not " n)
+      for (i = 1; i <= found; i++) { if (num[i] in seen) fail("two findings numbered " num[i]); seen[num[i]] }
+      if (!audit) fail("no Audit completed line")
+      if (says != n) fail("Audit completed says " says ", the header " n)
+      for (i = 1; i <= found; i++) if (!(i in anchor)) fail("no anchor: " num[i])
+      for (i = 1; i <= found; i++) if (!(anchor[i] in own)) fail("anchor outside the area: " num[i] " " anchor[i])
+      print "completed"
     }'
 }
 
@@ -109,7 +136,7 @@ verdicts() {
 }
 
 selftest() {
-  local self tmp rc
+  local self tmp rc i loc path line
   self=$(realpath "${BASH_SOURCE[0]}")
   tmp=$(mktemp -d)
   trap "rm -rf '$tmp'" EXIT
@@ -192,6 +219,7 @@ r1 #3: fix — b.go:3 starts one goroutine — Use a mutex — not a channel
 ```
 EOF
 
+  printf '%s\n' a.go b.go c.go > owned.txt
   check completed report 2 r1.md
   check completed report 2 r2.md
   check "failed — no header" report 1 r1.md
@@ -213,6 +241,69 @@ EOF
   printf '%s\n' 'area 2: 1 finding' '' '- Audit completed: 1 finding' '' '## Findings' '' '### Dead Code Paths' '' \
     '| # | Location | Action |' '| - | - | - |' '| 1 | `c.go:5` | Delete |' > table.md
   check "failed — 0 findings, not 1" report 2 table.md
+
+  # Each case below writes its report into its own folder, beside the owned.txt that it needs.
+  # area <dir> <owned path>...: makes the folder <dir> with an owned.txt that lists the paths.
+  area() { mkdir -p "$1"; printf '%s\n' "${@:2}" > "$1/owned.txt"; }
+  # one <dir> <location> <owned path>...: a one-finding report of area 1 at <location>, in <dir>/r.md.
+  one() {
+    area "$1" "${@:3}"
+    printf '%s\n' 'area 1: 1 finding' '' '- Audit completed: 1 finding' '' '## Findings' '' \
+      '### #1 · Low severity · Low impact · Dead Code Paths' '' "**Location:** $2" '' '**Action:** Delete' > "$1/r.md"
+  }
+  area dup a.go b.go c.go; sed 's/^### #3 ·/### #2 ·/' r1.md > dup/r.md
+  check "failed — two findings numbered #2" report 2 dup/r.md
+  area says a.go b.go c.go; sed 's/^- Audit completed: 3/- Audit completed: 4/' r1.md > says/r.md
+  check "failed — Audit completed says 4, the header 3" report 2 says/r.md
+  area noloc a.go b.go c.go; sed '/`b.go:3`/d' r1.md > noloc/r.md
+  check "failed — no anchor: #3" report 2 noloc/r.md
+  area outside a.go b.go c.go; sed 's|`b.go:3`|`x/context.go:4`|' r1.md > outside/r.md
+  check "failed — anchor outside the area: #3 x/context.go" report 2 outside/r.md
+  # One area: its owned.txt lists every file of the scope.
+  area whole a.go b.go c.go gen/schema.yaml
+  sed -e '1s/area 2/area 1/' -e '/`b.go:3`/d' r1.md > whole/noloc.md
+  check "failed — no anchor: #3" report 1 whole/noloc.md
+  sed -e '1s/area 2/area 1/' -e 's|`b.go:3`|`x/context.go:4`|' r1.md > whole/outside.md
+  check "failed — anchor outside the area: #3 x/context.go" report 1 whole/outside.md
+  sed -e '1s/area 2/area 1/' -e 's|`b.go:3`|`gen/schema.yaml:1`|' r1.md > whole/gen.md
+  check completed report 1 whole/gen.md
+  # Anchors without a line.
+  one gone '`old/gone_test.go (deleted)`' old/gone_test.go; check completed report 1 gone/r.md
+  one gone-out '`old/gone_test.go (deleted)`' a.go
+  check "failed — anchor outside the area: #1 old/gone_test.go" report 1 gone-out/r.md
+  one bare '`worker_test.go`' worker_test.go; check completed report 1 bare/r.md
+  # The anchor's inputs: a Location, its path, its line. The status names the path that the script read.
+  i=0
+  while IFS='|' read -r loc path line; do
+    i=$((i + 1))
+    one "row$i" "$loc" "$path"; check completed report 1 "row$i/r.md"
+    one "row$i-out" "$loc" other.go; check "failed — anchor outside the area: #1 $path" report 1 "row$i-out/r.md"
+  done <<'EOF'
+`a.go:12`|a.go|12
+`a.go:87-88`|a.go|87
+`a.go:12:5`|a.go|12
+`a.go:12 (removed: f)`|a.go|12
+`a.go:12;` `b.go:3`|a.go|12
+`a.go:12–15`|a.go|12
+`a.go:12,15,20`|a.go|12
+`a.go (deleted)`|a.go|
+`a.go`|a.go|
+`src/api,v2/h.go:12`, `x.go:3`|src/api,v2/h.go|12
+`src/v:2/f.go:12`|src/v:2/f.go|12
+`notes:2024.md:7`|notes:2024.md|7
+`notes:2024.md (deleted)`|notes:2024.md|
+`gen/部署.yaml:1`|gen/部署.yaml|1
+EOF
+  # A gap in the numbers is no failure: the session drops a finding whose anchor it cannot repair.
+  area gap a.go b.go c.go
+  printf '%s\n' 'area 2: 2 findings' '' '- Audit completed: 2 findings' '' '## Findings' '' \
+    '### #1 · Low severity · Low impact · Dead Code Paths' '' '**Location:** `a.go:1`' '' \
+    '### #3 · Low severity · Low impact · Dead Code Paths' '' '**Location:** `b.go:3`' > gap/r.md
+  check completed report 2 gap/r.md
+  mkdir lone; cp r2.md lone/
+  rc=0
+  bash "$self" report 2 lone/r2.md > /dev/null 2>&1 || rc=$?
+  [ "$rc" = 2 ] || fail "a report without owned.txt: exit $rc, want 2"
 
   reply completed < reply.md
   reply completed < <(sed 's/^verify 2:/* verify 2:/' reply.md)
@@ -248,7 +339,10 @@ readable() {
 
 case ${1:-} in
   --selftest) selftest ;;
-  report) [ $# -eq 3 ] && [[ $2 =~ ^[0-9]+$ ]] || usage; readable "$3"; report "$2" "$3" ;;
+  report)
+    [ $# -eq 3 ] && [[ $2 =~ ^[0-9]+$ ]] || usage
+    owned=$(dirname "$3")/owned.txt
+    readable "$3" "$owned"; report "$2" "$3" "$owned" ;;
   verdicts) [ $# -ge 4 ] && [[ $2 =~ ^[0-9]+$ ]] || usage; readable "${@:3}"; verdicts "${@:2}" ;;
   *) usage ;;
 esac

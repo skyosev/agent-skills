@@ -475,7 +475,7 @@ impact at Medium severity; a dead export in a leaf is Low.
    import line, the leaking signature, or the package clause; report-format.md gives the cycle and unit anchors.
 
    **Anchor precedence.** Every finding anchors at one line. Inside the eligible scope (the target scope; in
-   simplicity-hunter's area mode, the reader's area) that line is, in order: the category's anchor, as its **Anchor:**
+   a split run, the reader's area) that line is, in order: the category's anchor, as its **Anchor:**
    line or its own text states it (in SKILL.md, or in the language reference for a form); else an anchor rule in
    `references/report-format.md`; else the one site the category's definition names. When that line is outside the
    eligible scope, the hunter's own rule for the case decides first: test-hunter anchors test-quality findings only at

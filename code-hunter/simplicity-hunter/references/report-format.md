@@ -38,12 +38,6 @@ more sites lists one site per bullet.
 A block holds no reasoning that cleared the finding: no rule names, no other reading, no trace, no remedy check that
 found nothing.
 
-**Split.** After the merge of a run with two or more read areas, `scripts/split-report.sh` splits a long report into
-a folder of the same name. `index.md` holds the title, the Scope, one line per finding in Order with a link to its
-file, and the Recommendations. `area-<k>.md` holds the findings whose anchor is in area k, unchanged and in Order. A
-finding keeps its number, so a `#<n>` names one finding in every file. The script holds the gate: a shorter report
-stays one file.
-
 **Limitation lines.** One per open published unit whose negative claims were withdrawn:
 `Limitation: {unit} open; {the signal that opened it}; consumer set not closed`.
 

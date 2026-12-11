@@ -5,23 +5,31 @@
 #   bash split-areas.sh --selftest
 #
 # Reads what Phase 1 wrote: <run>/scope.txt, the eligible lists <run>/{go,python,typescript}.txt, and <run>/mb
-# in a diff. Each snapshot says "surface: diff" with the "mb:" line when <run>/mb exists, else "surface: path".
-# A unit is the eligible files of one directory, tests included. Units are packed in path order; a unit that would
-# take its area above the limit starts a new area, and a unit is never cut.
+# in a diff. A codebase scope is a scope.txt whose only line is ".". A list whose only line is "." is read from
+# <run>/<lang>-files.txt in its place; the script changes no list. Every path is read without a leading "./", so
+# that every file it writes holds one form. Each snapshot says "surface: diff" with the "mb:" line when <run>/mb
+# exists, else "surface: path". A unit is the eligible files of one directory, tests included. Units are packed in
+# path order; a unit that would take its area above the limit starts a new area, and a unit is never cut.
 #
 # Without <areas>, the limit is AREA_SIZE bytes. If that gives more than MAX_AREAS areas, the split packs as for
 # <areas> = MAX_AREAS. With <areas> = N, it packs with the smallest limit that gives at most N areas. Then, while
 # there are fewer than N areas, it splits the largest area that holds two or more units before its last unit. So
 # the result has N areas, or one per unit when the scope has fewer than N units. One area is the whole scope.
 #
-# Exit 0: removes the <run>/a<k>/ of an earlier call, writes <run>/a<k>/scope.txt and scope-meta.txt, and prints one
-# line per area (also saved to <run>/areas.txt), then "areas: <n>, <bytes> eligible bytes" and "run: <absolute run>".
+# Each area's scope.txt holds its eligible files, plus, outside a codebase scope, the scope's files that are not
+# eligible: every area keeps those. Each area's owned.txt holds the paths where its findings may anchor, sorted with
+# LC_ALL=C: its eligible files, and in area 1 also the scope's files that are not eligible. In a codebase scope,
+# those are the files that git lists, minus the eligible ones. No path is in two owned.txt.
+#
+# Exit 0: removes the <run>/a<k>/ of an earlier call, writes <run>/a<k>/scope.txt, scope-meta.txt and owned.txt, and
+# prints one line per area (also saved to <run>/areas.txt), then "areas: <n>, <bytes> eligible bytes" and
+# "run: <absolute run>".
 # Exit 1: an input is missing, <areas> is not a positive whole number, no file is eligible, or the areas do not hold
 # every eligible file exactly once.
 set -euo pipefail
 # Cases for the split. Each makes a git repository of Go files of given sizes, plus a go.mod that is not eligible.
 selftest() {
-  local script tmp repo run out k
+  local script tmp repo run out k spec rc
   script=$(realpath "${BASH_SOURCE[0]}")
   tmp=$(realpath "$(mktemp -d)")
   trap "rm -rf '$tmp'" EXIT
@@ -40,8 +48,9 @@ selftest() {
   }
   split() { (cd "$repo" && bash "$script" "$@"); }
   shape() { sed 's/^[0-9]*: [0-9]* files, \([0-9]*\) bytes.* — /\1 /' "$run/areas.txt"; }
-  once() { cat "$run"/a[0-9]*/scope.txt | grep -Fx -f "$run/go.txt" | LC_ALL=C sort | cmp -s - <(LC_ALL=C sort "$run/go.txt") \
-    || fail "$1: a Go file is not in exactly one area"; }
+  once() { # once <case> [<snapshot file>]: each Go file of go.txt is in exactly one area's file (default scope.txt)
+    cat "$run"/a[0-9]*/"${2:-scope.txt}" | grep -Fx -f "$run/go.txt" | LC_ALL=C sort \
+      | cmp -s - <(LC_ALL=C sort "$run/go.txt") || fail "$1: a Go file is not in exactly one ${2:-scope.txt}"; }
   four=(d1/f.go:4000 d1/f_test.go:2322 d2/f.go:5003 d3/f.go:10262 d4/f.go:30495)
 
   mk c1 "${four[@]}"
@@ -60,6 +69,8 @@ files: 6" "case 1 meta"
 30495 d4" "case 2"; once 2
   split "$run" 2 > /dev/null; eq "$(shape)" "21587 d1, d2, d3
 30495 d4" "case 3"; once 3
+  eq "$(tr '\n' ' ' < "$run/a1/owned.txt")" "d1/f.go d1/f_test.go d2/f.go d3/f.go go.mod " "case 3 owned"
+  eq "$(cat "$run/a2/owned.txt")" "d4/f.go" "case 3 owned"; once "case 3 owned" owned.txt
   split "$run" 9 > /dev/null; eq "$(shape | wc -l)" 4 "case 4, 9 areas"; once 4
   split "$run" 1 > /dev/null; eq "$(shape | wc -l)" 1 "case 4, 1 area"; once 4
 
@@ -87,6 +98,29 @@ files: 6" "case 1 meta"
 files: 6" "case 9 meta without mb"; once 9
   : > "$run/mb"
   ! split "$run" > /dev/null 2>&1 || fail "case 9: an empty mb must exit 1"
+
+  # Case 10, a codebase scope: scope.txt and go.txt are ".", go-files.txt lists the Go files as rg --files -- .
+  # prints them, and every file is untracked. mk does not fit: it lists go.mod in scope.txt and writes an mb.
+  repo=$tmp/c10; run=$tmp/c10-run
+  mkdir -p "$repo/d1" "$repo/d2" "$repo/gen" "$run"; git -C "$repo" init -q
+  for spec in d1/f.go:4000 d1/f_test.go:2000 d2/f.go:5000; do
+    head -c "${spec#*:}" /dev/zero | tr '\0' x > "$repo/${spec%:*}"
+  done
+  echo module > "$repo/go.mod"; echo a > "$repo/gen/schema.yaml"; echo b > "$repo/gen/部署.yaml"
+  echo . > "$run/scope.txt"; echo . > "$run/go.txt"
+  printf '%s\n' ./d1/f.go ./d1/f_test.go ./d2/f.go > "$run/go-files.txt"
+  split "$run" 2 > /dev/null; eq "$(shape)" "6000 d1
+5000 d2" "case 10 shape"
+  eq "$(tr '\n' ' ' < "$run/a1/scope.txt")" "d1/f.go d1/f_test.go " "case 10 scope"
+  eq "$(cat "$run/a2/scope.txt")" "d2/f.go" "case 10 scope"
+  eq "$(head -qn 1 "$run"/a[12]/scope-meta.txt)" "surface: path
+surface: path" "case 10 meta"
+  eq "$(tr '\n' ' ' < "$run/a1/owned.txt")" "d1/f.go d1/f_test.go gen/schema.yaml gen/部署.yaml go.mod " "case 10 owned"
+  eq "$(cat "$run/a2/owned.txt")" "d2/f.go" "case 10 owned"
+  eq "$(cat "$run/go.txt")" "." "case 10 list kept"
+  rm "$run/go-files.txt"
+  rc=0; out=$(split "$run" 2 2>&1 > /dev/null) || rc=$?
+  eq "$rc $out" "1 missing: $run/go-files.txt" "case 10 no files list"
   echo "selftest ok"
 }
 if [ "${1:-}" = --selftest ]; then selftest; exit 0; fi
@@ -107,10 +141,20 @@ if [ -e "$run/mb" ]; then
   surface=$(printf 'surface: diff\nmb: %s' "$(cat "$run/mb")")
 fi
 rm -rf "$run"/a[0-9]*/
+only_dot() { [ "$(cat "$1")" = . ]; }
+paths() { sed 's|^\./||' "$1"; }
+codebase=false
+if only_dot "$run/scope.txt"; then codebase=true; fi
 
-# One line per eligible file: directory, bytes, prod|test, path. The test paths are each reference's Phase 3 seeds.
+# One line per eligible file: directory, bytes, prod|test, path. Three fixed test-path patterns, one per language,
+# set the production bytes of each area line.
 for lang in go python typescript; do
-  [ -f "$run/$lang.txt" ] || continue
+  list=$run/$lang.txt
+  [ -f "$list" ] || continue
+  if only_dot "$list"; then
+    list=$run/$lang-files.txt
+    [ -f "$list" ] || { echo "missing: $list" >&2; exit 1; }
+  fi
   case $lang in
     go) tests='_test\.go$' ;;
     python) tests='(^|/)(test_[^/]*|[^/]*_test|conftest)\.py$|(^|/)tests/' ;;
@@ -120,7 +164,7 @@ for lang in go python typescript; do
     kind=prod
     if printf '%s\n' "$f" | grep -Eq "$tests"; then kind=test; fi
     printf '%s %s %s %s\n' "$(dirname "$f")" "$(wc -c < "$f" | tr -d ' ')" "$kind" "$f"
-  done < "$run/$lang.txt"
+  done < <(paths "$list")
 done | LC_ALL=C sort -k1,1 -k4,4 > "$run/eligible.txt"
 
 total=$(awk '{ t += $2 } END { print t + 0 }' "$run/eligible.txt")
@@ -167,18 +211,31 @@ awk -v size="$AREA_SIZE" -v max="$MAX_AREAS" -v want="$areas" -v total="$total" 
   }' "$run/eligible.txt" > "$run/split.txt"
 
 n=$(tail -n 1 "$run/split.txt" | cut -d' ' -f1)
-# Each area gets its eligible files plus every raw-manifest file that is not eligible (dependency manifests too).
+# The scope's files that are not eligible (dependency manifests too). git lists an unmerged path once per stage.
 cut -d' ' -f5 "$run/split.txt" | LC_ALL=C sort > "$run/eligible-files.txt"
-LC_ALL=C sort "$run/scope.txt" | LC_ALL=C comm -23 - "$run/eligible-files.txt" > "$run/not-eligible.txt"
+if $codebase; then
+  git -c core.quotePath=false ls-files --cached --others --exclude-standard | LC_ALL=C sort -u
+else
+  paths "$run/scope.txt" | LC_ALL=C sort
+fi | LC_ALL=C comm -23 - "$run/eligible-files.txt" > "$run/not-eligible.txt"
 for k in $(seq 1 "$n"); do
   mkdir -p "$run/a$k"
-  { awk -v k="$k" '$1 == k { print $5 }' "$run/split.txt"; cat "$run/not-eligible.txt"; } > "$run/a$k/scope.txt"
+  awk -v k="$k" '$1 == k { print $5 }' "$run/split.txt" > "$run/a$k/scope.txt"
+  owned_extra=/dev/null
+  if [ "$k" = 1 ]; then owned_extra=$run/not-eligible.txt; fi
+  LC_ALL=C sort "$run/a$k/scope.txt" "$owned_extra" > "$run/a$k/owned.txt"
+  if ! $codebase; then cat "$run/not-eligible.txt" >> "$run/a$k/scope.txt"; fi
   printf '%s\nfiles: %s\n' "$surface" "$(wc -l < "$run/a$k/scope.txt" | tr -d ' ')" > "$run/a$k/scope-meta.txt"
 done
 
 if ! cat "$run"/a*/scope.txt | grep -Fx -f "$run/eligible-files.txt" | LC_ALL=C sort \
     | cmp -s - "$run/eligible-files.txt"; then
   echo "split check failed: the areas in $run/a*/ do not hold every eligible file exactly once" >&2
+  exit 1
+fi
+if [ -n "$(cat "$run"/a*/owned.txt | LC_ALL=C sort | uniq -d)" ] \
+    || [ -n "$(cat "$run"/a*/owned.txt | LC_ALL=C sort | LC_ALL=C comm -13 - "$run/eligible-files.txt")" ]; then
+  echo "split check failed: the lists in $run/a*/owned.txt share a path, or miss an eligible file" >&2
   exit 1
 fi
 

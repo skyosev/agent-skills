@@ -4,17 +4,18 @@
 #   code-hunter/pilot/pilot.sh <fixture-repo> <hunter> <out-dir> <prompt...>
 #
 # Default-mode prompt: "/pilot:<hunter> <scope>" (no scope = codebase). A hand-cut brief is passed as plain text.
-# The hunter is loaded from this repository's working copy as plugin "pilot", so the installed copy and the
-# fixture worktree stay untouched. Hooks are off; ~/.claude/CLAUDE.md still loads (the same for every run).
-# Permissions: auto mode, as in an interactive session. Its classifier approves or denies each call. A denied call
-# is listed in result.json (permission_denials); compare.py prints the count. A run with denials is not comparable.
+# The hunter and hunter-runs are loaded from this repository's working copy as plugin "pilot", so the installed
+# copy and the fixture worktree stay untouched. Hooks are off; ~/.claude/CLAUDE.md still loads (the same for every
+# run). Permissions: auto mode, as in an interactive session. Its classifier approves or denies each call. A denied
+# call is listed in result.json (permission_denials); compare.py prints the count. A run with denials is not
+# comparable.
 #
 # Env: PILOT_COMMIT (default: fixture HEAD), PILOT_MODEL (default: claude-opus-5-5),
 # PILOT_EFFORT (default: xhigh), PILOT_BUDGET_USD (default: 25).
 # Writes <out-dir>/report.md, result.json (cost, tokens, denials, session id), meta.txt.
 set -euo pipefail
 
-[ $# -ge 4 ] || { sed -n 2,14p "$0" >&2; exit 2; }
+[ $# -ge 4 ] || { sed -n 2,15p "$0" >&2; exit 2; }
 fixture=$(git -C "$1" rev-parse --show-toplevel)
 hunter=$2
 out=$3
@@ -33,6 +34,7 @@ git -C "$fixture" -c core.hooksPath=/dev/null worktree add --detach --quiet "$tm
 mkdir -p "$tmp/plugin/.claude-plugin" "$tmp/plugin/skills" "$out"
 echo '{"name":"pilot"}' > "$tmp/plugin/.claude-plugin/plugin.json"
 cp -r "$skill" "$tmp/plugin/skills/$hunter"
+cp -r "$(dirname "$skill")/hunter-runs" "$tmp/plugin/skills/hunter-runs"
 out=$(cd "$out" && pwd)
 
 prompt="$*
@@ -44,7 +46,7 @@ Save the report as $out/report.md."
   echo "fixture: $fixture"
   echo "commit: $commit"
   echo "hunter: $hunter"
-  echo "skill: $(git -C "$skill" rev-parse --short HEAD)$([ -n "$(git -C "$skill" status --porcelain -- .)" ] && echo ' (dirty)')"
+  echo "skill: $(git -C "$skill" rev-parse --short HEAD)$([ -n "$(git -C "$skill" status --porcelain -- . ../hunter-runs)" ] && echo ' (dirty)')"
   echo "model: $model"
   echo "effort: ${PILOT_EFFORT:-xhigh}"
   echo "prompt: $*"

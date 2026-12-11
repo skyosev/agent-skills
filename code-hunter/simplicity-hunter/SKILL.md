@@ -345,9 +345,11 @@ and frequently-read file, is High impact.
 
 ### Phase 1: Gain Context
 
-**Run modes** split an audit over several readers, and pair Codex readers and checkers with them when Codex is
-available. They apply to every scope (diff, path and codebase) outside **Party mode**, in a session with a sub-agent
-tool. There, **Context budget.** (step 1) waits until step 4 ends.
+**Run modes.** Outside **Party mode**, in Claude Code, a run can split its reading over several readers and pair
+Codex readers and checkers with them. This needs the Agent tool with a `model` and an `effort`, and a background Bash
+command. There, **Context budget.** (step 1) waits until step 4 ends. When step 4 wrote at least one eligible list
+and `<hunter>/../hunter-runs/SKILL.md` exists, where `<hunter>` is the directory this SKILL.md was read from, read
+that file and follow it. Otherwise **Context budget.** applies as written, and the run goes on in this session.
 
 1. **Resolve the raw manifest.** Scope may be:
    - **Diff**: files changed relative to the base branch — committed, staged, unstaged, untracked. Resolve it with
@@ -427,7 +429,7 @@ tool. There, **Context budget.** (step 1) waits until step 4 ends.
    there. Related files may still be *read* as **context** (call sites, canonical helpers, competing strata).
 
    **Anchor precedence.** Every finding anchors at one line. Inside the eligible scope (the target scope; in
-   simplicity-hunter's area mode, the reader's area) that line is, in order: the category's anchor, as its **Anchor:**
+   a split run, the reader's area) that line is, in order: the category's anchor, as its **Anchor:**
    line or its own text states it (in SKILL.md, or in the language reference for a form); else an anchor rule in
    `references/report-format.md`; else the one site the category's definition names. When that line is outside the
    eligible scope, the hunter's own rule for the case decides first: test-hunter anchors test-quality findings only at
@@ -440,10 +442,6 @@ tool. There, **Context budget.** (step 1) waits until step 4 ends.
    changed-line rule decides which candidates count, not where they anchor, so a declaration whose body changed anchors
    at its declaration line. The deleted-path locations a report format names stay as they are: `<path> (deleted)` and
    `file:line (removed: <name>)`.
-
-   **Run modes.** Where they apply, a codebase scope rewrites each `<run>/<lang>.txt` as path mode writes it: the
-   eligible files in place of `.`, because the split packs file lists. Then read `references/orchestrator.md` and
-   follow it.
 
 5. **Read repository instructions** when present (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`, project convention docs)
    for stated design decisions, intentional complexity, toolchain conventions. Note helpers, utilities, and
@@ -576,12 +574,6 @@ category.
 **Read coverage.** Count the eligible files that the audit did not read in full, and write the Scope line
 `not read in full: {n} files`. A file that the `not read` line of **Context budget.** counts is not counted again. A
 report without the line claims that every eligible file was read in full.
-
-**Merging a split run.** When one audit is split across agents and merged into one report, copy each finding's block,
-or derive it again from the code. An edit may remove repetition, but not a condition, a site or evidence. When two
-runs report one site, keep the claim whose every site clears the evidence bar; a wider claim does not win because it
-covers more. Scope holds each line of the report format once, for the whole scope; add the coverage counts without
-counting a seed twice.
 
 **Delegated to tools.** Each loaded reference's `## Delegated to tools` section names, one line per tool, the classes of
 defect this hunter leaves to that tool. Do not hunt those classes or run the tool, and do not read its configuration to

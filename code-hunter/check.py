@@ -3,7 +3,8 @@
     python3 code-hunter/check.py                         # report drift and lint problems; exit 1 if any
     python3 code-hunter/check.py --sync-from smell-hunter
 
-Each hunter must stay self-contained (it is installed alone), so shared text is copied, not linked. To change a
+Each hunter works when it is installed alone, so shared text is copied, not linked. The split-run machinery is the
+exception: hunter-runs holds it once, and a hunter uses it when hunter-runs is installed beside it. To change a
 shared block, edit it in one hunter and run --sync-from that hunter. That copies every SHARED block to the other
 hunters and refreshes each reference's Contents line, then runs the checks.
 """
@@ -15,6 +16,8 @@ NOT_SLOP = [h for h in HUNTERS if h != "slop-hunter"]  # slop's step 1 differs o
 # simplicity's findings are one list of blocks sorted by severity, not one table per category
 NOT_SIMPLICITY = [h for h in HUNTERS if h != "simplicity-hunter"]
 COMMENT_RULE = ["doc-hunter", "slop-hunter", "smell-hunter"]
+# hunters that have the Run modes paragraph and a references/split-runs.md, and write their findings as numbered blocks
+ADOPTED = ["simplicity-hunter"]
 # hunters whose references hold a `## Delegated to tools` section
 DELEGATING = ["boundary-hunter", "doc-hunter", "exception-hunter", "invariant-hunter", "security-hunter",
               "simplicity-hunter", "slop-hunter", "smell-hunter", "test-hunter"]
@@ -37,6 +40,7 @@ SHARED = [
     ("SKILL.md", "*Trivial* code is one statement", None, COMMENT_RULE),
     ("SKILL.md", "**Delegated to tools.**", None, DELEGATING),
     ("SKILL.md", "**Anchor precedence.**", None, HUNTERS),
+    ("SKILL.md", "**Run modes.**", None, ADOPTED),
 ]
 
 # Definitions copied from their owner, mid-paragraph or with different wrapping, so compared as normalized text:
@@ -159,6 +163,15 @@ def check():
         fm = re.match(r"---\n(.*?)\n---\n", skill, re.S)
         if not fm or not re.search(rf"^name: {h}$", fm.group(1), re.M):
             problems.append(f"{h}: frontmatter missing or name mismatch")
+        if re.search(r"^\*\*Run modes\.\*\*", skill, re.M):
+            facts = d / "references/split-runs.md"
+            if not facts.exists():
+                problems.append(f"{h}: Run modes paragraph without references/split-runs.md")
+            else:
+                heads = facts.read_text().splitlines()
+                for want in ("## Phases", "## Checker focus"):
+                    if want not in heads:
+                        problems.append(f"{h}/references/split-runs.md: no '{want}' heading")
         for ref in set(re.findall(r"`(references/[\w.-]+\.md)`", skill)):
             if not (d / ref).exists():
                 problems.append(f"{h}: SKILL.md points at missing {ref}")
@@ -187,9 +200,12 @@ def check():
                         problems.append(f"{rel}: scan without -n (piped output prints no line number): {line[:60]}")
                 if re.search(r"(^|[;&|(]\s*)rg [^\n|;>]*?-- [^\n|;>]*? -[A-Za-z]\b", line):
                     problems.append(f"{rel}: rg option after --: {line.strip()[:60]}")
-            want, have = toc(text), re.search(r"^Contents: .*$", text, re.M)
-            if (have.group(0) if have else None) != want:
-                problems.append(f"{rel}: Contents line stale or missing (run --sync-from to refresh)")
+
+    for f in sorted(ROOT.glob("*/references/*.md")):
+        text = f.read_text()
+        want, have = toc(text), re.search(r"^Contents: .*$", text, re.M)
+        if (have.group(0) if have else None) != want:
+            problems.append(f"{f.relative_to(ROOT)}: Contents line stale or missing (run --sync-from to refresh)")
 
 
 if __name__ == "__main__":
