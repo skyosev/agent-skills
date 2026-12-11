@@ -31,7 +31,7 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 MB=$(cat <run>/mb); [ -n "$MB" ] || exit 1                                    # STOP: empty restore
 FILES=$(cat <run>/go.txt <run>/python.txt <run>/typescript.txt 2>/dev/null)  # none in a deletions-only run
 [ -z "$FILES" ] || git diff -U0 "$MB" -- $FILES                               # changed hunks and removed lines
-[ -z "$FILES" ] || git ls-files --others --exclude-standard -- $FILES         # untracked: new in full
+[ -z "$FILES" ] || git -c core.quotePath=false ls-files --others --exclude-standard -- $FILES   # untracked: new in full
 git show "$MB:<deleted path>"                                                 # once per path in <run>/deleted.txt
 ```
 

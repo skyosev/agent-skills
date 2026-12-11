@@ -129,7 +129,7 @@ D '.*(log|slog|logger|zap|logrus)\.\w+\(\s*"(entering|exiting|starting|finished|
 D '.*(?i)(might need|for safety|new, improved|improved version)'                                   # hedging
 
 # ---- Whole-file scans ----
-# path / codebase: F=$GO_FILES    diff (untracked files): F=$(git ls-files --others --exclude-standard -- $GO_FILES)
+# path / codebase: F=$GO_FILES    diff (untracked files): F=$(git -c core.quotePath=false ls-files --others --exclude-standard -- $GO_FILES)
 W() { [ -z "$F" ] || rg -nH "$@" -- $F; }                       # empty F must not search the whole tree
 W '^\s*//'                                                     # comments (classify manually)
 W -B1 '^func\s+(\([^)]*\)\s*)?[a-z]'                           # godoc on unexported functions and methods

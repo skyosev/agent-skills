@@ -13,9 +13,9 @@ if [ -z "$BASE" ]; then
 fi
 # BASE still empty: STOP and ask for an explicit base. Do not continue.
 MB=$(git merge-base "$BASE" HEAD) || exit 1                        # STOP: no merge base
-CHANGED=$(git diff --name-only --diff-filter=d "$MB") || exit 1    # STOP: diff failed
-UNTRACKED=$(git ls-files --others --exclude-standard) || exit 1    # STOP: ls-files failed
-DELETED=$(git diff --name-only --diff-filter=D "$MB") || exit 1    # STOP: diff failed
+CHANGED=$(git -c core.quotePath=false diff --name-only --diff-filter=d "$MB") || exit 1    # STOP: diff failed
+UNTRACKED=$(git -c core.quotePath=false ls-files --others --exclude-standard) || exit 1    # STOP: ls-files failed
+DELETED=$(git -c core.quotePath=false diff --name-only --diff-filter=D "$MB") || exit 1    # STOP: diff failed
 SCOPE=$(printf '%s\n%s\n' "$CHANGED" "$UNTRACKED" | sed '/^$/d' | sort -u)
 ```
 

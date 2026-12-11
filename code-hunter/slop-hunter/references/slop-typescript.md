@@ -109,7 +109,7 @@ D '.*(log|logger)\.\w+\(\s*["\x27`](entering|exiting|start|done|here)'   # narra
 D '.*(?i)(might need|for safety|new, improved|improved version)'              # hedging
 
 # ---- Whole-file scans ----
-# path / codebase: F=$TS_FILES    diff (untracked files): F=$(git ls-files --others --exclude-standard -- $TS_FILES)
+# path / codebase: F=$TS_FILES    diff (untracked files): F=$(git -c core.quotePath=false ls-files --others --exclude-standard -- $TS_FILES)
 W() { [ -z "$F" ] || rg -nH "$@" -- $F; }                       # empty F must not search the whole tree
 W '^\s*//'                                                     # comments (classify manually)
 W '/\*\*'                                                      # JSDoc blocks

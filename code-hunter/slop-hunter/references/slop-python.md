@@ -98,7 +98,7 @@ D '.*logg(er|ing)\.\w+\(\s*["\x27](entering|exiting|starting|finished|begin|end|
 D '.*(?i)(might need|for safety|new, improved|improved version)'                                  # hedging
 
 # ---- Whole-file scans ----
-# path / codebase: F=$PY_FILES    diff (untracked files): F=$(git ls-files --others --exclude-standard -- $PY_FILES)
+# path / codebase: F=$PY_FILES    diff (untracked files): F=$(git -c core.quotePath=false ls-files --others --exclude-standard -- $PY_FILES)
 W() { [ -z "$F" ] || rg -nH "$@" -- $F; }                       # empty F must not search the whole tree
 W '^\s*#'                                                      # comments (classify manually)
 W '"""'                                                        # docstring blocks

@@ -7,12 +7,12 @@ repository with no supported source still gets the connection-string and depende
 
 ## All-file list
 
-SKILL.md Phase 1 step 4 writes `<run>/all.txt`: in codebase mode the output of `git ls-files` (tracked files,
-hidden and `.gitignore`-listed ones included); in diff and path mode the manifest; in every mode minus vendored trees,
-minified bundles, and source maps.
+SKILL.md Phase 1 step 4 writes `<run>/all.txt`: in codebase mode the output of `git -c core.quotePath=false ls-files`
+(tracked files, hidden and `.gitignore`-listed ones included); in diff and path mode the manifest; in every mode minus
+vendored trees, minified bundles, and source maps.
 
 ```bash
-git ls-files | rg -v '(^|/)(vendor|node_modules)/|\.min\.js$|\.map$' > <run>/all.txt              # codebase
+git -c core.quotePath=false ls-files | rg -v '(^|/)(vendor|node_modules)/|\.min\.js$|\.map$' > <run>/all.txt              # codebase
 printf '%s\n' $SCOPE | rg -v '(^|/)(vendor|node_modules)/|\.min\.js$|\.map$' > <run>/all.txt      # diff, path
 ```
 

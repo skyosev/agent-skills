@@ -335,8 +335,8 @@ every handler touches is High impact at Medium severity.
 1. **Resolve the raw manifest.** Scope may be:
    - **Diff**: files changed relative to the base branch — committed, staged, unstaged, untracked. Resolve it with
      `references/diff-scope.md`.
-   - **Path**: specific files, folders, or packages — `SCOPE=$(git ls-files --cached --others --exclude-standard
-     -- <paths>)`, which expands folders to files
+   - **Path**: specific files, folders, or packages — `SCOPE=$(git -c core.quotePath=false ls-files --cached --others
+     --exclude-standard -- <paths>)`, which expands folders to files
    - **Codebase**: the entire project (default when unspecified; set `SCOPE=.`)
 
    **Party mode:** when the orchestrator supplies a scope snapshot, treat `scope.txt` as a **file manifest only**
@@ -367,11 +367,12 @@ every handler touches is High impact at Medium severity.
    party audits the same surface.
 
    **Whitespace in paths is unsupported.** The newline-delimited manifest plus `-- $SCOPE` shell expansion
-   word-splits on spaces; whitespace paths are a declared limitation.
+   word-splits on spaces; whitespace paths are a declared limitation. Git quotes a path that holds a double quote, a
+   backslash or a control character, so no list holds such a path: a declared limitation too.
 
 2. **Detect languages** from file extensions alone: the manifest's, or in codebase mode those of
-   `git ls-files --cached --others --exclude-standard` (Scope records only their counts; the language scans still
-   search `.`):
+   `git -c core.quotePath=false ls-files --cached --others --exclude-standard` (Scope records only their counts; the
+   language scans still search `.`):
    - `.go` → go
    - `.py`, `.pyi` → python
    - `.ts`, `.tsx`, `.mts`, `.cts` → typescript

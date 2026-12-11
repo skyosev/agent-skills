@@ -249,8 +249,8 @@ impact.
    - **Diff**: files changed relative to the base branch — committed, staged, unstaged, untracked. **The default
      when unspecified.** Resolve it with `references/diff-scope.md`; `$MB` is reused by every
      added-line scan in Phase 2, so nominations and manifest describe the same state.
-   - **Path**: specific files, folders, or packages — `SCOPE=$(git ls-files --cached --others --exclude-standard
-     -- <paths>)`, which expands folders to files
+   - **Path**: specific files, folders, or packages — `SCOPE=$(git -c core.quotePath=false ls-files --cached --others
+     --exclude-standard -- <paths>)`, which expands folders to files
    - **Codebase**: the entire project (`SCOPE=.`)
 
    **Party mode:** when the orchestrator supplies a scope snapshot, treat `scope.txt` as a **file manifest only**
@@ -281,11 +281,12 @@ impact.
    party audits the same surface.
 
    **Whitespace in paths is unsupported.** The newline-delimited manifest plus `-- $SCOPE` shell expansion
-   word-splits on spaces; whitespace paths are a declared limitation.
+   word-splits on spaces; whitespace paths are a declared limitation. Git quotes a path that holds a double quote, a
+   backslash or a control character, so no list holds such a path: a declared limitation too.
 
 2. **Detect languages** from file extensions alone: the manifest's, or in codebase mode those of
-   `git ls-files --cached --others --exclude-standard` (Scope records only their counts; the language scans still
-   search `.`):
+   `git -c core.quotePath=false ls-files --cached --others --exclude-standard` (Scope records only their counts; the
+   language scans still search `.`):
    - `.go` → go
    - `.py`, `.pyi` → python
    - `.ts`, `.tsx`, `.mts`, `.cts` → typescript
@@ -347,7 +348,7 @@ stands for `$GO_FILES`, `$PY_FILES`, or `$TS_FILES`.
 - **Diff mode** nominates from added lines: `git diff -U0 "$MB" -- $LANG_FILES`, keeping the `+++` file headers and
   `@@` hunk headers so every candidate has a file and a working-tree line. Untracked files have no diff — scan them
   whole with the whole-file commands, restricted to the untracked subset
-  (`git ls-files --others --exclude-standard -- $LANG_FILES`).
+  (`git -c core.quotePath=false ls-files --others --exclude-standard -- $LANG_FILES`).
 - **Path and codebase mode** scan the whole eligible file.
 
 Done when every scan in each loaded reference's Phase 2 block has run — in diff mode including the untracked
