@@ -111,11 +111,15 @@ agent-browser press Escape
 agent-browser click '#bar button'     # with a case: Trace the case
 agent-browser press ArrowRight        # until the last hop
 agent-browser screenshot $D/phone-hop.png
+agent-browser click '#bar [aria-label="How the trace is drawn"] button:last-child'   # Sequence: the same hops as rows
+agent-browser screenshot $D/phone-sequence.png
+agent-browser set viewport 1280 900
+agent-browser screenshot $D/desk-sequence.png
 agent-browser close
 ```
 
 Open each image. Check that no arrow crosses a label, that labels and boxes do not overlap, and at 390 that the active
-hop's value and the Prev and Next buttons are in view. Without a case, check that the panel says the document gives no
+hop's value and the Prev and Next buttons are in view, and in the sequence that no two lifeline heads overlap. Without a case, check that the panel says the document gives no
 worked example. Fix an overlap through the model: move a module to another cell, or set a layout hint
 (`fact-model.md`, "Layout hints"). Then check, render and look again, until the images show no overlap.
 

@@ -5,19 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>@TITLE@</title>
 <style>
+:root { --page-w:1440px; --zoom:1; }
 :root { --paper:#fbfaf7; --card:#fff; --sunk:#f1efe9; --ink:#1d1d1b; --ink-2:#55534e; --ink-3:#85827a; --line:#d6d3cb;
   --new:#1a7f37; --new-soft:#e7f5eb; --mod:#946200; --mod-soft:#fff4d4; --gone:#b42318; --gone-soft:#fdecea;
   --accent:#2557c7; --accent-soft:#e8efff; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color-scheme:light; }
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color-scheme:light; --kw:#8a3ab9; --str:#0b7a75; --num:#b35900; --fn:#0550ae; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { --paper:#16171a; --card:#1e2024; --sunk:#25282d; --ink:#e8e6e1; --ink-2:#b3b0a8; --ink-3:#85827b; --line:#3b3e44;
-  --new:#4ac26b; --new-soft:#15301e; --mod:#d9a53b; --mod-soft:#3a2d10; --gone:#f0776b; --gone-soft:#3d1916; --accent:#79a6ff; --accent-soft:#1c2a4a; color-scheme:dark; } }
+  --new:#4ac26b; --new-soft:#15301e; --mod:#d9a53b; --mod-soft:#3a2d10; --gone:#f0776b; --gone-soft:#3d1916; --accent:#79a6ff; --accent-soft:#1c2a4a; color-scheme:dark; --kw:#d0a3ff; --str:#7fd1c7; --num:#f0a868; --fn:#8ab4ff; } }
 :root[data-theme=dark] { --paper:#16171a; --card:#1e2024; --sunk:#25282d; --ink:#e8e6e1; --ink-2:#b3b0a8; --ink-3:#85827b; --line:#3b3e44;
-  --new:#4ac26b; --new-soft:#15301e; --mod:#d9a53b; --mod-soft:#3a2d10; --gone:#f0776b; --gone-soft:#3d1916; --accent:#79a6ff; --accent-soft:#1c2a4a; color-scheme:dark; }
+  --new:#4ac26b; --new-soft:#15301e; --mod:#d9a53b; --mod-soft:#3a2d10; --gone:#f0776b; --gone-soft:#3d1916; --accent:#79a6ff; --accent-soft:#1c2a4a; color-scheme:dark; --kw:#d0a3ff; --str:#7fd1c7; --num:#f0a868; --fn:#8ab4ff; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--paper); color:var(--ink); font:15px/1.5 var(--sans); }
 code, pre { font-family:var(--mono); font-size:12.5px; }
 code { background:var(--sunk); border-radius:4px; padding:0 4px; }
-header, #bar, #stage, #omitted, main { max-width:1440px; margin:0 auto; padding:0 24px; }
+header, #bar, #stage, #omitted, main { max-width:calc(var(--page-w) * var(--zoom)); margin:0 auto; padding:0 24px; }
 header { padding-top:20px; }
 h1 { font-size:24px; margin:0 0 4px; }
 .meta { color:var(--ink-3); font-size:13px; margin:0 0 8px; }
@@ -31,6 +32,8 @@ h1 { font-size:24px; margin:0 0 4px; }
 .legend .removed { border-color:var(--gone); background:var(--gone-soft); color:var(--gone); }
 .legend .outside { background:var(--sunk); font-style:italic; }
 .legend .undecided { border-style:dashed; }
+button.zoom { position:fixed; top:12px; right:54px; z-index:9; height:34px; padding:0 12px; border-radius:17px; border:1px solid var(--line); background:var(--card); color:var(--ink-2); font:inherit; font-size:13px; cursor:pointer; }
+button.zoom[hidden] { display:none; }
 button.theme { position:fixed; top:12px; right:12px; z-index:9; width:34px; height:34px; border-radius:50%; border:1px solid var(--line); background:var(--card); color:var(--ink-2); font-size:16px; cursor:pointer; }
 #bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding-top:6px; padding-bottom:10px; font-size:14px; }
 .ctl button { white-space:nowrap; }
@@ -39,7 +42,23 @@ button.theme { position:fixed; top:12px; right:12px; z-index:9; width:34px; heig
 .seg { display:inline-flex; } .seg button { border-radius:0 !important; } .seg button:first-child { border-radius:6px 0 0 6px !important; } .seg button:last-child { border-radius:0 6px 6px 0 !important; border-left:0; }
 #bar label { display:inline-flex; gap:6px; align-items:center; color:var(--ink-2); }
 #bar .hint { color:var(--ink-3); font-size:13px; }
-#stage { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:18px; align-items:start; }
+#stage { display:grid; grid-template-columns:minmax(0,1fr) var(--panel-w, calc(360px + var(--page-w) * (var(--zoom) - 1) / 2)); gap:18px; align-items:start; }
+#seq { display:block; font-family:var(--sans); }
+#mapwrap.seq #map, #mapwrap:not(.seq) #seq { display:none; }
+#seq .life { stroke:var(--line); stroke-width:1.2; stroke-dasharray:3 4; }
+#seq .head rect { fill:var(--card); stroke:var(--ink-3); stroke-width:1.3; rx:6; }
+#seq .head.st-new rect { stroke:var(--new); fill:var(--new-soft); } #seq .head.st-changed rect { stroke:var(--mod); fill:var(--mod-soft); }
+#seq .head.st-removed rect { stroke:var(--gone); fill:var(--gone-soft); } #seq .head.st-outside rect { fill:var(--sunk); stroke:var(--line); }
+#seq .head.undecided rect { stroke-dasharray:5 3; } #seq .head.on rect { stroke:var(--accent); stroke-width:2.2; }
+#seq .head text { font-size:11px; font-weight:600; fill:var(--ink); text-anchor:middle; } #seq .head text.sub { font-weight:400; fill:var(--ink-3); font-size:10px; }
+#seq .row { cursor:pointer; } #seq .row .band { fill:transparent; } #seq .row:hover .band { fill:var(--sunk); } #seq .row.on .band { fill:var(--accent-soft); }
+#seq .row .ar { fill:none; stroke:var(--ink-3); stroke-width:1.3; } #seq .row.dash .ar { stroke-dasharray:6 4; } #seq .row.on .ar { stroke:var(--accent); stroke-width:2.4; }
+#seq .row text.lb { font-size:11.5px; fill:var(--ink-2); paint-order:stroke; stroke:var(--card); stroke-width:4px; stroke-linejoin:round; }
+#seq .row.on text.lb { fill:var(--ink); font-weight:600; stroke:var(--accent-soft); }
+#seq .row text.num { font-size:11px; fill:var(--ink-3); text-anchor:middle; } #seq .row.on text.num { fill:var(--accent); font-weight:700; }
+#seq .row .mk-new { fill:var(--new); } #seq .row .mk-changed { fill:var(--mod); }
+#seq marker path { fill:var(--ink-3); } #seq marker.hl path { fill:var(--accent); }
+#seq marker.ret path { fill:none; stroke:var(--ink-3); stroke-width:1.5; } #seq marker.ret.hl path { stroke:var(--accent); }
 #mapwrap { overflow:auto; border:1px solid var(--line); border-radius:8px; background:var(--card); }
 #panel { position:sticky; top:12px; max-height:calc(100vh - 24px); overflow:auto; border:1px solid var(--line); border-radius:8px; background:var(--card); padding:14px 16px; font-size:14px; }
 #panel h2 { font-size:17px; margin:0 0 6px; } #panel h3 { font-size:12px; letter-spacing:.05em; text-transform:uppercase; color:var(--ink-3); margin:14px 0 4px; }
@@ -51,6 +70,9 @@ button.theme { position:fixed; top:12px; right:12px; z-index:9; width:34px; heig
 .badge.removed { border-color:var(--gone); color:var(--gone); background:var(--gone-soft); } .badge.undecided { border-style:dashed; }
 pre.code { margin:4px 0 8px; padding:8px 10px; background:var(--sunk); border-radius:6px; overflow:auto; line-height:1.45; }
 pre.code .ln { color:var(--ink-3); user-select:none; display:inline-block; min-width:3.2em; }
+pre.code .k { color:var(--kw); } pre.code .s { color:var(--str); } pre.code .n { color:var(--num); } pre.code .f { color:var(--fn); }
+pre.code .c { color:var(--ink-3); font-style:italic; }
+#panel .widen { float:right; margin:2px 8px 0 0; font:inherit; font-size:12.5px; padding:2px 9px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink-2); cursor:pointer; }
 .at { font-size:12.5px; color:var(--ink-3); }
 .value { font:12.5px/1.5 var(--mono); background:var(--sunk); border-radius:6px; padding:6px 8px; white-space:pre-wrap; word-break:break-word; }
 .ctl { display:flex; gap:8px; align-items:center; margin:0 0 8px; }
@@ -96,15 +118,16 @@ main .src { color:var(--ink-3); font-size:13px; }
   #panel { position:static; max-height:none; margin-top:12px; }
   body.open #panel { position:fixed; left:0; right:0; bottom:0; top:auto; max-height:52vh; margin:0; border-radius:12px 12px 0 0; z-index:8; box-shadow:0 -6px 24px rgba(0,0,0,.18); }
   body.open { padding-bottom:54vh; }
-  #map .box { scroll-margin:12px 12px 56vh; }   /* a lit box stays above the panel */
+  #map .box, #seq .row .ar { scroll-margin:12px 24px 56vh; }   /* a lit box or hop stays above the panel */
 }
 </style>
 </head>
 <body>
+<button class="zoom" type="button" hidden title="Page width: use more of a wide screen"></button>
 <button class="theme" type="button" title="Light or dark" aria-label="Light or dark theme">◐</button>
 <header id="head"></header>
 <div id="bar"></div>
-<div id="stage"><div id="mapwrap"><svg id="map" xmlns="http://www.w3.org/2000/svg" role="group"></svg></div><aside id="panel" aria-live="polite"></aside></div>
+<div id="stage"><div id="mapwrap"><svg id="map" xmlns="http://www.w3.org/2000/svg" role="group"></svg><svg id="seq" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="the trace as a sequence"></svg></div><aside id="panel" aria-live="polite"></aside></div>
 <p id="omitted"></p>
 <main id="below"></main>
 <script type="application/json" id="data">@DATA@</script>
@@ -196,11 +219,12 @@ function drawLabel(r, data, onSelect) {
 L.seamRoutes.forEach(function (r) { if (r.label) labelEls.push(drawLabel(r, { 'data-seam': r.seam, 'aria-label': 'seam ' + r.label.lines.join(' ') }, function () { select({ seam: r.seam }); })); });
 var hopLabelEls = L.hopRoutes.map(function (r) { var g = drawLabel(r, { 'data-hop': r.hop }); g.classList.add('off'); return g; });
 var mapwrap = document.getElementById('mapwrap');
-function fit() { var avail = mapwrap.clientWidth - 2, k = Math.max(Math.min(avail / L.W, 1), Math.min(1, 0.62)); svg.style.width = Math.round(L.W * k) + 'px'; }
-new ResizeObserver(fit).observe(mapwrap); fit();
+var zoom = 1;
+function fit() { var avail = mapwrap.clientWidth - 2, k = Math.max(Math.min(avail / L.W, zoom), 0.62); svg.style.width = Math.round(L.W * k) + 'px'; }
+new ResizeObserver(function () { fit(); if (state.trace && state.seq) drawSeq(); }).observe(mapwrap); fit();
 
 /* ── state ── */
-var state = { sel: null, hover: null, imports: false, trace: null };
+var state = { sel: null, hover: null, imports: false, trace: null, seq: false };
 var hops = function (view) { return (C && C[view]) || []; };
 var seamVisible = function (se, view) { return se.views === 'both' || se.views === view; };
 
@@ -232,12 +256,13 @@ function apply() {
     if (hp.kind === 'local') litBox(hp.from);
     else if (hp.seam) { if (hp.kind === 'call') litSeam(hp.seam, hp.from, hp.to, false); else litSeam(hp.seam, hp.to, hp.from, true); }
     else { var key = view + ':' + state.trace.i; hopEls.concat(hopLabelEls).forEach(function (g) { if (g.dataset.hop === key) { g.classList.remove('off'); g.classList.add('hl'); var p = g.querySelector('.line'); if (p) p.setAttribute('marker-end', 'url(#arr-hl)'); } }); litBox(hp.from); litBox(hp.to); }
-    var focus = boxEls[hp.to] || boxEls[hp.from]; if (focus && focus.scrollIntoView) focus.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    var focus = boxEls[hp.to] || boxEls[hp.from]; if (!state.seq && focus && focus.scrollIntoView) focus.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   } else if (state.sel && state.sel.module) { litModule(state.sel.module); boxEls[state.sel.module].classList.add('sel'); }
   else if (state.sel && state.sel.seam) litSeam(state.sel.seam);
   else if (state.hover) litModule(state.hover);
   svg.classList.toggle('dim', any);
   document.body.classList.toggle('open', !!(state.sel || state.trace));
+  mapwrap.classList.toggle('seq', !!(state.trace && state.seq)); if (state.trace && state.seq) drawSeq();
   bar(); panel();
 }
 
@@ -253,21 +278,125 @@ function bar() {
       [['after', 'After the design'], ['today', 'Today']].forEach(function (v) { var b = h('button', { type: 'button', 'aria-pressed': String(!!state.trace && state.trace.view === v[0]) }, v[1]); b.onclick = function () { startTrace(v[0]); }; seg.append(b); });
       barEl.append(seg);
     }
+    if (state.trace) {
+      var how = h('span', { class: 'seg', role: 'group', 'aria-label': 'How the trace is drawn' });
+      [[false, 'Map'], [true, 'Sequence']].forEach(function (v) { var b = h('button', { type: 'button', 'aria-pressed': String(state.seq === v[0]) }, v[1]); b.onclick = function () { state.seq = v[0]; apply(); }; how.append(b); });
+      barEl.append(how);
+    }
   }
   if (L.importRoutes.length) {
     var lab = h('label', null, '<input type="checkbox"' + (state.imports ? ' checked' : '') + (state.trace ? ' disabled' : '') + '> Show import direction');
     lab.querySelector('input').onchange = function (e) { state.imports = e.target.checked; state.sel = null; apply(); }; barEl.append(lab);
   }
-  barEl.append(h('span', { class: 'hint' }, state.imports ? 'Arrows: who imports whom (specific → general).' : 'Arrows: calls and hand-offs across a seam, labelled with the contract.'));
+  var hint = state.imports ? 'Arrows: who imports whom (specific → general).' : 'Arrows: calls and hand-offs across a seam, labelled with the contract.';
+  if (state.trace && state.seq) hint = 'One row for each hop, top to bottom: + new hop, ~ changed, · same as today. Dashed: no seam, or a contract the document leaves open.';
+  barEl.append(h('span', { class: 'hint' }, hint));
+}
+
+
+/* ── the trace as a sequence ── */
+var seqEl = document.getElementById('seq');
+var SEQ = { gutter: 44, pad: 10, row: 34, minLane: 58, headMax: 150, headLine: 13, headCharW: 6, labelCharW: 6.3 };
+var MARK_SIGN = { new: '+', changed: '~', same: '·' };
+function lane(id, mem) { return mem ? id + '.' + mem : id; }
+// Breaks at spaces and after a slash, so a path such as shop/cart wraps at its slash.
+function wrapWords(t, max) {
+  var out = [], cur = '';
+  t.replace(/\//g, '/ ').split(/\s+/).forEach(function (w) { if (cur && (cur + ' ' + w).length > max) { out.push(cur); cur = w; } else cur = cur ? cur + ' ' + w : w; });
+  if (cur) out.push(cur);
+  return out.map(function (z) { return z.replace(/\/ /g, '/'); });
+}
+function drawSeq() {
+  var view = state.trace.view, list = hops(view), cur = list[state.trace.i], lanes = [];
+  list.forEach(function (hp) { [lane(hp.from, hp.fromMember), lane(hp.to, hp.toMember)].forEach(function (l) { if (lanes.indexOf(l) < 0) lanes.push(l); }); });
+  var col = Math.max(SEQ.minLane, (mapwrap.clientWidth - 2 - SEQ.gutter - SEQ.pad) / lanes.length);
+  var W = Math.round(SEQ.gutter + SEQ.pad + col * lanes.length);
+  var x = function (l) { return SEQ.gutter + SEQ.pad / 2 + col * (lanes.indexOf(l) + 0.5); };
+  var curLanes = [lane(cur.from, cur.fromMember), lane(cur.to, cur.toMember)];
+  // Heads alternate between two rows, so a head may be two lanes wide; a head at an edge narrows to stay in the drawing.
+  var heads = lanes.map(function (l) {
+    var p = l.split('.'), m = mods[p[0]], mem = p[1] && members[p[1]], cx = x(l);
+    var w = Math.min(col * 2 - 8, SEQ.headMax, 2 * (cx - 4), 2 * (W - 2 - cx));
+    var title = (mem ? mem.name : name(p[0])).replace(/^([+~·−]) /, '$1 ');
+    return { id: l, m: m, cx: cx, w: w, lines: wrapWords(title, Math.max(7, Math.floor((w - 8) / SEQ.headCharW))).slice(0, 4), sub: mem ? m.name : null };
+  });
+  var boxH = SEQ.headLine * Math.max.apply(null, heads.map(function (hd) { return hd.lines.length + (hd.sub ? 1 : 0); })) + 12;
+  var top = 10 + 2 * (boxH + 6) + 14, H = top + list.length * SEQ.row + 16;
+  seqEl.innerHTML = ''; seqEl.setAttribute('viewBox', '0 0 ' + W + ' ' + H); seqEl.style.width = W + 'px';
+  var mk = function (id, cls, open) { return s('marker', { id: id, class: cls, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto' }, s('path', { d: open ? 'M1,1 L9,5 L1,9' : 'M0,0 L10,5 L0,10 z' })); };
+  seqEl.append(s('defs', null, mk('sq', ''), mk('sq-hl', 'hl'), mk('sq-r', 'ret', true), mk('sq-r-hl', 'ret hl', true)));
+  heads.forEach(function (hd) { seqEl.append(s('line', { class: 'life', x1: hd.cx, x2: hd.cx, y1: 10 + boxH, y2: H - 8 })); });
+  heads.forEach(function (hd, k) {
+    var y0 = 10 + (k % 2) * (boxH + 6), n = hd.lines.length + (hd.sub ? 1 : 0);
+    var g = s('g', { class: 'head st-' + hd.m.status + (hd.m.undecided ? ' undecided' : '') + (curLanes.indexOf(hd.id) >= 0 ? ' on' : '') });
+    g.append(s('rect', { x: hd.cx - hd.w / 2, y: y0, width: hd.w, height: boxH }));
+    var ty = y0 + 4 + SEQ.headLine + (boxH - 12 - n * SEQ.headLine) / 2;
+    hd.lines.concat(hd.sub ? [hd.sub] : []).forEach(function (ln, i) { var t = s('text', { x: hd.cx, y: ty, class: i === hd.lines.length ? 'sub' : null }); t.textContent = ln; g.append(t); ty += SEQ.headLine; });
+    seqEl.append(g);
+    // A single word longer than the head (a long type name) is squeezed to the head's width.
+    g.querySelectorAll('text').forEach(function (t) { if (t.getComputedTextLength() > hd.w - 6) { t.setAttribute('textLength', hd.w - 6); t.setAttribute('lengthAdjust', 'spacingAndGlyphs'); } });
+  });
+  list.forEach(function (hp, i) {
+    var y = top + i * SEQ.row, ay = y + 20, a = x(lane(hp.from, hp.fromMember)), b = x(lane(hp.to, hp.toMember));
+    var se = hp.seam && seams[hp.seam], dashed = !se || se.contract.kind === 'undecided', on = i === state.trace.i, hl = on ? '-hl' : '';
+    var g = s('g', { class: 'row' + (on ? ' on' : '') + (dashed ? ' dash' : ''), 'data-i': i, tabindex: 0, role: 'button', 'aria-label': 'hop ' + (i + 1) });
+    g.append(s('rect', { class: 'band', x: 0, y: y, width: W, height: SEQ.row }));
+    var num = s('text', { class: 'num', x: 16, y: ay + 4 }); num.textContent = i + 1; g.append(num);
+    if (view === 'after') { var sign = s('text', { class: 'num mk-' + hp.mark, x: 34, y: ay + 4 }); sign.textContent = MARK_SIGN[hp.mark]; g.append(sign); }
+    if (hp.kind === 'local') g.append(s('path', { class: 'ar', d: 'M' + a + ',' + (ay - 6) + ' h22 v12 h-20', 'marker-end': 'url(#sq' + hl + ')' }));
+    else g.append(s('line', { class: 'ar', x1: a, y1: ay, x2: b + (b > a ? -3 : 3), y2: ay, 'marker-end': 'url(#' + (hp.kind === 'return' ? 'sq-r' : 'sq') + hl + ')' }));
+    var lx = hp.kind === 'local' ? a + 28 : Math.min(a, b) + 6, room = Math.floor((W - lx - 6) / SEQ.labelCharW);
+    var text = se ? se.label : hp.action.replace(/`/g, '');
+    if (text.length > room) text = text.slice(0, room - 1) + '…';
+    var lb = s('text', { class: 'lb', x: lx, y: hp.kind === 'local' ? ay + 4 : ay - 5 }); lb.textContent = text; g.append(lb);
+    var go = function () { state.trace.i = i; apply(); };
+    g.addEventListener('click', go);
+    g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    seqEl.append(g);
+  });
+  seqEl.querySelector('.row.on .ar').scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+/* ── code: tabs and highlighting ── */
+var TAB = 4;
+// The line number is an inline block in the same line, so a tab would stop at a column that counts the number too.
+function untab(ln) { var out = ''; for (var i = 0; i < ln.length; i++) { if (ln[i] === '\t') out += ' '.repeat(TAB - out.length % TAB); else out += ln[i]; } return out; }
+var KW = {
+  go: 'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var nil true false iota',
+  ts: 'abstract as async await break case catch class const continue default delete do else enum export extends false finally for from function if implements import in instanceof interface let new null of private protected public readonly return static super switch this throw true try type typeof undefined var void while yield',
+  py: 'and as assert async await break class continue def del elif else except False finally for from global if import in is lambda None nonlocal not or pass raise return True try while with yield',
+  sql: 'select from where join left right inner outer on and or not null is in as insert into values update set delete create table alter add drop index primary key foreign references unique default returning group by order having limit offset case when then else end exists distinct union all begin commit'
+};
+var EXT = { go: 'go', ts: 'ts', tsx: 'ts', js: 'ts', jsx: 'ts', mjs: 'ts', vue: 'ts', py: 'py', sql: 'sql' };
+var KWSET = {}; Object.keys(KW).forEach(function (l) { KWSET[l] = {}; KW[l].split(' ').forEach(function (w) { KWSET[l][w] = 1; }); });
+function langOf(name) { var m = /\.(\w+)(?::[\d-]+)?$/.exec(name || ''); return EXT[m ? m[1] : name] || EXT[name] || null; }
+var COMMENT = { go: '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/', ts: '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/', py: '#[^\\n]*', sql: '--[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/' };
+// Returns one HTML string per line; a token that spans lines (a block comment, a raw string) is closed and reopened at each line end.
+function hlLines(text, lang) {
+  if (!KWSET[lang]) return text.split('\n').map(esc);
+  var re = new RegExp('(' + COMMENT[lang] + ')|("(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`[^`]*`)|(\\b\\d[\\w.]*)|([A-Za-z_$][\\w$]*)(?=\\s*\\()|([A-Za-z_$][\\w$]*)', 'g');
+  var lines = [''], last = 0, m;
+  function put(cls, s) { s.split('\n').forEach(function (part, i) { if (i) lines.push(''); if (part) lines[lines.length - 1] += cls ? '<span class="' + cls + '">' + esc(part) + '</span>' : esc(part); }); }
+  while ((m = re.exec(text))) {
+    put(null, text.slice(last, m.index));
+    var word = m[4] || m[5], kw = word && KWSET[lang][lang === 'sql' ? word.toLowerCase() : word];
+    put(m[1] ? 'c' : m[2] ? 's' : m[3] ? 'n' : kw ? 'k' : m[4] ? 'f' : null, m[0]);
+    last = re.lastIndex;
+  }
+  put(null, text.slice(last));
+  return lines;
+}
+function codeBlock(text, lang, start) {
+  return '<pre class="code">' + hlLines(text.split('\n').map(untab).join('\n'), lang).map(function (ln, i) { return (start ? '<span class="ln">' + (start + i) + '</span>' : '') + ln; }).join('\n') + '</pre>';
 }
 
 /* ── side panel ── */
 var panelEl = document.getElementById('panel');
 function closeBtn() { return '<button class="close" type="button" aria-label="Close" data-act="close">×</button>'; }
 function contract(c) {
-  if (c.kind === 'real') return '<span class="badge">real · at ' + short(M.code.sha) + '</span>' + c.slices.map(function (sl) { var q = D.quotes[sl]; return '<div class="at">' + esc(sl) + '</div><pre class="code">' + q.text.split('\n').map(function (ln, i) { return '<span class="ln">' + (q.start + i) + '</span>' + esc(ln); }).join('\n') + '</pre>'; }).join('');
+  if (c.kind === 'real') return '<span class="badge">real · at ' + short(M.code.sha) + '</span>' + c.slices.map(function (sl) { var q = D.quotes[sl]; return '<div class="at">' + esc(sl) + '</div>' + codeBlock(q.text, langOf(sl), q.start); }).join('');
   if (c.kind === 'undecided') return '<span class="badge undecided">not decided by the document</span><p>Purpose: ' + md(c.purpose) + '</p>';
-  return '<span class="badge">' + (c.kind === 'proposed' ? 'proposed by the document' : 'sketch: implied by the document, not written in it') + '</span><pre class="code">' + esc(c.code) + '</pre>';
+  return '<span class="badge">' + (c.kind === 'proposed' ? 'proposed by the document' : 'sketch: implied by the document, not written in it') + '</span>' + codeBlock(c.code, langOf(c.lang), 0);
 }
 function seamLink(se) { return '<a data-seam="' + esc(se.id) + '">' + esc(se.label) + '</a> <span class="at">' + se.from.map(name).map(esc).join(', ') + ' → ' + se.to.map(name).map(esc).join(', ') + (se.views !== 'both' ? ' · ' + (se.views === 'after' ? 'after the design only' : 'today only') : '') + '</span>'; }
 function panel() {
@@ -313,10 +442,27 @@ function panel() {
     html += '<p class="at">Keyboard: Tab to a box or an arrow label, then Enter. Escape returns here.</p>';
   }
   panelEl.innerHTML = html;
+  fitPanel();
 }
+var stageEl = document.getElementById('stage'), phone = matchMedia('(max-width: 760px)'), wide = false;
+var PANEL_MAX_SHARE = 0.6;   // the map keeps at least 40% of the stage
+// Offer Widen only when a code block in the panel scrolls sideways and the stage has room to give.
+function fitPanel() {
+  stageEl.style.removeProperty('--panel-w');
+  var old = panelEl.querySelector('.widen'); if (old) old.remove();
+  if (phone.matches) return;
+  var over = 0; panelEl.querySelectorAll('pre.code').forEach(function (p) { over = Math.max(over, p.scrollWidth - p.clientWidth); });
+  var narrow = panelEl.offsetWidth, cap = Math.floor(stageEl.clientWidth * PANEL_MAX_SHARE);
+  if (!over || cap <= narrow) return;
+  if (wide) stageEl.style.setProperty('--panel-w', Math.min(cap, narrow + over + 2) + 'px');
+  var b = h('button', { type: 'button', class: 'widen', 'data-act': 'widen', 'aria-pressed': String(wide), title: wide ? 'Give the map its width back' : 'Widen the panel so the code needs less sideways scrolling' }, wide ? 'Narrow ⇥' : '⇤ Widen');
+  var close = panelEl.querySelector('.close'); if (close) close.after(b); else panelEl.prepend(b);
+}
+addEventListener('resize', fitPanel);
 panelEl.addEventListener('click', function (e) {
   var t = e.target.closest('[data-act],[data-seam],[data-dec]'); if (!t) return;
   if (t.dataset.act === 'close') select(null);
+  else if (t.dataset.act === 'widen') { wide = !wide; fitPanel(); }
   else if (t.dataset.act === 'prev') step(-1);
   else if (t.dataset.act === 'next') step(1);
   else if (t.dataset.seam) select({ seam: t.dataset.seam });
@@ -328,6 +474,18 @@ document.addEventListener('keydown', function (e) {
   else if (state.trace && (e.key === 'ArrowLeft' || e.key === 'ArrowUp')) { e.preventDefault(); step(-1); }
   else if (e.key === 'Escape') { state.trace = null; state.sel = null; apply(); }
 });
+/* ── page width ── */
+// Each step widens the page; the map and the panel share the added width evenly, and the map may scale up to the step's factor.
+var ZOOM_STEPS = [1, 1.25, 1.5, 1.75, 2], DEFAULT_ZOOM = 1.5;
+var PAGE_W = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--page-w'));
+var zoomBtn = document.querySelector('button.zoom');
+function zoomSteps() { return ZOOM_STEPS.filter(function (f) { return f === 1 || PAGE_W * f <= innerWidth; }); }
+function showZoom() { zoomBtn.hidden = zoomSteps().length < 2; zoomBtn.textContent = '↔ ' + Math.round(zoom * 100) + '%'; }
+function setZoom(f) { zoom = f; document.documentElement.style.setProperty('--zoom', f); showZoom(); fitPanel(); }
+zoomBtn.onclick = function () { var st = zoomSteps(); setZoom(st[st.indexOf(zoom) + 1] || 1); };
+// A step wider than the window would squeeze the map, so a smaller window drops to the widest step that still fits.
+addEventListener('resize', function () { var st = zoomSteps(); if (st.indexOf(zoom) < 0) setZoom(st[st.length - 1]); else showZoom(); });
+setZoom(zoomSteps().filter(function (f) { return f <= DEFAULT_ZOOM; }).pop());
 document.querySelector('button.theme').onclick = function () { var r = document.documentElement, d = r.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); r.dataset.theme = d === 'dark' ? 'light' : 'dark'; };
 
 /* ── below the map ── */
