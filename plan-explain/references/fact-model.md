@@ -10,6 +10,9 @@ folder (a package), and then without lines.
 A **source** is a string that names the section of the design document that says it: a heading, or a heading and an
 item (`"Decisions · D3"`). For a fact that comes from a linked file, prefix the file name (`"spec.md · Scope"`).
 
+Ids are unique across groups, modules, members, seams and decisions. No text in the model, and no line that a real
+contract quotes, may hold a secret (an API key, a token, a private key, a password); the check blocks it.
+
 Leave out an optional field when the document says nothing for it. Text fields hold plain sentences. Backticks mark code (`Cart.Total`, `cart.go:5-9`); the page shows them as code.
 
 ## Top level
@@ -61,7 +64,7 @@ Leave out an optional field when the document says nothing for it. Text fields h
   Import arrows need it on both ends.
 - `undecided`: true when the document names the module but does not place it (no package, no path). The box is
   dashed and labelled "not decided by the document".
-- `members`: siblings that change the same way share one box; `name` then carries the count ("9 hunters").
+- `members`: the siblings that share the box; `name` then carries the count ("9 hunters").
   Member ids share the id space of modules; a hop names a member with `fromMember` or `toMember`.
 - `does` (required), `owns`, `mayImport`: the answers to *What does it do? What does it own? What may it import?*,
   1–3 sentences each. `mayImport` holds a rule ("only the port, never the adapter"); it stays text, never an arrow.
@@ -110,9 +113,10 @@ Leave out an optional field when the document says nothing for it. Text fields h
 }
 ```
 
-Leave `case` out when neither the document nor a test at the frozen commit gives a worked example. Give `today` only
-when the path at the frozen commit differs from the designed one (a removed, replaced or bypassed module on the path);
-the page then gets an "After the design | Today" switch. `input` is 1–3 sentences with real values.
+`source`, `input` and at least one `after` hop are required. `input` is 1–3 sentences with real values. Give `today`
+only when the path at the frozen commit differs from the designed one (a removed, replaced or bypassed module on the
+path); the page then gets an "After the design | Today" switch. A design that adds a flow beside an unchanged one has
+no `today`.
 
 ```json
 { "from": "cart", "to": "price", "seam": "cart-price", "kind": "call",
@@ -129,7 +133,7 @@ the page then gets an "After the design | Today" switch. `input` is 1–3 senten
 - `value` (required): the value at this hop. `valueSource`: where it comes from, when that is not the document, as free
   text (a location, or a file and its section).
 - `why` (required): *Why this module and not its neighbour?* 1–3 sentences.
-- `mark`: `new`, `changed`, or `same` (same as today).
+- `mark` (required): `new`, `changed`, or `same` (same as today).
 
 ## Below the map
 
@@ -157,7 +161,7 @@ the page then gets an "After the design | Today" switch. `input` is 1–3 senten
 }
 ```
 
-Facts only, no advice. `claim` is what the document states, or a fact its design takes for granted ("the cart gets
+`claim` is what the document states, or a fact its design takes for granted ("the cart gets
 the prices from `price.Sum`"). `docAt` is where the document makes it or relies on it. `note`, on any item, says
 what the code shows ("true, but `Gate` is at line 74, not 58"). A defect inside the document alone (a typo, a wrong heading) is not an item; a file that the document links but the
 code repository lacks at the commit is one (`ls-tree` evidence, `found: false`). Evidence is exactly one of:
@@ -178,22 +182,3 @@ code repository lacks at the commit is one (`ls-tree` evidence, `found: false`).
 All optional. `gapX` and `gapY` widen the space between cells; `nodeW` fixes the box width; `labelPair` puts a
 seam's label on the route of its n-th (from, to) pair, counted from 0 over `from × to` in order. Use them to fix overlaps
 that the screenshots show. Moving a module to another cell is the other fix.
-
-## What the check script enforces
-
-Errors (they block the render):
-
-- Ids are unique across groups, modules, members, seams and decisions. Every reference names an existing id.
-- Every module has a valid status, a name, `does`, an existing group and a free cell; no module sits inside another
-  group's frame.
-- Every location exists at the frozen commit, with its lines inside the file. Real contracts, import `at` and `at`
-  evidence need lines.
-- Every search runs again and gives the stated result; a search that fails to run is an error.
-- A `reason` only on an unverifiable item, and every unverifiable item has one.
-- Every import joins two modules with known, different packages, and has `at` or `source`.
-- Every hop has a value, a why and a mark, and follows the hop rules above.
-- A case has a source, an input and at least one hop after the design.
-- No text in the model, and no line a real contract quotes, matches a secret pattern.
-
-Warnings (they go to the hand-over): a summary over 40 words; an answer (`does`, `owns`, `mayImport`, `crosses`,
-`mustNotCross`, `why`) over 3 sentences, or a sentence over 25 words; more than 14 boxes.

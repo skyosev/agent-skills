@@ -1,6 +1,6 @@
 ---
 name: plan-explain
-description: Explain a brainstorm, spec or implementation plan as one interactive HTML page — a map of the modules it adds and changes, the seams between them and what crosses each one, one real case traced across the map, and the document's claims checked against the code at a frozen commit. Use when the user types /plan-explain.
+description: Explain a brainstorm, spec or plan as one interactive page — a module map, its seams, one traced case, and the document's claims checked against the code.
 disable-model-invocation: true
 ---
 
@@ -9,12 +9,12 @@ disable-model-invocation: true
 Explain this design document: $ARGUMENTS (a path to a `brainstorm.md`, a `spec.md`, a plan index `00.plan.md` or a one-task
 plan `01.<name>.md`, then optionally `at <ref>`).
 
-The page is for the person who approves the design: they know the codebase and did not write the document. It shows
-the structure the design proposes against the code it will change. It explains; it does not review: no advice, no
-remarks on the design. A gap in the design stays a gap on the page, drawn dashed.
+The page is for **the approver**: the person who approves the design, who knows the codebase and did not write the
+document. It shows the structure the design proposes against the code it will change. It explains; it does not review:
+no advice, no remarks on the design. A gap in the design stays a gap on the page, drawn dashed.
 
-You do not write the page. A sub-agent reads the document and the code and writes a fact model (JSON). Scripts in this
-skill check the model against the code and draw the page from it.
+A sub-agent reads the document and the code and writes a fact model (JSON). Scripts in this skill check the model
+against the code and draw the page from it.
 
 ## Needs
 
@@ -32,7 +32,7 @@ If the document path does not exist, stop and ask.
 2. The document is in no repository: the repository the document names, if it is on this machine.
 3. Else stop and ask.
 
-One repository per run. A claim about another repository is "not verifiable (another repository)".
+One repository per run.
 
 **The commit** is the first that applies:
 
@@ -47,8 +47,8 @@ One repository per run. A claim about another repository is "not verifiable (ano
    `main` or `master`. Write the fallback in `code.note` of the model ("The remote did not answer; the code is the
    cached `origin/HEAD`."). With none of these, stop and ask for a ref.
 
-Never guess the commit from the document's date. With case 1 or 2, also find the tip of case 3 (`TIP`): the renderer
-lists the cited files that changed between the frozen commit and the tip.
+With case 1 or 2, also find the tip of case 3 (`TIP`): the renderer lists the cited files that changed between the
+frozen commit and the tip.
 
 Tell the user the repository, the full commit, and why that commit, in one line.
 
@@ -67,15 +67,13 @@ The reading costs about 150k tokens; the sub-agent keeps them out of this sessio
 node $S/scripts/check.mjs $D/model.json
 ```
 
-- Fix each error with the sub-agent, or by reading the cited lines yourself (`git -C $REPO show $SHA:<path> | sed -n 'a,bp'`).
-  Never delete a fact to pass: correct it, or move it to unverifiable with the reason. If errors remain after the
-  fixes, render nothing and report the errors.
+- Before you fix an error, read its rule in `$S/references/fact-model.md`. Fix it with the sub-agent, or by reading
+  the cited lines yourself (`git -C $REPO show $SHA:<path> | sed -n 'a,bp'`). Never delete a fact to pass: correct it,
+  or move it to unverifiable with the reason. If errors remain after the fixes, render nothing and report the errors.
 - Keep each warning for the hand-over.
 - Then read every line that the "Checked against the code" list and the real contracts cite. Each item must say what
   its lines show: a citation can point at lines that exist and hold something else. Correct the model where it does
   not, and run the check again. The check script already ran each search again.
-
-The fields and the rules are in `$S/references/fact-model.md`.
 
 ## 4. Render
 
@@ -92,8 +90,7 @@ The file name is the document's name with `.explain.html`: `brainstorm.md` gives
 node $S/scripts/render.mjs $D/model.json -o $PAGE
 ```
 
-The renderer runs the check again, copies every real contract from git, and prints the files whose text is now on the
-page. Keep that output for the hand-over.
+Keep the renderer's output, the list of files whose text is now on the page, for the hand-over.
 
 ## 5. Look
 
@@ -112,7 +109,7 @@ agent-browser click '#map .lbl'       # a seam, when the map has one
 agent-browser screenshot $D/phone-seam.png
 agent-browser press Escape
 agent-browser click '#bar button'     # with a case: Trace the case
-agent-browser press ArrowRight        # step through every hop
+agent-browser press ArrowRight        # until the last hop
 agent-browser screenshot $D/phone-hop.png
 agent-browser close
 ```
@@ -120,7 +117,7 @@ agent-browser close
 Open each image. Check that no arrow crosses a label, that labels and boxes do not overlap, and at 390 that the active
 hop's value and the Prev and Next buttons are in view. Without a case, check that the panel says the document gives no
 worked example. Fix an overlap through the model: move a module to another cell, or set a layout hint
-(`fact-model.md`, "Layout hints"). Then check, render and look again.
+(`fact-model.md`, "Layout hints"). Then check, render and look again, until the images show no overlap.
 
 If `agent-browser` is not on `PATH`, skip the screenshots and say so. Then search the page for outside references
 instead of recording requests: `grep -nE '(src|href)=|url\([^#]|@import|fetch\(' $PAGE`. The SVG namespace string is not a
@@ -140,7 +137,7 @@ request, and a match inside the model's data (`<script type="application/json">`
 
 End with an offer to publish the page. Offer only a tool that creates an artifact that only the user can see until
 they share it: in Claude Code the built-in `Artifact` tool, elsewhere the publish tool of the `claude-artifacts` server.
-Never offer a tool that makes a public link. The offer says that only the user can see the artifact until they share
-it, and names what goes online: the design documents whose text the page carries (decisions, case values, ticket ids)
-and the code files it quotes, from the renderer's output. On a yes, render again with `--artifact` and publish
+The offer says that only the user can see the artifact until they share it, and names what goes online: the design
+documents whose text the page carries (decisions, case values, ticket ids) and the code files it quotes, from the
+renderer's output. On a yes, render again with `--artifact` and publish
 `<page>.artifact.html`. Do not commit the page.

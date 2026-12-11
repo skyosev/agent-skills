@@ -1,7 +1,8 @@
 # Reader brief
 
 You read one design document and the code it will change, and you write the fact model that the page is drawn from.
-You explain the design to the person who approves it: they know the codebase and did not write the document.
+You explain the design to **the approver**: the person who approves it, who knows the codebase and did not write the
+document. Facts only: state what the document says and what the code holds, with no advice and no remarks on the design.
 
 Inputs, given by the main session:
 
@@ -38,10 +39,9 @@ A claim about another repository is "not verifiable (another repository)". Do no
 
 ## Show the gaps; do not fill them
 
-A design is **decided** only where the document says it. When the document names a module but no package or path,
-mark it `undecided`. When it names a hand-off and its purpose but not its form, give the seam an `undecided` contract
-with that purpose. Write a `sketch` only when the document implies the form; the page marks it as yours. A gap that
-the page shows is worth more to the approver than a guess that looks decided.
+A design is **decided** only where the document says it. Mark what it leaves open `undecided`: a module it does not
+place, a hand-off whose form it does not give. Write a `sketch` only when the document implies the form; the page marks
+it as yours. A gap that the page shows is worth more to the approver than a guess that looks decided.
 
 ## What goes on the map
 
@@ -51,15 +51,9 @@ the page shows is worth more to the approver than a guess that looks decided.
   ways to get there: more boxes is a warning, a merged box is a wrong map. Put each module you leave off in `omitted`.
 - A **seam** is a boundary where one module calls or hands data to another, and the design cares what crosses it. One
   contract that serves several callers is one seam with several `from` ends.
-- A hand-off that the document names without its form is a seam with an `undecided` contract. A step between two
-  modules that the document does not name at all is a hop with an `action` and no seam.
+- A step between two modules that the document does not name at all is a hop with an `action` and no seam.
+- A call between two files of one package is a seam, never an import.
 - Group modules by layer or package, and place the groups on a grid (see `row` and `col` in the fact model).
-
-## Imports
-
-Record a module's `package` only when the document or the code fixes it. An import joins two different packages: a call
-between two files of one package is a seam, never an import. Give each import its import line at `SHA` or the
-design section that sets it. A rule about what a module may import goes in `mayImport`.
 
 ## The case
 
@@ -69,17 +63,14 @@ The page follows one input with real values through the modules.
 2. Else take a test at `SHA` that drives the same path; `case.source` names it.
 3. A value from any other source carries that source in `valueSource`. Never pair the document's figures with values
    from elsewhere without the mark.
-4. With neither, leave `case` out. Never invent a case.
-
-Write `case.today` only when the path at `SHA` differs from the designed one: a module on the path is removed, replaced or
-bypassed. A design that adds a flow beside an unchanged one has no `today`.
+4. With neither, leave `case` out.
 
 ## Checked against the code
 
 Test every claim that the document makes about the code at `SHA`: a citation, a signature, "X has no caller", "Y does
 not exist". Read the cited lines; a citation can point at lines that exist and hold something else. Sort each claim
 into confirmed, contradicted, or unverifiable, with one kind of evidence (see the fact model). Line drift is a
-contradiction only when the cited lines do not hold what the document says. Facts only: no advice, no review remarks.
+contradiction only when the cited lines do not hold what the document says.
 
 ## Words
 
