@@ -118,7 +118,7 @@ GO_FILES=$(cat <run>/go.txt); [ -n "$GO_FILES" ] || exit 1   # STOP: empty resto
 # ---- Diff mode: added lines only ----
 MB=$(cat <run>/mb); [ -n "$MB" ] || exit 1                     # STOP: empty restore
 # Patterns are anchored right after the leading +; start with .* to match anywhere on the line.
-D() { git diff -U0 "$MB" -- $GO_FILES | rg "^\+\+\+ |^@@|^\+($1)"; }
+D() { git -c core.quotePath=false diff -U0 "$MB" -- $GO_FILES | rg "^\+\+\+ |^@@|^\+($1)"; }
 
 D '\s*//'                                                      # comments and godoc (classify manually)
 D '.*\b(TODO|FIXME|XXX)\b'                                     # placeholder markers

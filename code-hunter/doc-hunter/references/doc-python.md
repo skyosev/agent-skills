@@ -87,15 +87,15 @@ is unresolved: no finding. A date is compared with today's date.
 
 ## Diff mode — removed symbols
 
-Declaration pattern, applied to the removed lines of `git diff -U0 "$MB"` (`references/diff-mode.md`) and, without the
-leading `-`, to each deleted `.py` path at the merge base: `^-\s*(async\s+)?(def|class)\s+(\w+)`. A method's identity is
-`Class.method`. A declaration's unit is its module.
+Declaration pattern, applied to the removed lines of `git -c core.quotePath=false diff -U0 "$MB"`
+(`references/diff-mode.md`) and, without the leading `-`, to each deleted `.py` path at the merge base:
+`^-\s*(async\s+)?(def|class)\s+(\w+)`. A method's identity is `Class.method`. A declaration's unit is its module.
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" || exit 1
 MB=$(cat <run>/mb); [ -n "$MB" ] || exit 1                          # STOP: empty restore
 PY_FILES=$(cat <run>/python.txt 2>/dev/null)                        # none in a deletions-only run
-[ -z "$PY_FILES" ] || git diff -U0 "$MB" -- $PY_FILES | rg '^\+\+\+ |^-\s*(async\s+)?(def|class)\s+(\w+)'
+[ -z "$PY_FILES" ] || git -c core.quotePath=false diff -U0 "$MB" -- $PY_FILES | rg '^\+\+\+ |^-\s*(async\s+)?(def|class)\s+(\w+)'
 git show "$MB:<deleted path>" | rg -n '^\s*(async\s+)?(def|class)\s+(\w+)'   # once per deleted .py path
 
 # References to one removed name in the repository's Python comments and docstrings. NAME is the name, or

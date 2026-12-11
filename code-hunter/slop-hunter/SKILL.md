@@ -274,7 +274,8 @@ impact.
    one reader read every file.
 
    **Record provenance.** Capture `git rev-parse --short HEAD` and whether the working tree is dirty
-   (`git status --porcelain -- $SCOPE`); both go in the report's Scope section, with `$BASE` and `$MB` in diff mode.
+   (`git -c core.quotePath=false status --porcelain -- $SCOPE`); both go in the report's Scope section, with `$BASE`
+   and `$MB` in diff mode.
    On a dirty tree, line numbers match no commit — state that findings must be re-located by symbol name.
 
    The raw manifest is **immutable** and language-independent: on a mixed scope it stays whole, so every hunter in a
@@ -345,9 +346,9 @@ Scans *nominate*; Phase 3 judges each candidate in the working tree.
 For each loaded reference, run its Phase 2 scan block against that language's eligible list. `$LANG_FILES` below
 stands for `$GO_FILES`, `$PY_FILES`, or `$TS_FILES`.
 
-- **Diff mode** nominates from added lines: `git diff -U0 "$MB" -- $LANG_FILES`, keeping the `+++` file headers and
-  `@@` hunk headers so every candidate has a file and a working-tree line. Untracked files have no diff — scan them
-  whole with the whole-file commands, restricted to the untracked subset
+- **Diff mode** nominates from added lines: `git -c core.quotePath=false diff -U0 "$MB" -- $LANG_FILES`, keeping the
+  `+++` file headers and `@@` hunk headers so every candidate has a file and a working-tree line. Untracked files have
+  no diff — scan them whole with the whole-file commands, restricted to the untracked subset
   (`git -c core.quotePath=false ls-files --others --exclude-standard -- $LANG_FILES`).
 - **Path and codebase mode** scan the whole eligible file.
 

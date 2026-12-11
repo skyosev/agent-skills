@@ -30,7 +30,7 @@ Before the run, in its own call:
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" || exit 1
-S=before; git status --porcelain --untracked-files=all > <run>/status-$S.txt || exit 1
+S=before; git -c core.quotePath=false status --porcelain --untracked-files=all > <run>/status-$S.txt || exit 1
 cut -c4- <run>/status-$S.txt | while read -r f; do [ -f "$f" ] && echo "$(git hash-object -- "$f") $f"; done > <run>/hash-$S.txt
 ```
 

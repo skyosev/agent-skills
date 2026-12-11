@@ -99,7 +99,7 @@ TS_FILES=$(cat <run>/typescript.txt); [ -n "$TS_FILES" ] || exit 1   # STOP: emp
 # ---- Diff mode: added lines only ----
 MB=$(cat <run>/mb); [ -n "$MB" ] || exit 1                     # STOP: empty restore
 # Patterns are anchored right after the leading +; start with .* to match anywhere on the line.
-D() { git diff -U0 "$MB" -- $TS_FILES | rg "^\+\+\+ |^@@|^\+($1)"; }
+D() { git -c core.quotePath=false diff -U0 "$MB" -- $TS_FILES | rg "^\+\+\+ |^@@|^\+($1)"; }
 
 D '\s*(//|/?\*)'                                             # comments and JSDoc (classify manually)
 D '.*(@param|@returns?|@description)'                            # JSDoc tags

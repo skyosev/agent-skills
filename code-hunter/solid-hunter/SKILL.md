@@ -360,8 +360,8 @@ every handler touches is High impact at Medium severity.
    one reader read every file.
 
    **Record provenance.** Capture `git rev-parse --short HEAD` and whether the working tree is dirty
-   (`git status --porcelain -- $SCOPE`); both go in the report's Scope section. On a dirty tree, line numbers match no
-   commit — state that findings must be re-located by symbol name.
+   (`git -c core.quotePath=false status --porcelain -- $SCOPE`); both go in the report's Scope section. On a dirty tree,
+   line numbers match no commit — state that findings must be re-located by symbol name.
 
    The raw manifest is **immutable** and language-independent: on a mixed scope it stays whole, so every hunter in a
    party audits the same surface.
@@ -451,10 +451,11 @@ Project-wide, across the context surface (Phase 1 step 4, Two surfaces). For eac
 - **Abstractions**: every implementor, every production consumer, every test double, and for each consumer the subset
   of members it calls.
 - **Discriminants**: every dispatch site, and the history test (or the diff under review) — did a variant addition
-  touch two or more of them? `git log -S'<token>' --name-only --format='%h %ad %s' --date=short -- .`, where
-  `<token>` is the variant as written at the dispatch sites: the enum member or constant name, or the literal without
-  its quotes (so single- and double-quoted code both match). Pickaxe lists, per commit, only the files where that
-  token's count changed; compare them with the dispatch-site list.
+  touch two or more of them?
+  `git -c core.quotePath=false log -S'<token>' --name-only --format='%h %ad %s' --date=short -- .`, where `<token>` is
+  the variant as written at the dispatch sites: the enum member or constant name, or the literal without its quotes (so
+  single- and double-quoted code both match). Pickaxe lists, per commit, only the files where that token's count
+  changed; compare them with the dispatch-site list.
 - **Units**: every collaborator the unit stores, where each one is created, and which composition root (if any) builds
   it.
 - **Actors**: who asks for changes to each member — inferred from the member's concern (persistence, transport,

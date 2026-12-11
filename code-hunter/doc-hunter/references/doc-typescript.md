@@ -100,16 +100,16 @@ delegated.
 
 ## Diff mode — removed symbols
 
-Declaration pattern, applied to the removed lines of `git diff -U0 "$MB"` (`references/diff-mode.md`) and, without the
-leading `-`, to each deleted `.ts` path at the merge base:
-`^-.*\b(function|class|interface|type|enum|const|let)\s+(\w+)`. A method's identity is `Class.method`. A
-declaration's unit is its file.
+Declaration pattern, applied to the removed lines of `git -c core.quotePath=false diff -U0 "$MB"`
+(`references/diff-mode.md`) and, without the leading `-`, to each deleted `.ts` path at the merge base:
+`^-.*\b(function|class|interface|type|enum|const|let)\s+(\w+)`. A method's identity is `Class.method`. A declaration's
+unit is its file.
 
 ```bash
 cd "$(git rev-parse --show-toplevel)" || exit 1
 MB=$(cat <run>/mb); [ -n "$MB" ] || exit 1                          # STOP: empty restore
 TS_FILES=$(cat <run>/typescript.txt 2>/dev/null)                    # none in a deletions-only run
-[ -z "$TS_FILES" ] || git diff -U0 "$MB" -- $TS_FILES | rg '^\+\+\+ |^-.*\b(function|class|interface|type|enum|const|let)\s+(\w+)'
+[ -z "$TS_FILES" ] || git -c core.quotePath=false diff -U0 "$MB" -- $TS_FILES | rg '^\+\+\+ |^-.*\b(function|class|interface|type|enum|const|let)\s+(\w+)'
 git show "$MB:<deleted path>" | rg -n '\b(function|class|interface|type|enum|const|let)\s+(\w+)'   # once per deleted path
 
 # References to one removed name in the repository's TypeScript comments: @see, a backtick span. NAME is the name,

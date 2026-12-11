@@ -518,8 +518,8 @@ Tests (Weakened in diff), at `<path> (deleted)`.
    one reader read every file.
 
    **Record provenance.** Capture `git rev-parse --short HEAD` and whether the working tree is dirty
-   (`git status --porcelain -- $SCOPE`); both go in the report's Scope section. On a dirty tree, line numbers match no
-   commit — state that findings must be re-located by symbol name.
+   (`git -c core.quotePath=false status --porcelain -- $SCOPE`); both go in the report's Scope section. On a dirty tree,
+   line numbers match no commit — state that findings must be re-located by symbol name.
 
    The raw manifest is **immutable** and language-independent: on a mixed scope it stays whole, so every hunter in a
    party audits the same surface.
@@ -647,8 +647,8 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 MB=$(cat <run>/mb); [ -n "$MB" ] || exit 1                          # STOP: empty restore
 TESTS=$(cat <run>/*-tests.txt 2>/dev/null | grep -vx /dev/null)     # none in a deletions-only run
 PROD=$(cat <run>/*-prod.txt 2>/dev/null | grep -vx /dev/null)
-[ -z "$TESTS" ] || git diff -U0 "$MB" -- $TESTS                     # removed assertions, added skips
-[ -z "$PROD" ] || git diff -U0 "$MB" -- $PROD                       # changed production behavior
+[ -z "$TESTS" ] || git -c core.quotePath=false diff -U0 "$MB" -- $TESTS   # removed assertions, added skips
+[ -z "$PROD" ] || git -c core.quotePath=false diff -U0 "$MB" -- $PROD     # changed production behavior
 git show "$MB:<deleted test path>"                                  # once per deleted test path
 ```
 

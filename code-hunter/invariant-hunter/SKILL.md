@@ -303,8 +303,8 @@ impact at Medium severity.
    one reader read every file.
 
    **Record provenance.** Capture `git rev-parse --short HEAD` and whether the working tree is dirty
-   (`git status --porcelain -- $SCOPE`); both go in the report's Scope section. On a dirty tree, line numbers match no
-   commit — state that findings must be re-located by symbol name.
+   (`git -c core.quotePath=false status --porcelain -- $SCOPE`); both go in the report's Scope section. On a dirty tree,
+   line numbers match no commit — state that findings must be re-located by symbol name.
 
    The raw manifest is **immutable** and language-independent: on a mixed scope it stays whole, so every hunter in a
    party audits the same surface.

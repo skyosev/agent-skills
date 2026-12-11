@@ -10,7 +10,7 @@ SCOPE=$(cat <run>/scope.txt); [ -n "$SCOPE" ] || exit 1             # STOP: empt
 COMMITS=$(git log --pretty=format:'%h' -200 -- $SCOPE) || exit 1     # STOP: git log failed
 for c in $COMMITS; do
   # 2. Keep hash, subject, and the commit's FULL file list — evidence must survive to the report.
-  git show --pretty=format:'@@@ %h %s' --name-only "$c" || exit 1    # STOP: git show failed
+  git -c core.quotePath=false show --pretty=format:'@@@ %h %s' --name-only "$c" || exit 1 # STOP: git show failed
 done > <run>/commits.txt
 
 # 3. Count area PAIRS, not whole sets, so partially overlapping commits still co-occur. Commits touching BULK or

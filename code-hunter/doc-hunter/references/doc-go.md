@@ -104,8 +104,8 @@ unresolved: no finding. A date is compared with today's date.
 
 ## Diff mode — removed symbols
 
-Declaration patterns, applied to the removed lines of `git diff -U0 "$MB"` (`references/diff-mode.md`) and, without the
-leading `-`, to each deleted `.go` path at the merge base:
+Declaration patterns, applied to the removed lines of `git -c core.quotePath=false diff -U0 "$MB"`
+(`references/diff-mode.md`) and, without the leading `-`, to each deleted `.go` path at the merge base:
 
 - `^-func (\([^)]*\) )?(\w+)` — functions and methods; a method's identity is `Type.Method`. A declaration's unit is
   its directory (the package).
@@ -117,7 +117,7 @@ leading `-`, to each deleted `.go` path at the merge base:
 cd "$(git rev-parse --show-toplevel)" || exit 1
 MB=$(cat <run>/mb); [ -n "$MB" ] || exit 1                          # STOP: empty restore
 GO_FILES=$(cat <run>/go.txt 2>/dev/null)                            # none in a deletions-only run
-[ -z "$GO_FILES" ] || git diff -U0 "$MB" -- $GO_FILES | rg '^\+\+\+ |^-func (\([^)]*\) )?(\w+)|^-type (\w+)|^-(const|var) (\w+)|^-\s*(\w+)\s*='
+[ -z "$GO_FILES" ] || git -c core.quotePath=false diff -U0 "$MB" -- $GO_FILES | rg '^\+\+\+ |^-func (\([^)]*\) )?(\w+)|^-type (\w+)|^-(const|var) (\w+)|^-\s*(\w+)\s*='
 git show "$MB:<deleted path>" | rg -n '^func (\([^)]*\) )?(\w+)|^type (\w+)|^(const|var) (\w+)|^\s*(\w+)\s*='   # once per deleted .go path
 
 # References to one removed name in the repository's Go comments. NAME is the name, or Type\.Method for a method.

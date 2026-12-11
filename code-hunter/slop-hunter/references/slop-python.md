@@ -88,7 +88,7 @@ PY_FILES=$(cat <run>/python.txt); [ -n "$PY_FILES" ] || exit 1   # STOP: empty r
 # ---- Diff mode: added lines only ----
 MB=$(cat <run>/mb); [ -n "$MB" ] || exit 1                     # STOP: empty restore
 # Patterns are anchored right after the leading +; start with .* to match anywhere on the line.
-D() { git diff -U0 "$MB" -- $PY_FILES | rg "^\+\+\+ |^@@|^\+($1)"; }
+D() { git -c core.quotePath=false diff -U0 "$MB" -- $PY_FILES | rg "^\+\+\+ |^@@|^\+($1)"; }
 
 D '\s*#'                                                       # comments (classify manually)
 D '.*("""|:param |:returns?:|Args:|Returns:)'                    # docstrings and tags

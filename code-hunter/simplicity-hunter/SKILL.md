@@ -379,8 +379,8 @@ that file and follow it. Otherwise **Context budget.** applies as written, and t
    one reader read every file.
 
    **Record provenance.** Capture `git rev-parse --short HEAD` and whether the working tree is dirty
-   (`git status --porcelain -- $SCOPE`); both go in the report's Scope section. On a dirty tree, line numbers match no
-   commit — state that findings must be re-located by symbol name.
+   (`git -c core.quotePath=false status --porcelain -- $SCOPE`); both go in the report's Scope section. On a dirty tree,
+   line numbers match no commit — state that findings must be re-located by symbol name.
 
    The raw manifest is **immutable** and language-independent: on a mixed scope it stays whole, so every hunter in a
    party audits the same surface.
@@ -458,11 +458,12 @@ enclosing function: one function is one candidate. Judge each finding under the 
 including language-only categories the reference appends.
 
 **Diff scope: list what the diff adds.** The scans nominate few categories, and a diff is short enough to list in
-full. For each loaded language, read `git diff -U0 "$(cat <run>/mb)" -- $(cat <run>/<lang>.txt)`; an untracked file
-is added whole. List each unit that the diff adds: a function, a parameter or an option, a branch on a flag, a
-wrapper, a class or an interface, and a dependency in a manifest that `<run>/scope.txt` holds. Each added unit is a
-candidate for the category that owns it. A unit that the diff removes at one place and adds unchanged at another was
-moved, not added.
+full. For each loaded language, read
+`git -c core.quotePath=false diff -U0 "$(cat <run>/mb)" -- $(cat <run>/<lang>.txt)`; an untracked file is added whole.
+List each unit that the diff adds: a function, a parameter or an option, a branch on a flag, a wrapper, a class or an
+interface, and a dependency in a manifest that `<run>/scope.txt` holds. Each added unit is a candidate
+for the category that owns it. A unit that the diff removes at one place and adds unchanged at another was moved, not
+added.
 
 Done when every scan has run and every hit belongs to a candidate, and in diff scope every added unit is listed.
 
