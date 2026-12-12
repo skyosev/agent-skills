@@ -72,7 +72,7 @@ request that a rule turns into a word acts as that word, with that word's preced
 | `areas N` | split into N areas, also on a scope of up to 160 KB |
 | `readers N` | N readers of each LLM for each reading scope (default 1). With Codex, `readers 2` means 2 Claude and 2 Codex readers per scope |
 | `no codex` | no Codex readers or checker, as when Codex is not available: the one-reader run on the whole scope, and Claude readers with the Claude checker on areas |
-| `no agents` | the one-reader run: this session reads alone, with no sub-agents, no Codex and no checkers. This also holds when **Context budget.** would otherwise split the reading over sub-agents |
+| `no agents` | the one-reader run: this session reads alone, with no sub-agents, no Codex and no checkers |
 | `confirm`, `unattended` | wait for "go" even with one reader; never wait |
 
 - A word sets up the run only when the request uses it to set up the run. "Check the 2 areas I changed" is not
@@ -126,9 +126,9 @@ Steps 3 to 5 give the automatic shape when the **Default shape** is `automatic` 
   reader. A word of the reply replaces each word of the request that sets the same thing: `single` replaces
   `areas 4`. Run Shape again on the same `<run>`; the split first removes every `<run>/a<k>/`.
 - After "go", or at once when the run does not wait, a run with one reader continues `<hunter>/SKILL.md` as written,
-  from Phase 1 step 5. Its report has no `Read split:` line, also after it waited for "go". Under `no agents`, where
-  **Context budget.** offers a split over sub-agents, read alone instead. A run with more than one reader goes on to
-  Readers.
+  from Phase 1 step 5. Its report has no `Read split:` line, also after it waited for "go". When **Context budget.**
+  asks to narrow, the question also offers `areas N`, unless the request says `no agents`. A run with more than one
+  reader goes on to Readers.
 
 ## The run plan
 
@@ -373,6 +373,8 @@ every clause about a finding's origin and verdicts goes to the merge log (step 1
     - Each line that the facts file's **Scope lines** names, merged by its kind (The facts file). A
       `Scope differs: <line> — <report IDs>` line, which the **Once** kind writes after the line that it names, is
       the merge's own and stays.
+    - The `not read: <n> files — context budget` line of each report, merged as **Counted**: a reader writes it when
+      its area is larger than it can read.
     - The `Read split:` line. `<alias>` is the `model` that the Claude readers got. Under it, one sub-line for each
       reader or checker whose status is neither `completed` nor `no findings`, with its status word for word: the
       `r<i> #<n>` of a status names a finding of a report, not of the final list.

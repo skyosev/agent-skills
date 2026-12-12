@@ -10,7 +10,8 @@ holds. Follow its **Reader rules**.
   snapshot. When **Persist run state.** writes `scope.txt` to your own run directory `<run>`, and
   `<snap>/scope-meta.txt` has an `mb:` line (a diff), write its value to `<run>/mb`. Anchor every finding in a file
   that your area owns: a path of `<snap>/owned.txt`. Read any other file as context, the other areas included.
-- **Read alone.** **Context budget.** does not apply to you: read the files yourself, and start no agents.
+- **Read alone.** **Context budget.** does not apply to you: read the files yourself, and start no agents. When the
+  budget leaves files of your area unread, record them in Scope as `not read: <n> files — context budget`.
 - **A language with no file of yours.** The manifest can name a language only through files that are not eligible,
   such as another area's test files. When Phase 1 step 4 leaves a language with no eligible file, your area does not
   hold that language: write no list for it, and run no scan and no whole-scope step for it. This rule covers the

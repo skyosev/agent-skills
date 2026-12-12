@@ -204,6 +204,36 @@ def check():
                 if re.search(r"(^|[;&|(]\s*)rg [^\n|;>]*?-- [^\n|;>]*? -[A-Za-z]\b", line):
                     problems.append(f"{rel}: rg option after --: {line.strip()[:60]}")
 
+    # A split run's merge keeps only the Scope lines that the facts file or hunter-runs names, so a line of the Scope
+    # template after Phase 1 step 4 that neither names is lost in every split run.
+    runs = (ROOT / "hunter-runs/SKILL.md").read_text()
+    for h in HUNTERS:
+        facts = ROOT / h / "references/split-runs.md"
+        if not facts.exists():
+            continue
+        named = re.search(r"^## Scope lines\n(.*?)(?=^## |\Z)", facts.read_text(), re.M | re.S)
+        named = named.group(1) if named else ""
+        template = (ROOT / h / "references/report-format.md").read_text().split("\n")
+        start = next((i for i, line in enumerate(template) if line.startswith("- {Deleted in diff:")), None)
+        if start is None:
+            problems.append(f"{h}/references/report-format.md: no '- {{Deleted in diff:' line in the Scope template")
+            continue
+        for line in template[start + 1 :]:
+            if not line.strip():
+                break
+            if not line.startswith("- "):
+                continue
+            name = re.split(r":| — |\{", line[2:].lstrip("{"), maxsplit=1)[0].strip()
+            if name not in named and name not in runs:
+                problems.append(f"{h}/references/report-format.md: Scope line '{name}' is named by neither"
+                                " references/split-runs.md nor hunter-runs, so a split run drops it")
+
+    # hunter-runs replaced the split over sub-agents that each hunter improvised, and its line with it.
+    for f in sorted(ROOT.glob("*-hunter/**/*.md")):
+        if re.search(r"Read split: \S+ agents by", f.read_text()):
+            problems.append(f"{f.relative_to(ROOT)}: the line of the retired split over sub-agents,"
+                            " 'Read split: … agents by'")
+
     for f in sorted(ROOT.glob("*/references/*.md")):
         text = f.read_text()
         want, have = toc(text), re.search(r"^Contents: .*$", text, re.M)

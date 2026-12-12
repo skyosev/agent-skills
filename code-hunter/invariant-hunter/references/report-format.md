@@ -62,7 +62,7 @@ A block holds no reasoning that cleared the finding: no rule names, no other rea
 - {Policy: "{quoted instruction}" — withdraws {category} at {sites}}
 - {Limitation: {type} in open unit {unit} permits omission of {field}; Loose Optionality withdrawn}
 - {not read: {n} files — context budget}
-- {Read split: {n} agents by {unit} — merged by this session}
+- {Read split: {the line that hunter-runs writes} — only in a split run}
 - {Run modes: split failed — {its message} — only when the run-mode split failed}
 - Audit completed: {N} findings
 

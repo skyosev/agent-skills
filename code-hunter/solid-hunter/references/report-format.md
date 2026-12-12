@@ -67,7 +67,7 @@ within-skill routing asks for, no trace, no remedy check that found nothing.
 - {Enumeration: searched {the language reference's implementor search} + consumers of {interface}; structural implementors outside those consumers, external packages included, not found}
 - {Policy: "{quoted instruction}" — withdraws {category} at {sites}}
 - {not read: {n} files — context budget}
-- {Read split: {n} agents by {unit} — merged by this session}
+- {Read split: {the line that hunter-runs writes} — only in a split run}
 - {Run modes: split failed — {its message} — only when the run-mode split failed}
 - Audit completed: {N} findings
 

@@ -103,7 +103,7 @@ within-skill routing asks for, no trace beyond the hops of the Path field, no No
 - {Untraced: {N} candidates (budget)}
 - {Policy: "{quoted instruction}" — accepted by policy: {category} findings {#, #} at {boundary}}
 - {not read: {n} files — context budget}
-- {Read split: {n} agents by {unit} — merged by this session}
+- {Read split: {the line that hunter-runs writes} — only in a split run}
 - {Run modes: split failed — {its message} — only when the run-mode split failed}
 - Audit completed: {N} findings
 

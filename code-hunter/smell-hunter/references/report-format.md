@@ -52,7 +52,7 @@ A block holds no reasoning that cleared the finding: no rule names, no other rea
 - {excluded — no reference for .<ext>: {count} files — only when such files exist, naming each extension}
 - {Deleted in diff: {list} — only for diff scope with deletions}
 - {not read: {n} files — context budget}
-- {Read split: {n} agents by {unit} — merged by this session}
+- {Read split: {the line that hunter-runs writes} — only in a split run}
 - {Run modes: split failed — {its message} — only when the run-mode split failed}
 - Audit completed: {N} findings{ — empty diff scope / — no eligible source in scope, only when that stop applied}
 

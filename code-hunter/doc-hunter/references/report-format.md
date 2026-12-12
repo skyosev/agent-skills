@@ -66,7 +66,7 @@ A block holds no reasoning that cleared the finding: no rule names, no other rea
 - {Library units: {unit} library|closed — {evidence}}
 - History: {full / shallow / unavailable}
 - {not read: {n} files — context budget}
-- {Read split: {n} agents by {unit} — merged by this session}
+- {Read split: {the line that hunter-runs writes} — only in a split run}
 - {Run modes: split failed — {its message} — only when the run-mode split failed}
 - Audit completed: {N} findings
 

@@ -60,7 +60,7 @@ found nothing.
 - {Limitation: … — one line per open published unit, see Limitation lines}
 - {not read: {n} files — context budget}
 - {not read in full: {n} files{ — how they were read, in one clause}}
-- {Read split: {n} agents by {directory | file list} — merged by this session}
+- {Read split: {the line that hunter-runs writes} — only in a split run}
 - {Run modes: split failed — {its message} — only when the run-mode split failed}
 - Audit completed: {N} findings
 

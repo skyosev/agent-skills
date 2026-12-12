@@ -272,12 +272,10 @@ that file and follow it. Otherwise **Context budget.** applies as written, and t
    (`SCOPE=$(cat <run>/scope.txt)`); an empty restore is a STOP, never an empty result.
 
    **Context budget.** If the resolved surface exceeds the context budget, report the file count and ask to narrow.
-   Narrowing is the only known recovery: on a 13 600-line Go scope, a whole-codebase run found about half the sites of
-   a run scoped to one directory, and splitting the reading over agents did not recover them. With nobody to ask, do
-   one of two things and say which in Scope: read alone as far as the budget allows and record what is left as
-   `not read: <n> files — context budget`, or split the reading over sub-agents and record the split as
-   `Read split: <n> agents by <directory|file list> — merged by this session`. A report with neither line claims that
-   one reader read every file.
+   Narrowing works: on a 13 600-line Go scope, a whole-codebase run found about half the sites of a run scoped to one
+   directory, and splitting the reading over agents did not recover them. With nobody to ask, read alone as far as the
+   budget allows, and record what is left in Scope as `not read: <n> files — context budget`. A report without that
+   line claims that one reader read every file.
 
    **Record provenance.** Capture `git rev-parse --short HEAD` and whether the working tree is dirty
    (`git -c core.quotePath=false status --porcelain -- $SCOPE`); both go in the report's Scope section, with `$BASE`

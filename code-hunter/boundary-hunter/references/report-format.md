@@ -98,7 +98,7 @@ with {rules}.` The rules are those of each loaded language reference: golangci-l
 - {Limitation: {unit} open; README documents `go get` — consumer set not closed}
 - {Policy: "{quoted instruction or rule}" — withdraws {category} at {sites}}
 - {not read: {n} files — context budget}
-- {Read split: {n} agents by {unit} — merged by this session}
+- {Read split: {the line that hunter-runs writes} — only in a split run}
 - {Run modes: split failed — {its message} — only when the run-mode split failed}
 - Audit completed: {N} findings
 

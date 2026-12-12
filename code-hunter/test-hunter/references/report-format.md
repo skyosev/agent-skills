@@ -89,7 +89,7 @@ coverage tool with branch counts: coverage.py with `--branch` (Python), Vitest o
 - {suite-wide retry: {setting} at {file:line}}
 - {not assessed: {n} tests, {m} units — context budget}
 - {not read: {n} files — context budget}
-- {Read split: {n} agents by {unit} — merged by this session}
+- {Read split: {the line that hunter-runs writes} — only in a split run}
 - {Run modes: split failed — {its message} — only when the run-mode split failed}
 - Audit completed: {N} findings
 
