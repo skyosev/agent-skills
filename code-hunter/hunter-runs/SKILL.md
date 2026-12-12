@@ -180,6 +180,7 @@ The run folder:
 <run>/areas.txt                        the split: one line per scope, "<k>: <files> files, <bytes> bytes (<prod> production) — <units>"
 <run>/a<k>/scope.txt, scope-meta.txt   the snapshot of scope k; the whole scope is a1
 <run>/a<k>/owned.txt                   the paths where the findings of scope k may anchor; no path is in two scopes
+<run>/a<k>/whole-scope.txt             the run's raw manifest, for the steps that the facts file names as whole-scope
 <run>/a<k>/r<i>.md                     report r<i> of scope k
 <run>/a<k>/claude-check.md             the Claude checker's verdict list of scope k
 <run>/codex/a<k>-r<i>/                 the Codex reader job of report r<i>: prompt.md, reply.md, log.txt

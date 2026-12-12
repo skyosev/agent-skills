@@ -1,11 +1,13 @@
 # Simplicity Hunter — report format
 
-The report is, in order: `## Scope`; `## Findings`, one list of every finding sorted by Severity, then by Impact; `##
-Recommendations (Priority Order)`, which holds only the Tooling block of Phase 6, because the order of the findings is
-the priority order. Unbraced Scope lines appear on every run that reaches scanning; a `{braced}` line appears only
-when its condition holds. A run that stops early (empty scope, no eligible source) writes the Scope lines resolved so
-far and its `Audit completed` line, nothing else. A run with no findings writes no "none found" line; a thin report is
-a valid result.
+The report is, in order: `## Scope`; `## Findings`, one list of every finding sorted by Severity, then by Impact;
+`## Recommendations (Priority Order)`, which holds the Tooling block of **Delegated to tools.**, then each
+recommendation entry of this format whose condition holds, and no finding: the order of the findings is the
+priority order. A hunter with no Tooling block and no recommendation entry ends the report after its findings.
+Unbraced Scope lines appear on every run that reaches scanning; a `{braced}` line appears only when its condition
+holds. A run that stops early (empty scope, no eligible source) writes the Scope lines resolved so far and its
+`Audit completed` line, nothing else. A run with no findings writes no "none found" line; a thin report is a valid
+result.
 
 In a `{braced}` Scope line or braced part of a line, a closing clause that starts `— only` or `— one` states when the
 line appears or how many such lines there are. It is a note for you, never part of the line.
@@ -14,9 +16,10 @@ line appears or how many such lines there are. It is a note for you, never part 
 It names no dropped, withdrawn or handed-off candidate, and no check that found nothing. Its Scope records no
 decision, probe, baseline, run directory or per-file read note.
 
-**Order.** Severity Critical → High → Medium → Low, then Impact High → Medium → Low, then the category order of
-Fields below, then the path of the anchor. Number the findings from 1 in that order. A `#<n>` anywhere in the report
-names the finding with that number.
+**Order.** Severity Critical → High → Medium → Low, then Impact High → Medium → Low, then the category order of Fields
+below, then the language-only categories, in their reference's order, then the path of the anchor. Number the findings
+from 1 in that order. A bare `#<n>` names the finding with that number; `r<i> #<n>` in a `Read split:` sub-line names a
+finding of a reader's report.
 
 **Finding.** One block per finding, each part a paragraph, in this order:
 

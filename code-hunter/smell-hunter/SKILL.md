@@ -353,23 +353,22 @@ behavior → keep it, it is the right tool.
 ### Within-skill precedence
 
 **One site, one finding.** When two categories here read the same site, the first matching rule decides the
-category, and the Evidence cell names the other reading in one clause (in a table with no Evidence column, the Action
-cell):
+category, and the finding's evidence names the other reading in one clause:
 
 - A function outside a domain entity performing one of its state transitions → Anemic Domain Model, not Feature
   Envy. Feature Envy keeps envy of data that is not an entity's transition.
-- Three or more values travelling together → Data Clumps, whose Evidence names any swap risk. Exactly two same-typed
+- Three or more values travelling together → Data Clumps, whose evidence names any swap risk. Exactly two same-typed
   values a caller could swap → Primitive Obsession.
 - A stateful singleton → Mutable Global State; a stateless one → Class Abuse (the singleton split).
 - A stateless service whose methods perform an entity's transitions → Anemic Domain Model for those methods. Class
-  Abuse judges the class on the methods left after the move; with none left, there is no Class Abuse row.
+  Abuse judges the class on the methods left after the move; with none left, there is no Class Abuse finding.
 - A status-string assignment (`order.status = "shipped"`) carries two claims at two anchors. The field's type →
   Primitive Obsession, at the field declaration. The transition → Anemic Domain Model when the line sits outside the
   entity (Python, TypeScript), its Action adding any missing source-state guard; otherwise Temporal Coupling when no
-  check guards the source state. Each row names the other.
+  check guards the source state. Each finding names the other.
 - A raw status string compared outside its entity (`if order.status == "paid"` in a service) carries two claims at
   two anchors: the field's type → Primitive Obsession, at the field declaration; the decision's placement → Anemic
-  Domain Model, at the entity. Each Evidence cell names the other row.
+  Domain Model, at the entity. The evidence of each names the other finding.
 - An unguarded transition performed outside its entity → Anemic Domain Model, not Temporal Coupling. Its Action adds
   the source-state guard, and its Severity carries the order risk. Temporal Coupling keeps an order that the entity's
   own API leaves open.
@@ -377,7 +376,7 @@ cell):
   dependency → Temporal Coupling, remedied at construction; when it is meaningful within one operation or one state
   only → Temporary Field.
 - A field subset copied across types that history shows changing together is one cause, one finding: Data Clumps
-  when one shared type can replace the copies, its Evidence citing the commits; Shotgun Surgery when the copies must
+  when one shared type can replace the copies, its evidence citing the commits; Shotgun Surgery when the copies must
   stay separate (a wire type and a storage row) and the fix is generation, its Action naming the clump.
 
 A rule does not apply in a language where the category it picks is n/a (Go: Anemic Domain Model, Class Abuse); the
@@ -428,6 +427,12 @@ High impact at Low severity: every handler author reads it.
 ## Audit Workflow
 
 ### Phase 1: Gain Context
+
+**Run modes.** Outside **Party mode**, in Claude Code, a run can split its reading over several readers and pair
+Codex readers and checkers with them. This needs the Agent tool with a `model` and an `effort`, and a background Bash
+command. There, **Context budget.** (step 1) waits until step 4 ends. When step 4 wrote at least one eligible list
+and `<hunter>/../hunter-runs/SKILL.md` exists, where `<hunter>` is the directory this SKILL.md was read from, read
+that file and follow it. Otherwise **Context budget.** applies as written, and the run goes on in this session.
 
 1. **Resolve the raw manifest.** Scope may be:
    - **Diff**: files changed relative to the base branch — committed, staged, unstaged, untracked. Resolve it with
@@ -539,7 +544,7 @@ read page by page to its last line — is listed as a candidate.
 ### Phase 3: Evaluate Feature Envy and Data Clumps
 
 For every Feature Envy candidate, open the body and count the members it touches on its own state versus the foreign
-type (the Own/Foreign column). For every Data Clumps candidate, open every signature that carries the group and count
+type (the Own/Foreign field). For every Data Clumps candidate, open every signature that carries the group and count
 its parameters as written.
 
 Done when every Feature Envy candidate has its own/foreign count and every Data Clumps candidate its per-signature
@@ -574,7 +579,7 @@ Save as `YYYY-MM-DD-smell-hunter-audit-{model-name}.md` — `{model-name}` is th
 plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A
 caller-specified output path or return mode (e.g. a party-mode orchestrator) overrides this default.
 
-Read `references/report-format.md` for the report template and per-category table schemas.
+Read `references/report-format.md` for the report template, the order of the findings, and the fields of each category.
 
 **Delegated to tools.** Each loaded reference's `## Delegated to tools` section names, one line per tool, the classes of
 defect this hunter leaves to that tool. Do not hunt those classes or run the tool, and do not read its configuration to
@@ -594,5 +599,5 @@ a tool can be set up with a rule off, and naming the rule costs one line.
 - **Routing.** Each category's **Ownership:** note is authoritative where ownership is contested; follow it.
   Cross-reference the sibling by skill and exact category name, and leave its scoring to it.
 - **Score behavior, not API churn.** When a recommendation would affect serialization behavior, introduce import
-  cycles, or collide with a framework constraint, note the risk in the Action column — those are *behavior*. A change
+  cycles, or collide with a framework constraint, note the risk in the Action — those are *behavior*. A change
   to exported API shape leaves the finding's severity and timing unchanged: never downgrade, defer, or soften on it.

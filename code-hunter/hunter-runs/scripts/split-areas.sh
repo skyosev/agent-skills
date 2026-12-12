@@ -19,11 +19,12 @@
 # Each area's scope.txt holds its eligible files, plus, outside a codebase scope, the scope's files that are not
 # eligible: every area keeps those. Each area's owned.txt holds the paths where its findings may anchor, sorted with
 # LC_ALL=C: its eligible files, and in area 1 also the scope's files that are not eligible. In a codebase scope,
-# those are the files that git lists, minus the eligible ones. No path is in two owned.txt.
+# those are the files that git lists, minus the eligible ones. No path is in two owned.txt. Each area's
+# whole-scope.txt is a byte copy of <run>/scope.txt, the raw manifest of the whole scope.
 #
-# Exit 0: removes the <run>/a<k>/ of an earlier call, writes <run>/a<k>/scope.txt, scope-meta.txt and owned.txt, and
-# prints one line per area (also saved to <run>/areas.txt), then "areas: <n>, <bytes> eligible bytes" and
-# "run: <absolute run>".
+# Exit 0: removes the <run>/a<k>/ of an earlier call, writes <run>/a<k>/scope.txt, scope-meta.txt, owned.txt and
+# whole-scope.txt, and prints one line per area (also saved to <run>/areas.txt), then "areas: <n>, <bytes> eligible
+# bytes" and "run: <absolute run>".
 # Exit 1: an input is missing, <areas> is not a positive whole number, no file is eligible, or the areas do not hold
 # every eligible file exactly once.
 set -euo pipefail
@@ -71,6 +72,7 @@ files: 6" "case 1 meta"
 30495 d4" "case 3"; once 3
   eq "$(tr '\n' ' ' < "$run/a1/owned.txt")" "d1/f.go d1/f_test.go d2/f.go d3/f.go go.mod " "case 3 owned"
   eq "$(cat "$run/a2/owned.txt")" "d4/f.go" "case 3 owned"; once "case 3 owned" owned.txt
+  for k in 1 2; do cmp -s "$run/a$k/whole-scope.txt" "$run/scope.txt" || fail "case 3 whole-scope: a$k"; done
   split "$run" 9 > /dev/null; eq "$(shape | wc -l)" 4 "case 4, 9 areas"; once 4
   split "$run" 1 > /dev/null; eq "$(shape | wc -l)" 1 "case 4, 1 area"; once 4
 
@@ -122,6 +124,8 @@ files: 6" "case 9 meta without mb"; once 9
 surface: path" "case 10 meta"
   eq "$(tr '\n' ' ' < "$run/a1/owned.txt")" "d1/f.go d1/f_test.go gen/schema.yaml gen/部署.yaml go.mod " "case 10 owned"
   eq "$(cat "$run/a2/owned.txt")" "d2/f.go" "case 10 owned"
+  eq "$(cat "$run/a1/whole-scope.txt" "$run/a2/whole-scope.txt")" ".
+." "case 10 whole-scope"
   eq "$(cat "$run/go.txt")" "." "case 10 list kept"
   rm "$run/go-files.txt"
   rc=0; out=$(split "$run" 2 2>&1 > /dev/null) || rc=$?
@@ -230,6 +234,7 @@ for k in $(seq 1 "$n"); do
   if [ "$k" = 1 ]; then owned_extra=$run/not-eligible.txt; fi
   LC_ALL=C sort "$run/a$k/scope.txt" "$owned_extra" > "$run/a$k/owned.txt"
   if ! $codebase; then cat "$run/not-eligible.txt" >> "$run/a$k/scope.txt"; fi
+  cp "$run/scope.txt" "$run/a$k/whole-scope.txt"
   printf '%s\nfiles: %s\n' "$surface" "$(wc -l < "$run/a$k/scope.txt" | tr -d ' ')" > "$run/a$k/scope-meta.txt"
 done
 

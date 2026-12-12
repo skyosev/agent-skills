@@ -42,11 +42,7 @@ Complex logic, side effects, or non-trivial initialization in `init()` functions
 truly static registrations with no error conditions and no external dependencies. If `init()` can fail, it does not
 belong in `init()`.
 
-**Report table:**
-
-| # | Location | Side Effects | Severity | Impact | Action |
-| - | -------- | ------------ | -------- | ------ | ------ |
-| 1 | file.go:line | Opens DB connection, reads env vars | High | Medium | Move to explicit `Setup()` called from main |
+**Report fields:** `**Side effects:**` opens a DB connection, reads env vars.
 
 ### Pointer Out-Parameters
 
@@ -111,11 +107,8 @@ limit. Shorten the function name rather than keeping the pointer.
 **Severity:** **Low** by default — hygiene, no behavioral risk. **Medium** when the two nil levels carry different
 meanings the body conflates, or when the hidden write is why a caller misreads the flow.
 
-**Report table:**
-
-| # | Location | Signature | Why a return works | Severity | Impact | Action |
-| - | -------- | --------- | ------------------ | -------- | ------ | ------ |
-| 1 | model/origin.go:105 | `syncOrigin(dst **Origin, live bool)` | Sets or clears one field the caller can assign | Low | Medium | Return `*Origin` |
+**Report fields:** `**Signature:**` `syncOrigin(dst **Origin, live bool)`; `**Why a return works:**` sets or clears one
+field the caller can assign.
 
 ## Per-category Go content
 
@@ -123,7 +116,7 @@ meanings the body conflates, or when the hidden write is why a caller misreads t
 
 Methods can only be defined on types in the same package. The remedy is therefore "move the function next to its
 data", not "add a method to the foreign type" — and it must not create an import cycle. Note the cycle risk in the
-Action column when the move crosses packages that already reference each other.
+Action when the move crosses packages that already reference each other.
 
 ### Data Clumps — Go remedies
 

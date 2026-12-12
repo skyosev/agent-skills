@@ -13,11 +13,10 @@ import argparse, pathlib, re, sys
 ROOT = pathlib.Path(__file__).resolve().parent
 HUNTERS = sorted(d.name for d in ROOT.glob("*-hunter"))
 NOT_SLOP = [h for h in HUNTERS if h != "slop-hunter"]  # slop's step 1 differs on purpose: diff is its default scope
-# simplicity's findings are one list of blocks sorted by severity, not one table per category
-NOT_SIMPLICITY = [h for h in HUNTERS if h != "simplicity-hunter"]
 COMMENT_RULE = ["doc-hunter", "slop-hunter", "smell-hunter"]
 # hunters that have the Run modes paragraph and a references/split-runs.md, and write their findings as numbered blocks
-ADOPTED = ["simplicity-hunter"]
+ADOPTED = ["simplicity-hunter", "smell-hunter"]
+TABLES = [h for h in HUNTERS if h not in ADOPTED]
 # hunters whose references hold a `## Delegated to tools` section
 DELEGATING = ["boundary-hunter", "doc-hunter", "exception-hunter", "invariant-hunter", "security-hunter",
               "simplicity-hunter", "slop-hunter", "smell-hunter", "test-hunter"]
@@ -35,7 +34,8 @@ SHARED = [
     ("SKILL.md", "2. **Detect languages**", None, HUNTERS),  # the extension list; the next paragraph is per hunter
     ("SKILL.md", "Write each subset to `<run>/<lang>.txt`", None, NOT_SLOP),
     ("SKILL.md", "Hunter names are unsuffixed.", None, HUNTERS),
-    ("references/report-format.md", "The report is, in order:", None, NOT_SIMPLICITY),
+    ("references/report-format.md", "The report is, in order:", None, TABLES),
+    ("references/report-format.md", "The report is, in order:", None, ADOPTED),
     ("SKILL.md", "- Comment contradicts the code it describes", None, COMMENT_RULE),
     ("SKILL.md", "*Trivial* code is one statement", None, COMMENT_RULE),
     ("SKILL.md", "**Delegated to tools.**", None, DELEGATING),

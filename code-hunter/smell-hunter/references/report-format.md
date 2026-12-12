@@ -1,12 +1,42 @@
 # Smell Hunter — report format
 
-The report is, in order: `## Scope`; `## Findings` with one `###` section per category that has at least one finding;
-`## Recommendations (Priority Order)`. Unbraced Scope lines appear on every run that reaches scanning; a `{braced}`
-line appears only when its condition holds. A run that stops early (empty scope, no eligible source) writes the Scope
-lines resolved so far and its `Audit completed` line, nothing else. A category with no findings gets no heading,
-table, or "none found" line; a thin report is a valid result.
+The report is, in order: `## Scope`; `## Findings`, one list of every finding sorted by Severity, then by Impact;
+`## Recommendations (Priority Order)`, which holds the Tooling block of **Delegated to tools.**, then each
+recommendation entry of this format whose condition holds, and no finding: the order of the findings is the
+priority order. A hunter with no Tooling block and no recommendation entry ends the report after its findings.
+Unbraced Scope lines appear on every run that reaches scanning; a `{braced}` line appears only when its condition
+holds. A run that stops early (empty scope, no eligible source) writes the Scope lines resolved so far and its
+`Audit completed` line, nothing else. A run with no findings writes no "none found" line; a thin report is a valid
+result.
 
-Language-only categories appended by a language reference use the table schemas supplied in that reference.
+In a `{braced}` Scope line or braced part of a line, a closing clause that starts `— only` or `— one` states when the
+line appears or how many such lines there are. It is a note for you, never part of the line.
+
+Language-only categories appended by a language reference use the fields that reference supplies.
+
+**Order.** Severity Critical → High → Medium → Low, then Impact High → Medium → Low, then the category order of Fields
+below, then the language-only categories, in their reference's order, then the path of the anchor. Number the findings
+from 1 in that order. A bare `#<n>` names the finding with that number; `r<i> #<n>` in a `Read split:` sub-line names a
+finding of a reader's report.
+
+**Finding.** One block per finding, each part a paragraph, in this order:
+
+1. The heading `### #<n> · <Severity> severity · <Impact> impact · <Category>`.
+2. `**Location:**` each `file:line` that the finding cites. The first is its anchor, with its path from the repository
+   root. A Data Clumps finding lists every signature of the clump.
+3. The category's fields (Fields below). A field holds a name, a count, or what is wrong in one or two sentences.
+4. The evidence: the shortest excerpt of the code that the finding cites and that shows the issue, in a fenced block,
+   with `…` for lines left out. Then what the category's entry in Fields below adds to the evidence. Then, only when
+   the finding rests on it, the comment, commit or record that the finding uses as evidence, quoted to the sentence
+   that matters.
+5. `**Action:**` what to change.
+
+**Code in a block.** Every name, path and expression is in backticks. Code of more than one statement that the
+Action adds or rewrites goes in a fenced block after the sentence that introduces it. An Action that changes three or
+more sites lists one site per bullet.
+
+A block holds no reasoning that cleared the finding: no rule names, no other reading beyond the one clause that
+**Within-skill precedence** asks for, no trace, no remedy check that found nothing.
 
 ```md
 # Smell Hunter Audit — {date}
@@ -23,77 +53,96 @@ Language-only categories appended by a language reference use the table schemas 
 - {Deleted in diff: {list} — only for diff scope with deletions}
 - {not read: {n} files — context budget}
 - {Read split: {n} agents by {unit} — merged by this session}
+- {Run modes: split failed — {its message} — only when the run-mode split failed}
 - Audit completed: {N} findings{ — empty diff scope / — no eligible source in scope, only when that stop applied}
 
 ## Findings
 
-### Feature Envy
+### #1 · Medium severity · High impact · Shotgun Surgery
 
-| # | Location | Function | Envied Type | Own/Foreign | Evidence | Severity | Impact | Action |
-| - | -------- | -------- | ----------- | ----------- | -------- | -------- | ------ | ------ |
-| 1 | orders/format.go:42 | `FormatOrder()` | `billing.Invoice` | 0/5 | `inv.Total + inv.Tax…` | Medium | Medium | Move to `billing` |
+**Location:** `order/mapper.go:60`
 
-### Data Clumps
+**Concept:** "Add a field to `Order`"
 
-| # | Locations | Parameters/Fields | Evidence | Suggested Type | Severity | Impact | Action |
-| - | --------- | ----------------- | -------- | -------------- | -------- | ------ | ------ |
-| 1 | a:10, b:22, c:31 | `host, port, scheme` | 3 signatures | `Endpoint` | Low | High | Extract type |
+**Areas touched:** 5 (`order`, `api`, `db`, `ui`, `cfg`)
 
-### Shotgun Surgery
+**Commits:** `a1b2c3d`, `e4f5g6h`
 
-| # | Location | Concept | Areas Touched | Commits | Severity | Impact | Action |
-| - | -------- | ------- | ------------- | ------- | -------- | ------ | ------ |
-| 1 | order/mapper.go:60 | "Add a field to `Order`" | 5 (`order`, `api`, `db`, `ui`, `cfg`) | `a1b2c3d`, `e4f5g6h` | Medium | High | Generate the mappers from the schema |
+~~~go
+dst.CouponCode = src.CouponCode …
+~~~
 
-### Temporal Coupling
+**Action:** Generate the mappers from the schema.
 
-| # | Location | Unit | Required Order | Severity | Impact | Action |
-| - | -------- | ---- | -------------- | -------- | ------ | ------ |
-| 1 | server.ts:18 | `Server` | `init()` → `start()` | Medium | Medium | Require deps at construction |
+### #2 · Medium severity · Medium impact · Feature Envy
 
-### Comments as Deodorant
+**Location:** `orders/format.go:42`
 
-| # | Location | Comment | Severity | Impact | Action |
-| - | -------- | ------- | -------- | ------ | ------ |
-| 1 | intake.py:77 | `# Parse and validate the user input` | Low | Medium | Extract `parse_and_validate_input()` |
+**Function:** `FormatOrder()`
 
-### Temporary Field
+**Envied type:** `billing.Invoice`
 
-| # | Location | Type | Field | Used In | Severity | Impact | Action |
-| - | -------- | ---- | ----- | ------- | -------- | ------ | ------ |
-| 1 | proc.go:14 | `Processor` | `lastResult` | `Process()` only | Low | Low | Method-local var or return value |
+**Own/Foreign:** 0/5
 
-### Primitive Obsession
+~~~go
+inv.Total + inv.Tax …
+~~~
 
-| # | Location | Parameter/Field | Current Type | Evidence | Suggested Type | Severity | Impact | Action |
-| - | -------- | --------------- | ------------ | -------- | -------------- | -------- | ------ | ------ |
-| 1 | xfer.ts:30 | `userId` | `string` | swappable with `orderId` | `UserId` (branded) | High | High | Define branded type |
-
-### God Module
-
-| # | Location | Module | Lines | Responsibilities | Severity | Impact | Action |
-| - | -------- | ------ | ----- | ---------------- | -------- | ------ | ------ |
-| 1 | utils.py:1 | `utils.py` | 800 | string ops + date ops + I/O | Medium | High | Split by domain |
-
-### Mutable Global State
-
-| # | Location | Symbol | Mutated By | Severity | Impact | Action |
-| - | -------- | ------ | ---------- | -------- | ------ | ------ |
-| 1 | client.go:9 | `var defaultClient` | `SetClient()` | Medium | Medium | Inject via struct field |
-
-### Anemic Domain Model
-
-| # | Location | Entity | Misplaced Transition | Owning Service | Evidence | Severity | Impact | Action |
-| - | -------- | ------ | -------------------- | -------------- | -------- | -------- | ------ | ------ |
-| 1 | order.py:12 | `Order` | ship / cancel | `OrderService` | `order.status = "shipped"` at svc.py:88 | Medium | Medium | Move to `order.ship()` |
-
-### Class Abuse
-
-| # | Location | Class | Methods | State | Severity | Impact | Action |
-| - | -------- | ----- | ------- | ----- | -------- | ------ | ------ |
-| 1 | user.ts:5 | `UserService` | 1 public | none | Low | Low | Replace with exported function |
+**Action:** Move to `billing`.
 
 ## Recommendations (Priority Order)
 
-Group by severity (Critical → High → Medium → Low). Within each group, order by Impact (High → Medium → Low).
+{the Tooling block of Delegated to tools.}
 ```
+
+## Fields
+
+Each category's fields come after `**Location:**`, in this order, each as `**<field>:** <value>`.
+
+### Feature Envy
+
+`**Function:**` `FormatOrder()`; `**Envied type:**` `billing.Invoice`; `**Own/Foreign:**` 0/5.
+
+### Data Clumps
+
+`**Parameters/Fields:**` `host, port, scheme`; `**Suggested type:**` `Endpoint`. The evidence also gives the number
+of signatures that carry the group: 3 signatures.
+
+### Shotgun Surgery
+
+`**Concept:**` "Add a field to `Order`"; `**Areas touched:**` 5 (`order`, `api`, `db`, `ui`, `cfg`);
+`**Commits:**` `a1b2c3d`, `e4f5g6h`.
+
+### Temporal Coupling
+
+`**Unit:**` `Server`; `**Required order:**` `init()` → `start()`.
+
+### Comments as Deodorant
+
+`**Comment:**` `# Parse and validate the user input`.
+
+### Temporary Field
+
+`**Type:**` `Processor`; `**Field:**` `lastResult`; `**Used in:**` `Process()` only.
+
+### Primitive Obsession
+
+`**Parameter/Field:**` `userId`; `**Current type:**` `string`; `**Suggested type:**` `UserId` (branded). The evidence
+also names the misuse that the type would prevent: swappable with `orderId`.
+
+### God Module
+
+`**Module:**` `utils.py`; `**Lines:**` 800; `**Responsibilities:**` string ops + date ops + I/O.
+
+### Mutable Global State
+
+`**Symbol:**` `var defaultClient`; `**Mutated by:**` `SetClient()`.
+
+### Anemic Domain Model
+
+`**Entity:**` `Order`; `**Misplaced transition:**` ship / cancel; `**Owning service:**` `OrderService`. The evidence
+also cites each external field assignment: `order.status = "shipped"` at `svc.py:88`.
+
+### Class Abuse
+
+`**Class:**` `UserService`; `**Methods:**` 1 public; `**State:**` none.
