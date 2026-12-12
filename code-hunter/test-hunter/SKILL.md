@@ -701,7 +701,7 @@ When the report merges several runs, read `references/merge-runs.md`.
 **Delegated to tools.** Each loaded reference's `## Delegated to tools` section names, one line per tool, the classes of
 defect this hunter leaves to that tool. Do not hunt those classes or run the tool, and do not read its configuration to
 learn which rules are on. Check only whether the tool is set up, with one `rg` per tool: its configuration file, its
-section in a shared file (`[tool.ruff]` in `pyproject.toml`), or its name in a CI workflow. End `## Recommendations
+section in a shared file (`[tool.ruff]` in `pyproject.toml`), or its name in a CI workflow. Start `## Recommendations
 (Priority Order)` with the bold label `**Tooling.**`, the sentence `This hunter does not check the classes below.`, and
 every line of the loaded sections, each prefixed `not found, adopt:` or `found, confirm these are on:`. A line that
 states a condition prints only when the condition holds. The block prints on every run, also when every tool is set up:
