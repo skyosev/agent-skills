@@ -22,6 +22,10 @@
 # those are the files that git lists, minus the eligible ones. No path is in two owned.txt. Each area's
 # whole-scope.txt is a byte copy of <run>/scope.txt, the raw manifest of the whole scope.
 #
+# A diff that deletes files has <run>/deleted.txt, one deleted path per line; its empty lines are skipped. Area 1
+# owns every deleted path: its owned.txt lists them, and its scope-meta.txt has one "deleted: <path>" line per path,
+# after its "files:" line. No scope.txt holds a deleted path.
+#
 # Exit 0: removes the <run>/a<k>/ of an earlier call, writes <run>/a<k>/scope.txt, scope-meta.txt, owned.txt and
 # whole-scope.txt, and prints one line per area (also saved to <run>/areas.txt), then "areas: <n>, <bytes> eligible
 # bytes" and "run: <absolute run>".
@@ -130,6 +134,24 @@ surface: path" "case 10 meta"
   rm "$run/go-files.txt"
   rc=0; out=$(split "$run" 2 2>&1 > /dev/null) || rc=$?
   eq "$rc $out" "1 missing: $run/go-files.txt" "case 10 no files list"
+
+  # Case 12, a diff with deletions: area 1 owns the deleted paths, and its snapshot names them after "files:".
+  mk c12 "${four[@]}"; printf '%s\n' old/gone.go old/gone_test.go > "$run/deleted.txt"
+  split "$run" 2 > /dev/null
+  eq "$(cat "$run/a1/scope-meta.txt")" "surface: diff
+mb: abc123
+files: 5
+deleted: old/gone.go
+deleted: old/gone_test.go" "case 12 meta"
+  eq "$(tr '\n' ' ' < "$run/a1/owned.txt")" \
+    "d1/f.go d1/f_test.go d2/f.go d3/f.go go.mod old/gone.go old/gone_test.go " "case 12 owned"
+  ! grep -q 'old/' "$run"/a[12]/scope.txt "$run/a2/owned.txt" "$run/a2/scope-meta.txt" || fail "case 12 elsewhere"
+  for k in empty blank; do
+    if [ $k = empty ]; then : > "$run/deleted.txt"; else echo > "$run/deleted.txt"; fi
+    split "$run" 2 > /dev/null
+    ! grep -q '^deleted:' "$run"/a[12]/scope-meta.txt || fail "case 12 empty: a deleted: line from a $k deleted.txt"
+    ! grep -qx '' "$run/a1/owned.txt" || fail "case 12 empty: an empty line in a1/owned.txt from a $k deleted.txt"
+  done
   echo "selftest ok"
 }
 if [ "${1:-}" = --selftest ]; then selftest; exit 0; fi
@@ -227,15 +249,20 @@ if $codebase; then
 else
   paths "$run/scope.txt" | LC_ALL=C sort -u
 fi | LC_ALL=C comm -23 - "$run/eligible-files.txt" > "$run/not-eligible.txt"
+: > "$run/deleted-paths.txt"
+if [ -f "$run/deleted.txt" ]; then paths "$run/deleted.txt" | { grep -v '^$' || true; } > "$run/deleted-paths.txt"; fi
 for k in $(seq 1 "$n"); do
   mkdir -p "$run/a$k"
   awk -v k="$k" '$1 == k { print $5 }' "$run/split.txt" > "$run/a$k/scope.txt"
-  owned_extra=/dev/null
-  if [ "$k" = 1 ]; then owned_extra=$run/not-eligible.txt; fi
-  LC_ALL=C sort "$run/a$k/scope.txt" "$owned_extra" > "$run/a$k/owned.txt"
+  not_eligible=/dev/null deleted=/dev/null
+  if [ "$k" = 1 ]; then not_eligible=$run/not-eligible.txt deleted=$run/deleted-paths.txt; fi
+  LC_ALL=C sort -u "$run/a$k/scope.txt" "$not_eligible" "$deleted" > "$run/a$k/owned.txt"
   if ! $codebase; then cat "$run/not-eligible.txt" >> "$run/a$k/scope.txt"; fi
   cp "$run/scope.txt" "$run/a$k/whole-scope.txt"
-  printf '%s\nfiles: %s\n' "$surface" "$(wc -l < "$run/a$k/scope.txt" | tr -d ' ')" > "$run/a$k/scope-meta.txt"
+  {
+    printf '%s\nfiles: %s\n' "$surface" "$(wc -l < "$run/a$k/scope.txt" | tr -d ' ')"
+    sed 's/^/deleted: /' "$deleted"
+  } > "$run/a$k/scope-meta.txt"
 done
 
 if ! cat "$run"/a*/scope.txt | grep -Fx -f "$run/eligible-files.txt" | LC_ALL=C sort \

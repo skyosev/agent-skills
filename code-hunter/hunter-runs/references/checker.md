@@ -15,6 +15,8 @@ snapshot directory `<snap>`, and each report as `<report ID> <path>`.
 - Judge each finding as its report wrote it. Two reports can hold the same finding: give each copy its own verdict.
   The merge joins the copies.
 - Open the code that each finding cites. Read any other file as context.
+- A finding at `<path> (deleted)`: read that file at the merge base, `git show <mb>:<path>` with the snapshot's `mb:`
+  line, and judge it with the reference of its language.
 - Run each probe (a scratch build, a test run) in a folder from `mktemp -d`. Change no file under `<root>`. (A Codex
   checker can write only inside its job folder, where `TMPDIR` points.)
 - Leave every source file as it is: **Report only.** (Operating Constraints).

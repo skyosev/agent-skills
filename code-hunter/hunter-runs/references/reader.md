@@ -13,7 +13,9 @@ holds. Follow its **Reader rules**.
 - **Read alone.** **Context budget.** does not apply to you: read the files yourself, and start no agents.
 - **A language with no file of yours.** The manifest can name a language only through files that are not eligible,
   such as another area's test files. When Phase 1 step 4 leaves a language with no eligible file, your area does not
-  hold that language: write no list for it, and run no scan and no whole-scope step for it.
+  hold that language: write no list for it, and run no scan and no whole-scope step for it. This rule covers the
+  files of the working tree. A language that only a `deleted:` line of your snapshot names stays yours: load its
+  reference, and follow the hunter's rules for a deleted path.
 - **Nobody answers.** Ask nothing, and decide. A decision shows only in the Scope line that it changes, such as
   Exclusions.
 - **Drops that cite another area.** For each candidate that you drop and that cites a file outside your area, write
