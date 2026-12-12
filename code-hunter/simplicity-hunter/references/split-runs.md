@@ -52,3 +52,7 @@ must not undo the other (Duplication, rule 2).
 
 - When every eligible file of the area is a test file, Phase 3 has no seeds. Record
   `Duplication coverage: 0 of 0 seed functions searched` and skip Phase 3.
+
+## Default shape
+
+automatic

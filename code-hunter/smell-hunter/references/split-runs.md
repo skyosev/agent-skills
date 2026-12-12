@@ -32,3 +32,7 @@ The Action of the finding's category in What to Hunt, in the remedy words of the
   them.
 - Shotgun Surgery: two findings that cite a common commit are candidates for one. Join them when they name the same
   concept: one commit can carry two concepts.
+
+## Default shape
+
+one reader

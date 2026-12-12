@@ -27,8 +27,8 @@ and `<run>` is the run directory of the hunter's **Persist run state.**
 ## The facts file
 
 Read `<hunter>/references/split-runs.md` on every run, in a tool call of its own, and check its headings before any
-step of Shape. When it has no `## Phases` or no `## Checker focus` heading, the run stops there: no step of Shape
-runs, and the final reply is `<hunter name>: references/split-runs.md has no ## <heading>`.
+step of Shape. When it has no `## Phases`, no `## Checker focus` or no `## Default shape` heading, the run stops
+there: no step of Shape runs, and the final reply is `<hunter name>: references/split-runs.md has no ## <heading>`.
 
 Its headings, in this order:
 
@@ -42,6 +42,7 @@ Its headings, in this order:
 | Scope lines | when readers write Scope lines after Phase 1 step 4 | Each such line, with its kind (below) | merge |
 | Recommendation entries | when the report format has entries without a finding | Each entry's name, its condition, and what readers supply for it | reader, merge |
 | Reader rules | when needed | Rules for a reader in a split run | reader, checker |
+| Default shape | yes | One line, `one reader` or `automatic`: the shape of a run whose request asks for none | this session |
 | Shape rules | when needed | Conditions that force a shape | this session |
 
 The kinds of Scope lines:
@@ -83,7 +84,8 @@ request that a rule turns into a word acts as that word, with that word's preced
 
 ## Shape
 
-1. `no agents`: one reader. Go to Approval.
+1. `no agents`, or a request with none of the words `single`, `areas N` and `readers N` when the facts file's
+   **Default shape** is `one reader`: one reader. Go to Approval.
 2. In a codebase scope (`<run>/scope.txt` is the one line `.`), write the eligible files of each `<run>/<lang>.txt`
    whose only line is `.` to `<run>/<lang>-files.txt`, one path per line: the files that Phase 1 step 4 writes for
    that list in path mode, with every file of `git -c core.quotePath=false ls-files --cached --others
@@ -103,7 +105,7 @@ request that a rule turns into a word acts as that word, with that word's preced
    words that reduce it (`readers 1`, `areas <M>`, `single`, `no agents`). The checkers start after the readers end,
    one Claude checker per area at most.
 
-Steps 3 to 5 give the automatic shape, when the request has no word that sets the shape:
+Steps 3 to 5 give the automatic shape when the **Default shape** is `automatic` and no word sets the shape:
 
 | Eligible code | Codex available | Codex not available |
 |---|---|---|

@@ -169,9 +169,16 @@ def check():
                 problems.append(f"{h}: Run modes paragraph without references/split-runs.md")
             else:
                 heads = facts.read_text().splitlines()
-                for want in ("## Phases", "## Checker focus"):
+                for want in ("## Phases", "## Checker focus", "## Default shape"):
                     if want not in heads:
                         problems.append(f"{h}/references/split-runs.md: no '{want}' heading")
+                if "## Default shape" in heads:
+                    after = heads[heads.index("## Default shape") + 1 :]
+                    shape = next((line for line in after if line.strip()), "")
+                    if shape not in ("one reader", "automatic"):
+                        problems.append(
+                            f"{h}/references/split-runs.md: Default shape is '{shape}', not 'one reader' or 'automatic'"
+                        )
         for ref in set(re.findall(r"`(references/[\w.-]+\.md)`", skill)):
             if not (d / ref).exists():
                 problems.append(f"{h}: SKILL.md points at missing {ref}")
