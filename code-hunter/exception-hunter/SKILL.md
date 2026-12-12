@@ -108,7 +108,7 @@ evidence bar, and Action.
 A failure the code received — caught, checked, or rejected — and then neither handled, propagated, nor reported. The
 caller gets a success-shaped result.
 
-**Kinds** (the report's Kind column):
+**Kinds** (the report's Kind field):
 
 - `dropped` — nothing happens.
 - `logged-only` — logged, then the code continues as on success.
@@ -132,7 +132,7 @@ caller gets a success-shaped result.
 - A process-boundary catch-all that logs once and continues the loop with the next independent item (a queue
   consumer that nacks the message).
 
-**Evidence bar:** the Failure Dropped cell names the callee and the failure it can report. For `defaulted`, it also
+**Evidence bar:** the Failure dropped field names the callee and the failure it can report. For `defaulted`, it also
 names what the caller does with the default (the empty value → the caller creates a new order). For a justifying
 comment, it names the code that confirms or contradicts it.
 
@@ -174,9 +174,9 @@ A handler written for one failure that also catches others and treats them the s
 - A `try` body whose failures all need the same handling.
 - A retry around an idempotent call whose every failure the code shows is transient.
 
-**Evidence bar:** the Written For cell names the expected failure and which evidence from Terms gave it (the narrow
+**Evidence bar:** the Written for field names the expected failure and which evidence from Terms gave it (the narrow
 type, the mapped value, a comment, or the name). With none, it is not Overbroad Handling: routing rule 1 decides.
-The Also Catches cell names one other failure that reaches the handler: a statement in the `try` body, or a failure
+The Also catches field names one other failure that reaches the handler: a statement in the `try` body, or a failure
 the callee documents or returns.
 
 **Action:** narrow the handler to the expected failure, by the match the language reference names; let every other
@@ -198,7 +198,7 @@ converted, or reported.
 
 **Not a finding:** a custom error type that drops a cause no call site passes to it.
 
-**Evidence bar:** the Lost cell names what is gone (`cause`, `stack`, `traceback`).
+**Evidence bar:** the Lost field names what is gone (`cause`, `stack`, `traceback`).
 
 **Action:** keep the cause in the wrap or the custom type, in the form the language reference names; log the error
 itself, not its message.
@@ -224,7 +224,7 @@ identity check that wrapping breaks.
   reference names its forms). Matching a library's code outside its adapter is Untranslated Boundary Errors.
 - A generic failure that no caller branches on. Not every failure needs a class.
 
-**Evidence bar:** the Consumer cell names the caller that branches on the failure, or the boundary that cannot map it
+**Evidence bar:** the Consumer field names the caller that branches on the failure, or the boundary that cannot map it
 and so returns 500. No consumer → no finding. Location is the consumer's match site. A form the language reference
 adds states its own evidence and Location. Only the Location must be in the target scope; the other site is read as
 context.
@@ -238,7 +238,7 @@ Primitives. Base classes and an `Error` suffix with no consumer are style, never
 
 ### Untranslated Boundary Errors
 
-A failure crosses a layer in the vocabulary of the wrong layer. Two directions (the report's Direction column):
+A failure crosses a layer in the vocabulary of the wrong layer. Two directions (the report's Direction field):
 
 - `inward` — an external library's failure, type, or code is caught or matched outside its adapter.
 - `outward` — the transport boundary maps a failure to the wrong status, or a non-transport unit decides the status:
@@ -286,7 +286,7 @@ One failure handled at more than one layer, so it is logged several times or cau
 - A log line that records a different event: a retry attempt at debug or warn level, a degraded fallback.
 - A log at a process boundary (Terms), where returning is impossible.
 
-**Evidence bar:** the First Handling and Second Handling cells. For log-and-propagate, the second site is the layer
+**Evidence bar:** the First handling and Second handling fields. For log-and-propagate, the second site is the layer
 that logs the same failure again: the boundary handler, or the framework's documented default where the language
 reference's Transport frameworks state one.
 
@@ -319,7 +319,7 @@ tracker needs fixed text.
   lists the Missing values it uses.
 - Interpolated values in an error value: Sentry groups those by stack.
 
-**Evidence bar:** the Missing cell names what is missing (`input`, `step`, `distinct text`, `fixed text`) and who holds
+**Evidence bar:** the Missing field names what is missing (`input`, `step`, `distinct text`, `fixed text`) and who holds
 it (the caller's variable). For a message event, the Scope's Tracker line.
 
 **Action:** add the operation and the identifying input once, at the layer that holds it, in the form the language
@@ -345,8 +345,8 @@ carry on.
 
 **Not a finding:** a not-implemented panic or throw in an implementor: solid-hunter's Broken Substitution.
 
-**Evidence bar:** the Reachable From cell names the entry point (a handler, an exported function, an initializer) or
-`internal only`. The Recovered By cell names the recovery between the panic and the process boundary, or `none`,
+**Evidence bar:** the Reachable from field names the entry point (a handler, an exported function, an initializer) or
+`internal only`. The Recovered by field names the recovery between the panic and the process boundary, or `none`,
 including one the transport framework performs; the language reference names those, and when a panic is therefore
 Critical.
 
@@ -439,6 +439,12 @@ Contextual; never derived from occurrence count.
 ## Audit Workflow
 
 ### Phase 1: Gain Context
+
+**Run modes.** Outside **Party mode**, in Claude Code, a run can split its reading over several readers and pair
+Codex readers and checkers with them. This needs the Agent tool with a `model` and an `effort`, and a background Bash
+command. There, **Context budget.** (step 1) waits until step 4 ends. When step 4 wrote at least one eligible list
+and `<hunter>/../hunter-runs/SKILL.md` exists, where `<hunter>` is the directory this SKILL.md was read from, read
+that file and follow it. Otherwise **Context budget.** applies as written, and the run goes on in this session.
 
 1. **Resolve the raw manifest.** Scope may be:
    - **Diff**: files changed relative to the base branch — committed, staged, unstaged, untracked. Resolve it with
@@ -593,7 +599,7 @@ Save as `YYYY-MM-DD-exception-hunter-audit-{model-name}.md` — `{model-name}` i
 plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A
 caller-specified output path or return mode (e.g. a party-mode orchestrator) overrides this default.
 
-Read `references/report-format.md` for the report template and per-category table schemas.
+Read `references/report-format.md` for the report template, the order of the findings, and the fields of each category.
 
 **Delegated to tools.** Each loaded reference's `## Delegated to tools` section names, one line per tool, the classes of
 defect this hunter leaves to that tool. Do not hunt those classes or run the tool, and do not read its configuration to
@@ -608,7 +614,7 @@ a tool can be set up with a rule off, and naming the rule costs one line.
 
 - **Report only.** The audit report is the deliverable; source files stay untouched, so `git status` shows only the
   report file after the run.
-- **Evidence required.** Every finding cites `file:line` with the exact code, and the category's evidence cells,
+- **Evidence required.** Every finding cites `file:line` with the exact code, and the category's fields,
   named in `references/report-format.md`, are filled from code read, never inferred.
 - **Comments are claims; the code is evidence.** A justifying comment ("the caller retries", over a handler that drops
   the failure) is checked against the code — here, the callers — never trusted.

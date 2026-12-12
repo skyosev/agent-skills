@@ -85,7 +85,7 @@ The version is the `go` directive in `go.mod`. A remedy is proposed only when th
 ### Unmatchable Failures — Go forms
 
 - **Nil sentinel**: `var ErrX error`, never set, so `return ErrX` reports success. Success that looks like failure
-  needs no consumer: every `err != nil` check is one. Matches By `nil check`; the Consumer cell names one check that
+  needs no consumer: every `err != nil` check is one. Matches by `nil check`; the Consumer field names one check that
   gets the wrong answer; Location is the failure site's `return`. Severity High. Action: initialize the sentinel with
   `errors.New`.
 - **String sentinel**: `var ErrX = "…"`. Callers can match it only as text, so it needs a consumer, like any text
@@ -114,8 +114,8 @@ Go covers panics and `recover`; an exit outside `main` and `init` is in Delegate
 - A panic in a goroutine that a handler spawns, with no `recover` in it (routing rule 5).
 - A `recover` in HTTP middleware that does not re-panic `http.ErrAbortHandler`: swallowing it logs a false panic and
   writes to an aborted response.
-- Evidence: Reachable From names `init` when the panic runs at package initialization. `net/http` recovers handler
-  panics on the serving goroutine (it logs `http: panic serving` and drops the connection), so the Recovered By cell
+- Evidence: Reachable from names `init` when the panic runs at package initialization. `net/http` recovers handler
+  panics on the serving goroutine (it logs `http: panic serving` and drops the connection), so the Recovered by field
   names it there, and a panic is Critical only on a goroutine the handler spawns, or under a server with no built-in
   recovery (gRPC without a recovery interceptor, a custom listener).
 

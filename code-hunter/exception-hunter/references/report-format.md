@@ -1,10 +1,16 @@
 # Exception Hunter — report format
 
-The report is, in order: `## Scope`; `## Findings` with one `###` section per category that has at least one finding;
-`## Recommendations (Priority Order)`. Unbraced Scope lines appear on every run that reaches scanning; a `{braced}`
-line appears only when its condition holds. A run that stops early (empty scope, no eligible source) writes the Scope
-lines resolved so far and its `Audit completed` line, nothing else. A category with no findings gets no heading,
-table, or "none found" line; a thin report is a valid result.
+The report is, in order: `## Scope`; `## Findings`, one list of every finding sorted by Severity, then by Impact;
+`## Recommendations (Priority Order)`, which holds the Tooling block of **Delegated to tools.**, then each
+recommendation entry of this format whose condition holds, and no finding: the order of the findings is the
+priority order. A hunter with no Tooling block and no recommendation entry ends the report after its findings.
+Unbraced Scope lines appear on every run that reaches scanning; a `{braced}` line appears only when its condition
+holds. A run that stops early (empty scope, no eligible source) writes the Scope lines resolved so far and its
+`Audit completed` line, nothing else. A run with no findings writes no "none found" line; a thin report is a valid
+result.
+
+In a `{braced}` Scope line or braced part of a line, a closing clause that starts `— only` or `— one` states when the
+line appears or how many such lines there are. It is a note for you, never part of the line.
 
 **Language versions line.** The versions Phase 1 step 5 recorded, with the file each came from. A version that could
 not be read is `unknown`.
@@ -17,23 +23,29 @@ with its boundary files, and the non-request entry points.
 **Policy line.** Present only when repository instructions withdrew a pattern; quotes the instruction and names the
 category and sites it withdrew.
 
-**Evidence cells** follow each category's evidence bar in SKILL.md, or the language reference's for a form it adds or
-a one-language category; this list gives only the form.
+**Order.** Severity Critical → High → Medium → Low, then Impact High → Medium → Low, then the category order of Fields
+below, then the path of the anchor. Number the findings from 1 in that order. A bare `#<n>` names the finding with
+that number; `r<i> #<n>` in a `Read split:` sub-line names a finding of a reader's report.
 
-- **Kind** (Swallowed Errors) is one of `dropped`, `logged-only`, `defaulted`, `skipped`, `overridden`,
-  `never-raised`.
-- **Spawn Form** (Orphaned Async Failures) is kept task never read, `executor.submit`, or `Thread`.
-- **Written For** (Overbroad Handling) names the expected failure and its evidence: the narrow type, the mapped value,
-  a comment, or the name.
-- **Lost** (Broken Error Chains) is one or more of `cause`, `stack`, `traceback`.
-- **Matches By** (Unmatchable Failures) is `message text`, `nil check`, `builtin type`, `generic class`, or
-  `exception group`.
-- **Direction** (Untranslated Boundary Errors) is `inward` or `outward`. **Produces → Should** is the status pair for
-  a wrong status, or `—` for `inward` and for a transport error that a non-request entry point reaches (the Boundary
-  cell names that entry point).
-- **Missing** (Poor Error Context) is one of `input`, `step`, `distinct text`, `fixed text`, with who holds it.
-- **Reachable From** (Panic and Exit Misuse) is the entry point or `internal only`; **Recovered By** is the `recover`
-  between the panic and the process boundary, or `none`.
+**Finding.** One block per finding, each part a paragraph, in this order:
+
+1. The heading `### #<n> · <Severity> severity · <Impact> impact · <Category>`.
+2. `**Location:**` each `file:line` that the finding cites, the sites that its fields name included. The first is
+   its anchor, with its path from the repository root.
+3. The category's fields (Fields below). A field holds a name, a value of its list, or what is wrong in one or two
+   sentences. Its content follows the category's evidence bar in SKILL.md, or the language reference's for a form it
+   adds or a one-language category; Fields below gives only its form.
+4. The evidence: the shortest excerpt of the code that the finding cites and that shows the issue, in a fenced block,
+   with `…` for lines left out. Then, only when the finding rests on it, the comment or record that the finding uses
+   as evidence, quoted to the sentence that matters.
+5. `**Action:**` what to change.
+
+**Code in a block.** Every name, path and expression is in backticks. Code of more than one statement that the
+Action adds or rewrites goes in a fenced block after the sentence that introduces it. An Action that changes three or
+more sites lists one site per bullet.
+
+A block holds no reasoning that cleared the finding: no rule names, no other reading beyond the cross-reference that
+**One site, one finding.** asks for, no trace, no remedy check that found nothing.
 
 ```md
 # Exception Hunter Audit — {date}
@@ -42,12 +54,12 @@ a one-language category; this list gives only the form.
 
 - Surface: {diff / path / codebase}
 - Commit: {short SHA}{, dirty working tree — line numbers match no commit; re-locate findings by symbol name}
-- {Base: {ref} → merge base {short SHA} — diff scope only}
+- {Base: {ref} → merge base {short SHA} — only for diff scope}
 - Files (raw manifest): {count or list}
 - Eligible: {per-language counts or lists}
 - Exclusions: {list — vendored / lockfile / md-only / generated-by-marker / test paths}
 - References loaded: {go, python, typescript as present}
-- {excluded — no reference for .<ext>: {count} files — when applicable, naming each extension}
+- {excluded — no reference for .<ext>: {count} files — only when such files exist, naming each extension}
 - {Deleted in diff: {list} — only for diff scope with deletions}
 - Language versions: {go 1.22 (go.mod) | requires-python >=3.11 | tsconfig lib es2022; node 20 (engines)}
 - {Transport boundaries: {framework — files; non-request entry points}}
@@ -55,65 +67,102 @@ a one-language category; this list gives only the form.
 - {Policy: "{quoted instruction}" — withdraws {category} at {sites}}
 - {not read: {n} files — context budget}
 - {Read split: {n} agents by {unit} — merged by this session}
+- {Run modes: split failed — {its message} — only when the run-mode split failed}
 - Audit completed: {N} findings
 
 ## Findings
 
-### Swallowed Errors
+### #1 · Critical severity · High impact · Overbroad Handling
 
-| # | Location | Code | Kind | Failure Dropped | Severity | Impact | Action |
-| - | -------- | ---- | ---- | --------------- | -------- | ------ | ------ |
-| 1 | jobs/sync.py:40 | `except OSError: return []` | defaulted | `load_batch` raises `OSError` when the share is down; `sync_all` marks the empty batch as synced | Critical | Medium | Let the `OSError` propagate; `sync_all` fails the run |
+**Location:** `repo/order.py:41`, `svc/order.py:22`
 
-### Orphaned Async Failures
+**Handler:** `except Exception: return None`
 
-| # | Location | Code | Spawn Form | Consequence | Severity | Impact | Action |
-| - | -------- | ---- | ---------- | ----------- | -------- | ------ | ------ |
-| 1 | jobs/notify.py:12 | `pool.submit(send_mail, user)` | `executor.submit` | the future is never read, so a failed send is lost | High | Medium | Keep the future and read `.result()`, or log in a done callback |
+**Written for:** NotFound (`None` read as "no order")
 
-### Overbroad Handling
+**Also catches:** `OperationalError` from `session.execute`, and caller `create_order()` inserts a second order
 
-| # | Location | Handler | Written For | Also Catches | Severity | Impact | Action |
-| - | -------- | ------- | ----------- | ------------ | -------- | ------ | ------ |
-| 1 | repo/order.py:41 | `except Exception: return None` | NotFound (`None` read as "no order") | `OperationalError` from `session.execute`; caller `create_order()` inserts a second order | Critical | High | `except NoResultFound: return None` |
+~~~python
+try:
+    return session.execute(q).scalar_one()
+except Exception:
+    return None
+~~~
 
-### Broken Error Chains
+**Action:** `except NoResultFound: return None`
 
-| # | Location | Code | Lost | Severity | Impact | Action |
-| - | -------- | ---- | ---- | -------- | ------ | ------ |
-| 1 | store/load.go:31 | `return errors.New(err.Error())` | cause | Medium | Medium | `fmt.Errorf("load order %s: %w", id, err)` |
+### #2 · Critical severity · Medium impact · Swallowed Errors
 
-### Unmatchable Failures
+**Location:** `jobs/sync.py:40`
 
-| # | Location | Failure Site | Consumer | Matches By | Severity | Impact | Action |
-| - | -------- | ------------ | -------- | ---------- | -------- | ------ | ------ |
-| 1 | svc/order.py:57 | `raise RepositoryError(str(e))` at repo/order.py:30 | `if "duplicate" in str(e)` at svc/order.py:57 | message text | Medium | Medium | A `DuplicateOrder` subclass; `except DuplicateOrder` |
+**Code:** `except OSError: return []`
 
-### Untranslated Boundary Errors
+**Kind:** `defaulted`
 
-| # | Location | Direction | Failure | Boundary | Produces → Should | Severity | Impact | Action |
-| - | -------- | --------- | ------- | -------- | ----------------- | -------- | ------ | ------ |
-| 1 | api/order.go:64 | outward | `ErrOrderNotFound` from `svc.Get` | `writeError` maps every error | 500 → 404 | High | High | Map `ErrOrderNotFound` to 404 in `writeError` |
+**Failure dropped:** `load_batch` raises `OSError` when the share is down, and `sync_all` marks the empty batch as
+synced
 
-### Double Handling
+~~~python
+except OSError:
+    return []
+~~~
 
-| # | Location | First Handling | Second Handling | Severity | Impact | Action |
-| - | -------- | -------------- | --------------- | -------- | ------ | ------ |
-| 1 | svc/load.go:18 | `log.Printf("load: %v", err); return err` | api/middleware.go:30 logs every returned error | Medium | Medium | Return with context; log at the boundary only |
-
-### Poor Error Context
-
-| # | Location | Code | Missing | Severity | Impact | Action |
-| - | -------- | ---- | ------- | -------- | ------ | ------ |
-| 1 | svc/user.go:44 | `return nil, errors.New("user not found")` | input: `id`, held by `Get` | Medium | Medium | `fmt.Errorf("find user %s: %w", id, ErrNotFound)` |
-
-### Panic and Exit Misuse
-
-| # | Location | Pattern | Reachable From | Recovered By | Severity | Impact | Action |
-| - | -------- | ------- | -------------- | ------------ | -------- | ------ | ------ |
-| 1 | api/handler.go:52 | `panic("bad body")` in `go process(body)` | `POST /orders` | none | Critical | High | Return an error; `400` |
+**Action:** Let the `OSError` propagate, so that `sync_all` fails the run.
 
 ## Recommendations (Priority Order)
 
-Group by severity (Critical → High → Medium → Low). Within each group, order by Impact (High → Medium → Low).
+{the Tooling block of Delegated to tools.}
 ```
+
+## Fields
+
+Each category's fields come after `**Location:**`, in this order, each as `**<field>:** <value>`.
+
+### Swallowed Errors
+
+`**Code:**` `except OSError: return []`; `**Kind:**` one of `dropped`, `logged-only`, `defaulted`, `skipped`,
+`overridden`, `never-raised`; `**Failure dropped:**` `load_batch` raises `OSError` when the share is down, and
+`sync_all` marks the empty batch as synced.
+
+### Orphaned Async Failures
+
+`**Code:**` `pool.submit(send_mail, user)`; `**Spawn form:**` a kept task never read, `executor.submit`, or
+`Thread`; `**Consequence:**` the future is never read, so a failed send is lost.
+
+### Overbroad Handling
+
+`**Handler:**` `except Exception: return None`; `**Written for:**` the expected failure and its evidence (the narrow
+type, the mapped value, a comment, or the name): NotFound, `None` read as "no order"; `**Also catches:**`
+`OperationalError` from `session.execute`, and caller `create_order()` inserts a second order.
+
+### Broken Error Chains
+
+`**Code:**` `return errors.New(err.Error())`; `**Lost:**` one or more of `cause`, `stack`, `traceback`.
+
+### Unmatchable Failures
+
+`**Failure site:**` `raise RepositoryError(str(e))` at `repo/order.py:30`; `**Consumer:**`
+`if "duplicate" in str(e)` at `svc/order.py:57`; `**Matches by:**` one of `message text`, `nil check`,
+`builtin type`, `generic class`, `exception group`.
+
+### Untranslated Boundary Errors
+
+`**Direction:**` `inward` or `outward`; `**Failure:**` `ErrOrderNotFound` from `svc.Get`; `**Boundary:**`
+`writeError` maps every error; `**Produces → should:**` the status pair for a wrong status (500 → 404), or `—` for
+`inward` and for a transport error that a non-request entry point reaches, whose Boundary field names that entry
+point.
+
+### Double Handling
+
+`**First handling:**` `log.Printf("load: %v", err); return err`; `**Second handling:**` `api/middleware.go:30`
+logs every returned error.
+
+### Poor Error Context
+
+`**Code:**` `return nil, errors.New("user not found")`; `**Missing:**` one of `input`, `step`, `distinct text`,
+`fixed text`, with who holds it: `input`: `id`, held by `Get`.
+
+### Panic and Exit Misuse
+
+`**Pattern:**` `panic("bad body")` in `go process(body)`; `**Reachable from:**` the entry point (`POST /orders`) or
+`internal only`; `**Recovered by:**` the `recover` between the panic and the process boundary, or `none`.

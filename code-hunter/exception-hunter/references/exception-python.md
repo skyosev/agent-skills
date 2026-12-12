@@ -73,9 +73,9 @@ it.
 ### Unmatchable Failures — Python forms
 
 - A domain failure raised as a builtin (`KeyError` for a missing order) that a caller catches together with the same
-  builtin from library code. Matches By `builtin type`.
+  builtin from library code. Matches by `builtin type`.
 - A plain `except` of one exception class around `asyncio.TaskGroup` or another 3.11+ API that raises
-  `ExceptionGroup`: it never matches. Matches By `exception group`. Action: `except*`.
+  `ExceptionGroup`: it never matches. Matches by `exception group`. Action: `except*`.
 - Action for the other forms: a specific exception class.
 
 ### Poor Error Context — Python forms
@@ -99,7 +99,7 @@ Async work started with no path for its failure to reach code that acts on it.
 **Not a finding:** a task kept in a set and drained by a supervisor that logs its failures.
 
 **Evidence bar:** the spawn site, and the search that found no await, result read, or supervisor. The Consequence
-cell names what is lost: the task's, future's, or thread's failure.
+field names what is lost: the task's, future's, or thread's failure.
 
 **Action:** await it; keep the task and read its result; use `asyncio.TaskGroup` (3.11); for an intentional discard,
 a supervisor that logs.
