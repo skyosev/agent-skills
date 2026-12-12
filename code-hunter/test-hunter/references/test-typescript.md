@@ -155,7 +155,7 @@ The symbol search misses these entry points:
 
 ## Evidence path form
 
-The Test cell is the title path, describe blocks first: `order › total › applies discount`.
+The Test field is the title path, describe blocks first: `order › total › applies discount`.
 
 ## Phase 2 — test scans
 

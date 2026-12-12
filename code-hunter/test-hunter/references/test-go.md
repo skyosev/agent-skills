@@ -54,7 +54,7 @@ rg -H -n --pcre2 '(stretchr/testify|gotest\.tools|google/go-cmp|onsi/ginkgo/v2|o
 - **Assertions:** a `t.Fatal` call is an assertion, also inside a helper the test calls.
 - **`NotNil` on a value that cannot be nil** (Weak): `assert.NotNil(t, v)` or Gomega `NotTo(BeNil())` when the static
   type of `v` is a struct, not a pointer, interface, map, slice, channel, or function. It always passes. Accepted
-  Defect: any result. testifylint does not report it; reading the type decides.
+  defect: any result. testifylint does not report it; reading the type decides.
 - **Conditional checks** (Never executes): `if got != nil { if got.Total != 1750 { t.Errorf(…) } }` skips the check
   when `got` is nil. An `if` whose body is the failure call (`t.Errorf`, `t.Fatal`) is the check itself.
 - **Skips** (Never executes): an unconditional `t.Skip`, `t.Skipf`, or `t.SkipNow`. A skip under a condition
@@ -88,10 +88,10 @@ rg -H -n --pcre2 '(stretchr/testify|gotest\.tools|google/go-cmp|onsi/ginkgo/v2|o
   candidate when no ignore option (`IgnoreTopFunction`, `IgnoreCurrent`) matches the goroutine. A check in another
   test, or goleak in `go.mod` alone, clears nothing.
 - **No `-race` in the test command** (Flaky): in-scope code starts goroutines, but the project's test command never
-  passes `-race`. One row per in-scope test file that drives that code, because the command file is outside the
-  target scope. The Test cell is the file path; the Nondeterminism Source is `no -race in <command file:line>`, or
-  `no -race: no test command found`; the Pattern cell is `policy: no -race`. It is a policy row: a missing flag fails
-  no run and shows no nondeterminism, so its evidence is the command line and the code that starts goroutines.
+  passes `-race`. One finding per in-scope test file that drives that code, because the command file is outside the
+  target scope. The Test field is the file path; the Nondeterminism source is `no -race in <command file:line>`, or
+  `no -race: no test command found`; the Pattern field is `policy: no -race`. It is a policy finding: a missing flag
+  fails no run and shows no nondeterminism, so its evidence is the command line and the code that starts goroutines.
 - **Property-based generators:** rapid, `testing/quick`, and Go fuzzing are random on purpose and report the failing
   input; they are not a Flaky source.
 - **Retries:** `gotestsum --rerun-fails` in a test command is suite-wide.
@@ -187,7 +187,7 @@ The symbol search misses these entry points:
 
 ## Evidence path form
 
-The Test cell is the name `go test -run` matches: `TestTotal/with_discount` (spaces in a subtest name become `_`); a
+The Test field is the name `go test -run` matches: `TestTotal/with_discount` (spaces in a subtest name become `_`); a
 testify suite method is `TestOrderSuite/TestTotal`. A Ginkgo spec is its full text as `--focus` matches it (container
 texts, then the `It` or `Entry` text), with its `file:line`: `Order Total applies the discount (order_test.go:41)`.
 

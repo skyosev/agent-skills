@@ -73,7 +73,7 @@ remedies.
   or copying the code under test: a specification, a hand-worked example, an invariant, a protocol, a separately
   designed reference.
 - **Hidden defect** — a concrete defect in the behavior the test claims to check, for the input the test uses, that
-  the test cannot detect *because of where its expected value comes from*. It must follow from the Oracle Trace: a
+  the test cannot detect *because of where its expected value comes from*. It must follow from the Oracle trace: a
   subject that returns the expected literal (`return 1750`) is not one, because every example-based test misses it.
   When owned code runs between arrangement and assertion, give the value that both sides take under the defect, for
   that input.
@@ -122,13 +122,13 @@ A branch, limit, error path, or state transition in critical code that no test d
   test added with a fix that does not pin the fix.
 - Critical code whose only tests are blind and lie outside the target scope (Within-skill routing).
 
-**Evidence bar:** the Unit cell names why the unit is critical: the wrong result and who pays for it. The Test Search
-cell lists the searches run (Phase 3) and their result; when blind tests are the only coverage, it names them and why
+**Evidence bar:** the Unit field names why the unit is critical: the wrong result and who pays for it. The Test search
+field lists the searches run (Phase 3) and their result; when blind tests are the only coverage, it names them and why
 each is blind; for a diff-mode fix, it names the test the change added, if any, and why it does not pin the fix. An
 edge case is a finding only when the code has the branch, limit, or contract clause that the input exercises. A line
 under a coverage pragma or a config exclusion is a finding only when the mapping finds no test that drives it. A
-critical unit that no test drives gets one row that lists its untested branches; a unit that some test drives gets one
-row per untested branch. A language with no test files anywhere in the repository (Phase 3 finds none) gets
+critical unit that no test drives gets one finding that lists its untested branches; a unit that some test drives gets
+one finding per untested branch. A language with no test files anywhere in the repository (Phase 3 finds none) gets
 `no tests found: <lang>` in Scope.
 
 **Not a finding:** a generic edge-case checklist (nil, empty, Unicode, maximum, timeout for every function); thin
@@ -152,12 +152,12 @@ derivation, from the test's own arrangement, from a double's configured value, o
 wrote. It includes **oracle-coupled** tests, whose expected side re-derives the result closely enough to share its
 defects.
 
-**Kinds** — the Oracle Trace cell names one:
+**Kinds** — the Oracle trace field names one:
 
 1. **Subject on both sides** — the expected side calls the code under test, or a production helper it delegates to.
-   Hidden Defect: any change to the subject.
+   Hidden defect: any change to the subject.
 2. **Mirror computation** — the expected side re-derives the result with the same formula, the same library call the
-   code makes, or a copy of the production algorithm. Hidden Defect: a rule that both copies get wrong. The test still
+   code makes, or a copy of the production algorithm. Hidden defect: a rule that both copies get wrong. The test still
    catches a later change to either copy, so a mirror is never High.
 3. **Arrangement echo** — asserts a value the test set, carried to the assertion only by mechanics that are not owned
    code: assignment, a record or object literal, the framework, a double.
@@ -170,9 +170,9 @@ defects.
    expected file, so every fresh checkout writes it again. Check each snapshot and golden file the scans found with
    `git check-ignore -- <path>`; it takes paths, not globs.
 
-**Evidence bar:** an **Oracle Trace** — the expected value followed back from the assertion to its source
-(`want ← Total(order)`) — and a **Hidden Defect** that follows from it. When no owned code runs between arrangement and
-assertion, the Hidden Defect is `any — no owned code runs`, and the Oracle Trace shows that.
+**Evidence bar:** an **Oracle trace** — the expected value followed back from the assertion to its source
+(`want ← Total(order)`) — and a **Hidden defect** that follows from it. When no owned code runs between arrangement and
+assertion, the Hidden defect is `any — no owned code runs`, and the Oracle trace shows that.
 
 **Not a finding:**
 
@@ -195,7 +195,7 @@ name the test that replaces it.
 ### Inert and Weak Tests
 
 A test that cannot fail on a wrong result: it has no assertion, it never runs, its assertion never executes, or its
-assertion accepts the result a plausible defect produces. The Kind cell takes one of four values; each language
+assertion accepts the result a plausible defect produces. The Kind field takes one of four values; each language
 reference maps its own forms to them:
 
 - **Absent** — no assertion (Terms), or a form the language reference adds.
@@ -212,8 +212,8 @@ reference maps its own forms to them:
   - A test file that no command in the repository runs, when the repository shows the exclusion: a runner config
     pattern excludes the file, or a command deselects its tag or marker and no command selects it (the language
     reference names the forms). The commands are those the repository holds: build
-    files, package scripts, CI workflows. One row per exclusion, listing its files. A job outside the repository may
-    still run them, so the Accepted Defect cell states that boundary: `no command in the repository runs it — read:
+    files, package scripts, CI workflows. One finding per exclusion, listing its files. A job outside the repository may
+    still run them, so the Accepted defect field states that boundary: `no command in the repository runs it — read:
     <files>`. Collection that depends on anything else (a config computed in code, a workspace or project file, a
     command the repository does not show) fails closed: the tests count as live, and Scope records `collection not
     resolved: <pattern or files>`. Runner configs are read, never simulated.
@@ -224,7 +224,7 @@ reference maps its own forms to them:
   - An interaction assertion without arguments when the arguments are the contract.
   - An absence check on an effect that the subject produces asynchronously, with no wait, flush, or timer advance
     before it (a check that no email was sent, right after a click whose handler awaits first): the check runs
-    before the effect can happen. The Accepted Defect is the effect happening after the check, and it cites the
+    before the effect can happen. The Accepted defect is the effect happening after the check, and it cites the
     line where the subject defers the effect.
   - A non-discriminating double: one fake serves both the success and the failure path, or answers any input, so the
     wrong branch or a wrongly forwarded argument also satisfies the assertion.
@@ -236,9 +236,9 @@ reference maps its own forms to them:
   check), or added a skip, while the behavior the assertion checked still exists and no remaining test checks it. A
   skip or a weaker matcher that the diff added is Weakened in diff when it clears that bar; when another test still
   checks the behavior, judge it as Never executes or Weak. Phase 2's nomination of the same line merges into whichever
-  row results.
+  finding results.
 
-**Evidence bar:** the **Accepted Defect** — the result a plausible defect in the subject produces that still passes
+**Evidence bar:** the **Accepted defect** — the result a plausible defect in the subject produces that still passes
 (`Total returns 0: the existence check passes`). Never executes: why the assertion does not run. Weakened in diff: the
 line at the merge base, the working-tree code that still has the behavior it checked, and the search that shows no
 remaining test checks it.
@@ -277,7 +277,7 @@ A test that a behavior-preserving change turns red, because it asserts on implem
 - **Change-detector tests**: the test reads a source file and asserts on its text, or asserts that a removed symbol,
   file, or import stays absent.
 
-**Evidence bar:** a **Breaking Refactor** — `inline applyDiscount into Total: the call-count assertion fails`.
+**Evidence bar:** a **Breaking refactor** — `inline applyDiscount into Total: the call-count assertion fails`.
 
 **Not a finding:** call counts at a boundary that the business cares about (one email, one charge, the number of
 attempts a retry policy makes); a test that reads private state that no public behavior shows; a call to a private
@@ -301,11 +301,11 @@ binds it to the real type, or the subject never reaches it.
   is a divergence.
 - An unreached double: the patch or spy replaces a name the subject never looks up, so the real collaborator runs.
 
-**Evidence bar:** the Divergence cell cites the real implementation's lines (`repo.go:52 reports not-found; the fake
+**Evidence bar:** the Divergence field cites the real implementation's lines (`repo.go:52 reports not-found; the fake
 returns an empty result`). The auditor resolves the implementation behind the replaced interface or module; when it
-cannot, there is no row. Unreached: the subject's import or call line, and the patch or spy target. An unbound double
-is a row only with a drift that exists now; unbound doubles with no drift go to Scope as one line per language
-(`unbound doubles without drift: <n> files — <dir> (<n>), …`).
+cannot, there is no finding. Unreached: the subject's import or call line, and the patch or spy target. An unbound
+double is a finding only with a drift that exists now; unbound doubles with no drift go to Scope as one line per
+language (`unbound doubles without drift: <n> files — <dir> (<n>), …`).
 
 **Which category judges a double:**
 
@@ -347,7 +347,7 @@ step that the code under test reads.
 - **Data Clumps in test helpers**: the same three or more domain values passed together through several helpers → a
   builder with defaults, so each test states only the values it depends on.
 
-**Evidence bar:** the Locations cell lists every copy in the repository; a copy outside the target scope is marked
+**Evidence bar:** the Location lists every copy in the repository; a copy outside the target scope is marked
 `(context)`.
 
 **Not a finding:** repeated values that each case depends on — the reader must see what matters; test infrastructure
@@ -355,7 +355,7 @@ parameters (the test handle, a context, a database handle, a client), which are 
 
 **Action:** a builder with defaults, a fixture, or a parameterized case.
 List the differences between the copies first. The builder holds only what every copy does; each difference stays at
-its call site, and a diverged one (above) is named in the row.
+its call site, and a diverged one (above) is named in the finding.
 
 **Ownership:** simplicity-hunter routes test-code duplication here. smell-hunter routes Data Clumps in test helpers
 here. Duplication inside a test-support package outside test paths is simplicity-hunter's, as production code. Shared
@@ -384,12 +384,12 @@ A test whose result depends on time, order, shared state, a real service, or a l
   are not closed, async sessions in fixtures without teardown, leaked concurrent work.
 - A form the language reference adds.
 - Retries aimed at a test or its file (each language reference lists its runners' forms). A retry turns an
-  intermittent failure green, a real intermittent regression included. It is not a Nondeterminism Source by itself:
-  it makes the Flaky finding of each test it covers High when that test drives critical code, and that row's
-  Nondeterminism Source cell names it. A suite-wide retry (a retry setting in the runner config, a rerun option in the
+  intermittent failure green, a real intermittent regression included. It is not a Nondeterminism source by itself:
+  it makes the Flaky finding of each test it covers High when that test drives critical code, and that finding's
+  Nondeterminism source field names it. A suite-wide retry (a retry setting in the runner config, a rerun option in the
   test command) changes no severity; Scope records it as `suite-wide retry: <setting> at <file:line>`.
 
-**Evidence bar:** the Nondeterminism Source cell holds two things, as an Oracle Trace does for a tautology:
+**Evidence bar:** the Nondeterminism source field holds two things, as an Oracle trace does for a tautology:
 
 - **The trace** — the source at `file:line`, followed to what the test checks.
 - **The values that change the outcome** — the values of the source that change the check's result, or cause an
@@ -415,7 +415,7 @@ stay invariant-hunter's. smell-hunter routes shared mutable state between tests 
 ### Within-skill routing
 
 Precedence decides only between categories that describe the same defect: the same lines and the same cause. A test
-with independent defects (a weak assertion and a fixed sleep) gets one row per defect. Each defect is reported once,
+with independent defects (a weak assertion and a fixed sleep) gets one finding per defect. Each defect is reported once,
 under the first category in this order that describes it:
 
 1. Does the test run, and does its assertion execute? No → Inert and Weak Tests (Absent, Never executes).
@@ -436,7 +436,7 @@ Production side: critical behavior that no test drives → Coverage Gaps. Critic
 names them. Never both. The same holds for a critical path that no test drives because a double diverges: Test
 Double Misuse at the double when its test is in the target scope, otherwise a Coverage Gap that names the double.
 One exception: in diff mode, a fix that no test pins stays a Coverage Gap at the production change, even when the
-change added a test; that test gets its own row only when it is blind or weak for what it does check.
+change added a test; that test gets its own finding only when it is blind or weak for what it does check.
 In diff mode, a branch of critical code whose only check the change removed (a test file, a test, or an assertion) →
 Inert and Weak Tests (Weakened in diff), never a Coverage Gap. The unit's other untested branches keep their gap.
 
@@ -474,13 +474,19 @@ share the state, the double, or the setup.
 
 ### Phase 1: Gain Context
 
+**Run modes.** Outside **Party mode**, in Claude Code, a run can split its reading over several readers and pair
+Codex readers and checkers with them. This needs the Agent tool with a `model` and an `effort`, and a background Bash
+command. There, **Context budget.** (step 1) waits until step 4 ends. When step 4 wrote at least one eligible list
+and `<hunter>/../hunter-runs/SKILL.md` exists, where `<hunter>` is the directory this SKILL.md was read from, read
+that file and follow it. Otherwise **Context budget.** applies as written, and the run goes on in this session.
+
 **Deleted test files (diff mode).** The call that resolves the scope (step 1) also writes `$DELETED` to
-`<run>/deleted.txt`; in party mode, write the deleted-in-diff list from `scope-meta.txt` there. With no deletions the
-file is empty: an empty list, not a STOP. Step 2 detects languages from it as well as from the manifest, so a deleted
-Python test is seen in a Go-only diff. Deleted paths never enter `scope.txt` or a `<lang>.txt`, so no scan runs
-against them; Phase 4 reads the test paths among them at the merge base. A language detected only from `deleted.txt`
-loads its reference, for the Test cell's evidence path form, and gets no `<lang>.txt` and no split: steps 4 to 6 and
-Phases 2, 3, and 5 skip it.
+`<run>/deleted.txt`; in party mode, write there the path of each `deleted:` line of `scope-meta.txt`. With no
+deletions the file is empty: an empty list, not a STOP. Step 2 detects languages from it as well as from the manifest,
+so a deleted Python test is seen in a Go-only diff. Deleted paths never enter `scope.txt` or a `<lang>.txt`, so no
+scan runs against them; Phase 4 reads the test paths among them at the merge base. A language detected only from
+`deleted.txt` loads its reference, for the Test field's evidence path form, and gets no `<lang>.txt` and no split:
+steps 4 to 6 and Phases 2, 3, and 5 skip it.
 
 **Deletions-only run** — no eligible file in scope and at least one deleted test path. It is an exception to both
 shared empty-scope stops. When `$SCOPE` is empty, the stop in `references/diff-scope.md` does not apply yet: drop the
@@ -622,7 +628,7 @@ Map both directions, project-wide:
   so a test outside the shared test paths still counts as coverage. Also search every entry point in the language
   reference's Coverage mapping blind spots list. A unit with no test reference of its own is mapped through its
   callers, up to an entry point that tests drive; the branch's distinguishing input then decides whether a test
-  reaches the branch. Each search and its result go in the Test Search cell.
+  reaches the branch. Each search and its result go in the Test search field.
 - For each in-scope test: the production code it drives, and the real implementation behind each double of owned
   code.
 
@@ -633,7 +639,7 @@ up to a tested entry point resolves, so it is mapped, not recorded.
 A test counts as coverage only when it runs and can fail. A file that no command runs (Never executes) is no
 coverage, nor is a form the language reference lists as not coverage (an expected-failure test, for example).
 
-Done when every Coverage Gaps candidate has a Test Search result (the tests that drive that branch, or none) or its
+Done when every Coverage Gaps candidate has a Test search result (the tests that drive that branch, or none) or its
 unit has an `unresolved coverage` line, and every in-scope test has the production code it drives and, for each double
 of owned code, its real implementation or a note that it is unresolved.
 
@@ -675,8 +681,8 @@ too; clear the category's evidence bar; then apply the gated signals the loaded 
 **Siblings.** A scan nominates a pattern; a finding has a reason (a fixture too small to reach the guard, a schema
 field with no lower bound). When a candidate becomes a finding, search for that reason in the same test file and in
 the production files that the finding cites. Each hit is a new candidate, and this phase judges it like any other.
-A confirmed sibling with the same Action joins the row's Location; one with another Action gets its own row. A
-sibling outside the target scope is context: it joins the Location marked `(context)` and anchors no row.
+A confirmed sibling with the same Action joins the finding's Location; one with another Action gets its own finding. A
+sibling outside the target scope is context: it joins the Location marked `(context)` and anchors no finding.
 
 Work in this order, so that a run the context budget cuts short has judged what matters most: candidates at critical
 units first, then tests with a targeted-scan hit, then tests that only the census nominates. When the budget ends
@@ -695,8 +701,8 @@ Save as `YYYY-MM-DD-test-hunter-audit-{model-name}.md` — `{model-name}` is the
 plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A
 caller-specified output path or return mode (e.g. a party-mode orchestrator) overrides this default.
 
-Read `references/report-format.md` for the report template and per-category table schemas.
-When the report merges several runs, read `references/merge-runs.md`.
+Read `references/report-format.md` for the report template and per-category fields.
+When the report merges separate runs of this hunter, read `references/merge-runs.md`.
 
 **Delegated to tools.** Each loaded reference's `## Delegated to tools` section names, one line per tool, the classes of
 defect this hunter leaves to that tool. Do not hunt those classes or run the tool, and do not read its configuration to
@@ -713,20 +719,20 @@ a tool can be set up with a rule off, and naming the rule costs one line.
   command that may write, and Scope lists every path it changed.
 - **Never install.** A requested test run uses only tools the project already has; mutation tools never run.
 - **Evidence required.** Every finding cites `file:line` with the exact test or production code, and its category's
-  evidence cell is filled from the code read. A Hidden Defect, Accepted Defect, or Breaking Refactor is reasoned from
+  evidence fields are filled from the code read. A Hidden defect, Accepted defect, or Breaking refactor is reasoned from
   that code and names the lines it follows from.
   A consequence (a wrong drawing, a wrong amount) names the reader at `file:line` that turns the wrong value into it,
   or the public export that hands the value to callers. Trace it from the public entry point, with input that its
   validators accept; a finding about validation traces the rejected input to its rejection. A claim about other tests
   ("only the snapshots catch it", "the other rows fail") names the search for tests of that value, and works the
-  defect through each test it names. A description of another test's oracle ("hand-worked") is an Oracle Trace.
+  defect through each test it names. A description of another test's oracle ("hand-worked") is an Oracle trace.
   A code comment, a fixture value, or a value that a command printed is quoted exactly, with its `file:line` or
   command.
 - **Proposed assertions are worked.** An assertion that an Action proposes states its expected value from an
   independent oracle (Terms), never from the subject's current output. Work it through the code read, for the test's
-  input, and cite the lines. It holds on the current output, unless the row names a production defect. It fails on
-  a named wrong outcome: the row's Accepted Defect or Hidden Defect; for a Coverage Gap, a wrong result of the
-  untested branch. A replacement for a Brittle Test passes after the Breaking Refactor. When the code read does not
+  input, and cite the lines. It holds on the current output, unless the finding names a production defect. It fails on
+  a named wrong outcome: the finding's Accepted defect or Hidden defect; for a Coverage Gap, a wrong result of the
+  untested branch. A replacement for a Brittle Test passes after the Breaking refactor. When the code read does not
   settle the value, write `value not worked`.
 - **One defect, one finding.** The within-skill routing decides the category; a defect owned by another hunter is
   cross-referenced to it and not scored here.

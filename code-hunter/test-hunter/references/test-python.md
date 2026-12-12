@@ -62,7 +62,7 @@ printf '%s\n' $PY_FILES | grep -Ev "$TEST_RE" > <run>/python-prod.txt || echo /d
 - **Non-strict `xfail`** (Weak): an unconditional `@pytest.mark.xfail` with no `strict=True` and no `raises=`, when
   the config sets neither `strict_xfail` (named `xfail_strict` before pytest 9) nor `strict`, and no command passes
   `--runxfail`. XFAIL and XPASS both leave the run green, so once the bug is fixed the test guards nothing. Accepted
-  Defect: any result. A strict `xfail` is not a finding. Phase 3 counts no `xfail` test as coverage, strict or not:
+  defect: any result. A strict `xfail` is not a finding. Phase 3 counts no `xfail` test as coverage, strict or not:
   until it passes, any failure counts as expected.
 - **`pytest.xfail()` called unconditionally in a test body** (Never executes): the rest of the body never runs.
 - **A `Test*` class that defines `__init__`** (Never executes): pytest does not collect it and only warns.
@@ -131,7 +131,7 @@ The symbol search misses these entry points:
 
 ## Evidence path form
 
-The Test cell is the pytest node ID: `tests/test_order.py::TestTotal::test_discount[gold]`.
+The Test field is the pytest node ID: `tests/test_order.py::TestTotal::test_discount[gold]`.
 
 ## Phase 2 — test scans
 
