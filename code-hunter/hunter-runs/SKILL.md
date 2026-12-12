@@ -323,7 +323,8 @@ every clause about a finding's origin and verdicts goes to the merge log (step 1
      clear the evidence bar, the **Join** precedence picks. Where no rule of it applies, keep the copy with more
      locations, then the copy from the lower area number, then the one with the lower report ID. The finding takes
      the higher Severity and the higher Impact of the copies. When each copy has a location with no near location in
-     the other, its Location lists the locations of all, and its Action covers them. Its anchor is the anchor of a
+     the other, its Location lists the locations of all, also those that a copy cites only as context. Its Action covers
+     each site of the defect, and needs no word for a location cited only as context. Its anchor is the anchor of a
      copy: the one whose path sorts first, and of two on one path, the lower line. The anchor comes first in the
      Location. The merge writes no anchor that no checked reply holds. When another surviving copy shows a case of
      the defect that the kept claim leaves out, and that case clears the evidence bar, widen the finding: add words
