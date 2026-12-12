@@ -61,7 +61,7 @@ whether it applies and why.
   hand-written union parallel to a runtime array is a declaration duplicating a value, so it is here.
 - **Source kind** — where the canonical declaration lives: *sibling type* (the other hand-written declaration),
   *runtime value* (a constant array or object), *schema* (a model of a schema library the project already has).
-  Named in the report's Source cell.
+  Named in the report's Source field.
 - **Consolidation path** — the concrete fix a Duplicated Type Declarations finding must name; one of two. (a) A
   *type-level derivation* that preserves the shape, by a mechanism the language reference names. (b) *Delete and
   use*: one copy is deleted and the other used directly, which requires that every former site of the deleted copy
@@ -131,7 +131,7 @@ One shape declared twice by hand, where one declaration could follow the other, 
 - The same complex inline type expression (a nested generic, a long function type) repeated at independent sites
 
 **Evidence bar:** name the concept both declare; map every member of the derived declaration onto the source (subset,
-superset, or a modifier change: optional, readonly, nullable) — the Overlap cell says `mapped/total`; name the
+superset, or a modifier change: optional, readonly, nullable) — the Overlap field says `mapped/total`; name the
 consolidation path (derive or delete-and-use) at equal precision, with every former site of a copy to be deleted read;
 show neither copy is a generated or external type. For a repeated inline expression: the independent sites, and that
 naming it once reduces concepts.
@@ -146,7 +146,7 @@ consolidation path at equal precision exists. Two types sharing some members, ea
 survivor; when no consolidation path fits, drop. For a repeated inline expression: name it once.
 
 **Severity:** High when the copies have already diverged for the same concept with both live (a member present in
-one, absent or differently typed in the other, both consumed); the divergence is named in Evidence.
+one, absent or differently typed in the other, both consumed); the divergence is named in the evidence.
 
 **Ownership:** the declaration-vs-value test (see Terms). simplicity-hunter keeps repeated logic and repeated runtime
 values, and its own rule "duplication derivable from an existing source of truth" for values; two declared types of one
@@ -285,9 +285,9 @@ Alias vs Named Type Mechanics fix.
 **Test files are excluded from findings.** Test paths are listed in each language reference. The exclusion is **by
 path**: a production helper under `tests/` is not audited.
 
-Test files are **read as context**: a test instantiation of a generic is listed in the Instantiations cell and marked
+Test files are **read as context**: a test instantiation of a generic is listed in the Instantiations field and marked
 `(test)`; it never counts as variation and never drops a finding, and the Action says how the test survives the
-specialization. Test evidence never raises Severity. Cite the test file in the Evidence cell; anchor the finding at
+specialization. Test evidence never raises Severity. Cite the test file in the evidence; anchor the finding at
 the production declaration.
 
 ## Severity and Impact
@@ -297,7 +297,7 @@ Every finding carries **both**.
 **Severity — behavioral risk if left as-is:**
 
 - **Critical** — never available. Type structure debt is not itself a production defect. A drifted duplicate that is
-  already producing wrong behavior names the divergence in Evidence and reports at High; the runtime defect is not
+  already producing wrong behavior names the divergence in the evidence and reports at High; the runtime defect is not
   scored here and this skill does not route it.
 - **High** — a live defect a category's **Severity:** line names.
 - **Medium** — the default for a finding that clears its bar.
@@ -313,6 +313,12 @@ every handler imports is High impact at Medium severity; a phantom parameter on 
 ## Audit Workflow
 
 ### Phase 1: Gain Context
+
+**Run modes.** Outside **Party mode**, in Claude Code, a run can split its reading over several readers and pair
+Codex readers and checkers with them. This needs the Agent tool with a `model` and an `effort`, and a background Bash
+command. There, **Context budget.** (step 1) waits until step 4 ends. When step 4 wrote at least one eligible list
+and `<hunter>/../hunter-runs/SKILL.md` exists, where `<hunter>` is the directory this SKILL.md was read from, read
+that file and follow it. Otherwise **Context budget.** applies as written, and the run goes on in this session.
 
 1. **Resolve the raw manifest.** Scope may be:
    - **Diff**: files changed relative to the base branch — committed, staged, unstaged, untracked. Resolve it with
@@ -478,11 +484,11 @@ Save as `YYYY-MM-DD-type-hunter-audit-{model-name}.md` — `{model-name}` is the
 plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A
 caller-specified output path or return mode (e.g. a party-mode orchestrator) overrides this default.
 
-Read `references/report-format.md` for the report template and per-category table schemas.
+Read `references/report-format.md` for the report template, the order of the findings, and the fields of each category.
 
 ## Operating Constraints
 
 - **Report only.** The audit report is the deliverable; source files stay untouched.
-- **Evidence required.** Every finding cites `file:line` with the exact declaration and fills every evidence cell
+- **Evidence required.** Every finding cites `file:line` with the exact declaration and fills every field
   `references/report-format.md` defines from code read, never inferred.
 - **Hand off.** A candidate another hunter owns is cross-referenced, never scored.

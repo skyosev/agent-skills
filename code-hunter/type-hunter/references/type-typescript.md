@@ -50,11 +50,11 @@ are also ineligible.
   types the accepted input; io-ts `t.TypeOf` / `t.OutputOf`; TypeBox `Static<typeof T>`; Valibot `InferOutput` /
   `InferInput`; ArkType `typeof T.infer`; or the equivalent in whatever library the project already has — only an
   installed library. A transforming schema has an input type and an output type, and its serialized form may differ
-  from both. The Evidence names whether the copy is accepted input, decoded output, or serialized data;
+  from both. The evidence names whether the copy is accepted input, decoded output, or serialized data;
   a manual type for the *serialized* form of a transforming schema may have no role-matching inference type → drop.
 - **Parallel enums or unions for one value set** → delete-and-use; parallel `enum` and union → also Enum Construct
   Mechanics at the `enum`, cross-referenced, one finding per site by within-skill precedence (the duplication is
-  reported; the Evidence names the enum reading).
+  reported; the evidence names the enum reading).
 
 ### Generics That Never Vary — TypeScript forms
 
@@ -199,7 +199,7 @@ For each pair of declarations nominated as duplicates:
 - Name the concept, map every member. Source kind: sibling → the utility type; runtime value → `as const` +
   indexed access; schema → the inference type in the role the copy plays (input, output, serialized — none
   matching → drop).
-- Both copies live and already diverged, both consumed → name the divergence in Evidence.
+- Both copies live and already diverged, both consumed → name the divergence in the evidence.
 - An `as const` value with no parallel declared type → invariant-hunter; not here.
 - A wrapper the forwarding scan nominates: does it pass its whole list on unchanged to one function `f`, and does
   each parameter equal its member of `Parameters<typeof f>`? Yes, with `f` neither overloaded nor generic → the

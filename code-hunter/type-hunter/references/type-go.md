@@ -181,7 +181,7 @@ For each pair of structs nominated as duplicates:
   the wire or storage shape allow nesting (field)? Does every site of one copy accept the other (delete-and-use)?
   None → drop.
 - Both copies live and already diverged (a field in one, absent or differently typed in the other, both consumed)?
-  → name the divergence in Evidence.
+  → name the divergence in the evidence.
 
 For each type parameter:
 

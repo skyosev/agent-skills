@@ -15,7 +15,8 @@ HUNTERS = sorted(d.name for d in ROOT.glob("*-hunter"))
 NOT_SLOP = [h for h in HUNTERS if h != "slop-hunter"]  # slop's step 1 differs on purpose: diff is its default scope
 COMMENT_RULE = ["doc-hunter", "slop-hunter", "smell-hunter"]
 # hunters that have the Run modes paragraph and a references/split-runs.md, and write their findings as numbered blocks
-ADOPTED = ["exception-hunter", "invariant-hunter", "simplicity-hunter", "slop-hunter", "smell-hunter", "solid-hunter"]
+ADOPTED = ["exception-hunter", "invariant-hunter", "simplicity-hunter", "slop-hunter", "smell-hunter", "solid-hunter",
+           "type-hunter"]
 TABLES = [h for h in HUNTERS if h not in ADOPTED]
 # hunters whose references hold a `## Delegated to tools` section
 DELEGATING = ["boundary-hunter", "doc-hunter", "exception-hunter", "invariant-hunter", "security-hunter",
