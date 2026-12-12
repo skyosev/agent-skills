@@ -17,15 +17,18 @@ checkers. This session judges disputes and joins duplicates, so it writes none o
 findings, and opens code only where a merge step asks. The readers answer the context budget, so ask nothing about
 it. With one reader, this session is the reader: it continues `<hunter>/SKILL.md` from Phase 1 step 5.
 
+A run that stops before any reader starts writes no report file, also when the request names a path for the report:
+a caller that finds the file takes it for a finished audit.
+
 `<hunter>` is the directory of the hunter whose **Run modes.** paragraph led here, and `<hunter name>` is the name of
 that directory. `<hunter-runs>` is the directory that this SKILL.md was read from, `<root>` is the repository root,
 and `<run>` is the run directory of the hunter's **Persist run state.**
 
 ## The facts file
 
-Read `<hunter>/references/split-runs.md` on every run, before the shape. When it has no `## Phases` or no
-`## Checker focus` heading, start nothing: the final reply is
-`<hunter name>: references/split-runs.md has no ## <heading>`, and the run stops.
+Read `<hunter>/references/split-runs.md` on every run, in a tool call of its own, and check its headings before any
+step of Shape. When it has no `## Phases` or no `## Checker focus` heading, the run stops there: no step of Shape
+runs, and the final reply is `<hunter name>: references/split-runs.md has no ## <heading>`.
 
 Its headings, in this order:
 
@@ -343,10 +346,10 @@ every clause about a finding's origin and verdicts goes to the merge log (step 1
    again: its checker has run them. The `Action changed:` clause names a checker when the Action is that checker's
    new Action word for word, and `this session` when the merge wrote it. Every finding whose Action differs from its
    kept copy's gets the `Action changed` clause.
-8. **Layout.** One list in the report format's Order. Number the findings from 1, and fix every `#<n>`, those inside
-   the blocks included: a reader's `#<n>` names a finding of its own report, which the key of its copy names. Give a
-   Scope line that cites finding numbers the final numbers too: a dropped finding's number goes, and a line left with
-   no number goes.
+8. **Layout.** One list in the report format's Order. Number the findings from 1, and fix every `#<n>` that a reader
+   wrote, those inside the blocks included: a reader's `#<n>` names a finding of its own report, which the key of its
+   copy names. Give a line of the facts file's **Scope lines** that cites finding numbers the final numbers too: a
+   dropped finding's number goes, and a line left with no number goes.
 9. **Count.** `Audit completed: <N> findings` counts the findings. Add one ending per case:
    - `— partial: <scope> not audited`: no reader of the scope completed;
    - `— partial: <scope> <position> not audited` or `— partial: <scope> <position> not started`: one reader of a
@@ -367,7 +370,8 @@ every clause about a finding's origin and verdicts goes to the merge log (step 1
       `Scope differs: <line> — <report IDs>` line, which the **Once** kind writes after the line that it names, is
       the merge's own and stays.
     - The `Read split:` line. `<alias>` is the `model` that the Claude readers got. Under it, one sub-line for each
-      reader or checker whose status is neither `completed` nor `no findings`.
+      reader or checker whose status is neither `completed` nor `no findings`, with its status word for word: the
+      `r<i> #<n>` of a status names a finding of a report, not of the final list.
 
       ```md
       - Read split: <n> readers over <the whole scope | <n> areas by package>, <automatic | requested: <the words>> — per <area | scope> <N> Claude (<alias>, xhigh)[ and <N> Codex (gpt-6.2-sol, high)] — <Claude checker | Claude and Codex checkers> — merged by this session
