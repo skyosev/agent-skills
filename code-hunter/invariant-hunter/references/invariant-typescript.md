@@ -30,7 +30,7 @@ ineligible.
 
 ### Loose Optionality — TypeScript forms
 
-`?:` fields and parameters, `T | undefined`, `Partial<T>` handed past the construction boundary. The Evidence cell
+`?:` fields and parameters, `T | undefined`, `Partial<T>` handed past the construction boundary. The evidence
 reads every constructor, factory, deserializer (`fromJSON`, ORM hydration, `Object.assign`), spread, later assignment,
 and `delete`. With `exactOptionalPropertyTypes` off, `?:` admits explicit `undefined` as well as omission; the
 proposal states which is being closed.

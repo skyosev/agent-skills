@@ -115,10 +115,10 @@ callers.
 
 **Not a finding:** an optional utility parameter on a helper that genuinely serves optional and required callers.
 
-**Evidence bar:** the **construction-and-mutation argument** in one cell — every producer and every later write read
-(assignments, removals, deserialization, aliasing). In a closed unit the repository *is* the world and the argument
-can close; export alone is no limit. When the type's unit is open (Closed consumer set, below) and its
-contract permits omission, the finding is **withdrawn** and the limitation recorded in Scope.
+**Evidence bar:** the **construction-and-mutation argument** in the finding's evidence — every producer and every later
+write read (assignments, removals, deserialization, aliasing). In a closed unit the repository *is* the world and the
+argument can close; export alone is no limit. When the type's unit is open (Closed consumer set, below) and its contract
+permits omission, the finding is **withdrawn** and the limitation recorded in Scope.
 
 **Closed consumer set.** An exported type whose unit is closed is judged in tree, export alone being no limit; one
 whose unit is open has producers and writers outside the tree that cannot be enumerated, and is **withdrawn** when
@@ -136,8 +136,8 @@ a package a `[project]` / `[tool.poetry]` distribution declares with a public im
 signals. `__main__.py` and `[project.scripts]` are **not** application signals — libraries ship CLIs that way. No
 release workflows or tags are read.
 
-**Action:** make required at the construction boundary. One finding per invariant: when this finding exists for a
-field, its consumers' defaults, optional accesses, presence checks, and type claims are cited in Evidence, not reported
+**Action:** make required at the construction boundary. One finding per invariant: when this finding exists for a field,
+its consumers' defaults, optional accesses, presence checks, and type claims are cited in its evidence, not reported
 separately under Defensive Access or Unguarded Type Assertions.
 
 **Ownership:** two optionals never both present, "only valid when X" — no discriminant exists yet — is smell-hunter's
@@ -158,7 +158,7 @@ always present in this context.
 **Not a finding:** defensive access at a trust boundary — external API response, user input, config default. *Is* a
 finding when the value has already been resolved at the construction boundary and the guard sits downstream.
 
-**Evidence bar:** the Guaranteed By cell names the upstream site that always sets the value.
+**Evidence bar:** the Guaranteed by field names the upstream site that always sets the value.
 
 **Action:** tighten the upstream type; the guard then becomes deletable.
 
@@ -274,6 +274,12 @@ impact at Medium severity.
 ## Audit Workflow
 
 ### Phase 1: Gain Context
+
+**Run modes.** Outside **Party mode**, in Claude Code, a run can split its reading over several readers and pair
+Codex readers and checkers with them. This needs the Agent tool with a `model` and an `effort`, and a background Bash
+command. There, **Context budget.** (step 1) waits until step 4 ends. When step 4 wrote at least one eligible list
+and `<hunter>/../hunter-runs/SKILL.md` exists, where `<hunter>` is the directory this SKILL.md was read from, read
+that file and follow it. Otherwise **Context budget.** applies as written, and the run goes on in this session.
 
 1. **Resolve the raw manifest.** Scope may be:
    - **Diff**: files changed relative to the base branch — committed, staged, unstaged, untracked. Resolve it with
@@ -398,7 +404,7 @@ read.
 For each runtime guard, assertion, or validation nominated:
 
 - **Promote to type** — a type can carry it and blocks the actual failure path (see the immutability rule).
-- **Keep as runtime** — trust boundary, serialization, or excessive type complexity; the Complexity cell names which
+- **Keep as runtime** — trust boundary, serialization, or excessive type complexity; the Complexity field names which
   (see report-format.md).
 - **Delete** — the type already guarantees it → not covered here.
 
@@ -423,7 +429,7 @@ Save as `YYYY-MM-DD-invariant-hunter-audit-{model-name}.md` — `{model-name}` i
 plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A
 caller-specified output path or return mode (e.g. a party-mode orchestrator) overrides this default.
 
-Read `references/report-format.md` for the report template and per-category table schemas.
+Read `references/report-format.md` for the report template, the order of the findings, and the fields of each category.
 
 **Delegated to tools.** Each loaded reference's `## Delegated to tools` section names, one line per tool, the classes of
 defect this hunter leaves to that tool. Do not hunt those classes or run the tool, and do not read its configuration to
@@ -437,8 +443,8 @@ a tool can be set up with a rule off, and naming the rule costs one line.
 ## Operating Constraints
 
 - **Report only.** The audit report is the deliverable; source files stay untouched.
-- **Evidence required.** Every finding cites `file:line` with the exact code, and the category's evidence column —
-  named in report-format.md or the language reference's table schema — is filled, never inferred.
+- **Evidence required.** Every finding cites `file:line` with the exact code, and the category's fields —
+  named in report-format.md or the language reference's **Report fields:** — are filled, never inferred.
 - **Comments are claims; the code is evidence.** A justifying comment (`never empty: set in the constructor`)
   is checked against the code — here, the constructors — never trusted.
 - **One site, one finding.** When two categories describe the same code, pick the primary one and cross-reference.

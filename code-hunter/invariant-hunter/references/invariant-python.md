@@ -37,7 +37,7 @@ Markdown-only inputs are also ineligible.
 ### Loose Optionality — Python forms
 
 `Optional[T]`, `T | None`, `field(default=None)` always set before use; a `TypedDict` key marked `NotRequired` that
-every producer supplies. The Evidence cell reads every constructor, factory, `__post_init__`, deserializer
+every producer supplies. The evidence reads every constructor, factory, `__post_init__`, deserializer
 (`from_dict`, Pydantic model, `dataclasses.replace`), and later assignment.
 
 ### Defensive Access — Python forms
@@ -66,7 +66,7 @@ container are named in Action.
   producer. A bare `user_id: str` with no validation boundary is smell-hunter's Primitive Obsession, not a finding here
 - Empty-check branches that `Annotated[list[T], MinLen(1)]` or a non-empty type removes
 - Mutation guards where `@dataclass(frozen=True)`, `tuple`, or `frozenset` enforce at runtime — **shallowly**. A
-  nested `list` or `dict` stays mutable; the Proposed cell names it. Frozen replaces a guard only against
+  nested `list` or `dict` stays mutable; the Proposed field names it. Frozen replaces a guard only against
   reassignment of the field or element itself
 
 ## Delegated to tools

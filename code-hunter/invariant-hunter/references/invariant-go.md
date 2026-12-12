@@ -54,7 +54,7 @@ Code paths that dereference nil without prior validation.
 - Pointer field dereferenced with no guard after construction that can leave it nil
 - Indexing a possibly-nil slice (`range` over nil is safe; `s[0]` is not)
 
-**Evidence bar:** the Nil Source cell names where nil enters — the constructor that leaves the field nil, the error
+**Evidence bar:** the Nil source field names where nil enters — the constructor that leaves the field nil, the error
 path that returns `nil, err`, the map miss.
 
 **Action:** check the error or the `ok` first; return early or return an error on nil; document nil semantics in the
@@ -65,13 +65,9 @@ contract.
 **Ownership:** a nil guard the preceding logic already guarantees is simplicity-hunter's Dead Code Paths. `if err !=
 nil` is Go working as designed, not a nil guard; what its branch does with the error is exception-hunter's. A field
 that is nil only at the zero value of a type that Zero-Value Traps reports is one finding there: the dereference is
-the failing method in its Issue cell, not a row here.
+the failing method in its Issue field, not a finding here.
 
-**Report table:**
-
-| # | Location | Pattern | Nil Source | Severity | Impact | Action |
-| - | -------- | ------- | ---------- | -------- | ------ | ------ |
-| 1 | svc/user.go:71 | `u.Name` before `err` check | `FindUser` returns `nil, err` | High | Medium | Check `err` first |
+**Report fields:** `**Pattern:**` `u.Name` before the `err` check; `**Nil source:**` `FindUser` returns `nil, err`.
 
 ### Zero-Value Traps
 
@@ -88,7 +84,7 @@ whose values arrive unchecked.
 - A conversion `T(n)` of external input (request body, config, DB column) into a named constant type with no range
   check. The unchecked conversion is here; content validation and exploitability are security-hunter's
 
-**Evidence bar:** the Issue cell names the field and the method that fails on the zero value, the consumer that accepts
+**Evidence bar:** the Issue field names the field and the method that fails on the zero value, the consumer that accepts
 the unchecked sentinel, or the conversion site and the input it converts.
 
 **Action:** a constructor; an unexported type when zero-value construction is dangerous; a documented zero-value
@@ -103,11 +99,7 @@ input through a parse function that range-checks (`ParseStatus(n) (Status, error
 called in order (`Init` before `Run`) is smell-hunter's Temporal Coupling. The construct of the constant group itself
 (missing named type, no `String()`) is type-hunter's Enum Construct Mechanics.
 
-**Report table:**
-
-| # | Location | Type | Issue | Severity | Impact | Action |
-| - | -------- | ---- | ----- | -------- | ------ | ------ |
-| 1 | cfg/config.go:14 | `Config` | nil `overrides` map written by `Set`; no constructor | High | Medium | `NewConfig()`; document zero value |
+**Report fields:** `**Type:**` `Config`; `**Issue:**` nil `overrides` map written by `Set`, and no constructor.
 
 ### Context Misuse
 
@@ -119,11 +111,8 @@ cancellation does not stop the work.
 **Action:** consult the incoming context in loops and before blocking calls (`ctx.Err()`, a `select` on `ctx.Done()`,
 a call that takes `ctx`).
 
-**Report table:**
-
-| # | Location | Pattern | Severity | Impact | Action |
-| - | -------- | ------- | -------- | ------ | ------ |
-| 1 | svc/sync.go:44 | `for _, f := range files { upload(f) }` never checks `ctx`; a cancelled request uploads every file | Medium | Medium | `if err := ctx.Err(); err != nil { return err }` at the top of the loop |
+**Report fields:** `**Pattern:**` `for _, f := range files { upload(f) }` never checks `ctx`, so a cancelled request
+uploads every file.
 
 ### Race Conditions
 
@@ -135,7 +124,7 @@ Shared mutable state accessed without synchronization.
 - A mutex taken on one path but not on another that touches the same state
 - Non-atomic read-modify-write on a shared variable
 
-**Evidence bar:** the Accessors cell names the goroutines or call paths on both sides — one writer and one reader at
+**Evidence bar:** the Accessors field names the goroutines or call paths on both sides — one writer and one reader at
 least, with the lock state of each.
 
 **Action:** `sync.Mutex` / `RWMutex`, `sync/atomic`, or channel ownership.
@@ -146,11 +135,8 @@ least, with the lock state of each.
 request can grow without a bound (Resource Exhaustion); check-then-act races on persistent state are reported by
 neither hunter; goroutine leaks and `-race` discipline in *tests* stay with test-hunter.
 
-**Report table:**
-
-| # | Location | Shared State | Accessors | Severity | Impact | Action |
-| - | -------- | ------------ | --------- | -------- | ------ | ------ |
-| 1 | cache/mem.go:18 | `c.items map[string]T` | `Get` (no lock) from handlers; `Set` (locked) from refresher | High | High | Lock in `Get`, or `sync.Map` |
+**Report fields:** `**Shared state:**` `c.items map[string]T`; `**Accessors:**` `Get` (no lock) from handlers, `Set`
+(locked) from the refresher.
 
 ## Per-category Go content
 
@@ -168,7 +154,7 @@ neither hunter; goroutine leaks and `-race` discipline in *tests* stay with test
 
 Only validated-state named types: `type Email struct{ s string }` with `func NewEmail(string) (Email, error)` whose
 constructor is the only *non-zero* producer, replacing a validation re-run at every consumer. Go cannot stop `Email{}`
-or `var e Email`, so the Proposed cell states what the zero value does — safe by design, or rejected on use (`IsZero`,
+or `var e Email`, so the Proposed field states what the zero value does — safe by design, or rejected on use (`IsZero`,
 a method returning an error). A proposed type whose zero value would be usable and invalid (`Email{}.String()`
 returning `""` silently) is a Zero-Value Traps finding first. Identity and unit types with no validation boundary are
 smell-hunter's Primitive Obsession.
