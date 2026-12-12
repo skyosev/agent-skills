@@ -143,7 +143,8 @@ judged by that version.
   `@EventPattern`).
 - **Auth:** middleware order in Express (`app.use(auth)` before the routers), Fastify hooks, NestJS `@UseGuards`,
   `APP_GUARD`, and `@Public()`; Next.js `export function middleware` in `middleware.ts` (the route scan nominates it,
-  or the peer rule would report false `no-auth` rows); tRPC procedure builders; GraphQL `context` and resolver guards.
+  or the peer rule would report false `no-auth` findings); tRPC procedure builders; GraphQL `context` and resolver
+  guards.
 
 ## Delegated to tools
 

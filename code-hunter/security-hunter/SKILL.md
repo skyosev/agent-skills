@@ -91,7 +91,7 @@ Category names are canonical: the heading here, in What to Hunt, and in the repo
 - **Effective in production** — a configuration value is effective when its file is the one the deployment loads
   (a settings-module or environment variable that a Dockerfile, compose file, or CI sets, as the Phase 1 step 5 scan
   finds; an unconditional literal), or when no gate separates it from production. With no deployment evidence in the
-  repository, the cell says `unknown`.
+  repository, the Effective in field says `unknown`.
 - **Reachability** — the traced path from a trust boundary to a sink: the boundary read, each hop, the sink, and the
   auth in front of the boundary.
 - **Target scope** — the files a finding may anchor at; every other file is read as context: the boundary, the
@@ -111,7 +111,7 @@ A credential literal (Terms) in a committed file: source, test, config, YAML, `.
 documentation. The other secret forms (key formats, private keys, tokens, a literal under a secret name) are in
 `security-common.md`'s Delegated to tools; the secret scanner there has no rule for these two.
 
-**Kinds** (the report's Credential column names what it unlocks): `connection-string`, `authorization`.
+**Kinds** (the report's Credential field names what it unlocks): `connection-string`, `authorization`.
 
 **Signals:** the `security-common.md` connection-string and `Authorization` scans.
 
@@ -121,8 +121,8 @@ documentation. The other secret forms (key formats, private keys, tokens, a lite
   character, `${VAR}` or an environment-variable read interpolated into the value.
 - A value a vendor's documentation prints as an example.
 
-**Evidence bar:** the Code cell shows the literal truncated to its recognizable prefix and four characters
-(`references/report-format.md`); the Credential cell names the kind and the system it unlocks (the host in a
+**Evidence bar:** the Code field shows the literal truncated to its recognizable prefix and four characters
+(`references/report-format.md`); the Credential field names the kind and the system it unlocks (the host in a
 connection string, the service an `Authorization` value is sent to).
 
 **Action:** read it from the environment or a secret manager; rotate the committed value (the repository's history
@@ -133,14 +133,14 @@ holds it); add the file pattern to `.gitignore` when a file was committed.
 
 **Severity:** Critical when production code or the deployed configuration reads the literal; High when the trace did
 not find its use (a connection string in a comment, a stray script); Low for a credential to a local or sandbox host
-(`localhost`, a compose service that only tests start). The Credential cell says what the host or the use implies,
+(`localhost`, a compose service that only tests start). The Credential field says what the host or the use implies,
 never that the credential was tested.
 
 ### Injection
 
 Untrusted input reaches an interpreting sink without a content check on the path.
 
-**Kinds** (the report's Sink column): `sql`, `nosql`, `command`, `code` (code evaluation), `deserialization` (an
+**Kinds** (the report's Sink field): `sql`, `nosql`, `command`, `code` (code evaluation), `deserialization` (an
 unsafe deserializer), `path`, `html` (a server template or a markup sink), `header`, `redirect`, `ssrf`, `xxe` (an XML
 parser that resolves external entities), `proto` (untrusted keys fed to a recursive merge, a set-by-path, or an object
 assign whose result is read for inherited keys). Each language reference's scans name the sinks of the kinds the
@@ -167,8 +167,8 @@ that follows links.
   markup sinks and sanitizers. A URL or attribute sink is not a markup sink: escaping does not stop a `javascript:`
   URL there.
 
-**Evidence bar:** the Source cell names the boundary field and its `file:line`; the Path cell lists each hop as
-`file:line`; the Sink cell names the kind and the call; the finding states the auth in front of the boundary (none,
+**Evidence bar:** the Source field names the boundary field and its `file:line`; the Path field lists each hop as
+`file:line`; the Sink field names the kind and the call; the finding states the auth in front of the boundary (none,
 session, admin). No source traced → no finding.
 
 **Anchor:** the sink: the statement that performs the unsafe operation (an assignment such as `target[key] = …`, a
@@ -194,7 +194,7 @@ wrong-format, or unexpected-field value is persisted or acted on.
 - A body or query field written to storage or passed to a service without a schema parse on the path.
 - Mass assignment: the whole body persisted (in the forms the language reference names), **and** the model has a named
   column the route must not set (`price`, `status`, `balance`, `credits`, `verified`, `discount`) that the body can
-  reach; the Reaches cell names that column (routing rule 9). A model whose every column is meant to be
+  reach; the Reaches field names that column (routing rule 9). A model whose every column is meant to be
   client-settable (a profile with name and bio) is not a finding.
 - A file upload stored with the client's content type or extension trusted (routing rule 10).
 - A numeric or enum field converted with no range check at a boundary (invariant-hunter keeps the unchecked
@@ -208,11 +208,11 @@ wrong-format, or unexpected-field value is persisted or acted on.
 - A schema parse on the path, in the forms the language reference names, even when its inferred type is not used
   downstream (that is invariant-hunter's, if anything). A schema that admits a value the sink mishandles (a number
   type for a quantity the handler debits; an integer type for a `limit` the query uses with no cap) is a finding only
-  when the Reaches cell names that value and what it does; "the schema could be stricter" is not.
+  when the Reaches field names that value and what it does; "the schema could be stricter" is not.
 - Framework-level validation the code shows is applied (each language reference's Not-a-finding list).
 - A write of an opaque blob the service never interprets (a file body stored under a server-chosen name).
 
-**Evidence bar:** the Boundary cell names the route; the Field cell the input; the Reaches cell the sink or decision
+**Evidence bar:** the Boundary field names the route; the Field field the input; the Reaches field the sink or decision
 and what a wrong value does there (a negative quantity stored; an arbitrary `status` written; a 10 MB string in a
 `VARCHAR`). The content check searched for and not found is named.
 
@@ -226,7 +226,7 @@ coerce or default.
 
 A permissive transport or framework setting that is effective in production.
 
-**Settings** (the report's Setting column):
+**Settings** (the report's Setting field):
 
 - `cors` — a wildcard or reflected origin with credentials.
 - `cookie` — a session cookie without `Secure`, `HttpOnly`, or `SameSite`.
@@ -244,7 +244,7 @@ A permissive transport or framework setting that is effective in production.
 Binding `0.0.0.0` is not a setting here: every container, PaaS, and ingress requires it.
 
 **Signals:** each reference's scans and its per-category forms; the Phase 1 deployment evidence decides the Effective
-In cell.
+in field.
 
 **Not a finding:**
 
@@ -254,7 +254,7 @@ In cell.
 - A missing `SameSite` on a cookie that is not a session or CSRF cookie.
 - Forwarded headers trusted when the deployment evidence shows a reverse proxy.
 
-**Evidence bar:** the Setting and Value cells; the Effective In cell names the file the deployment loads (or
+**Evidence bar:** the Setting and Value fields; the Effective in field names the file the deployment loads (or
 `unconditional`, or `unknown`). For `cookie`, the cookie's role (session, CSRF, preference).
 
 **Anchor:** the line that sets the value; a permissive default anchors at the construction that takes it.
@@ -269,7 +269,7 @@ auth; debug and introspection off in production; `0600` for secret files, `0755`
 A request reaches a protected action without the authentication or authorization check its peers have, or with a
 check the client controls.
 
-**Kinds** (the report's Kind column):
+**Kinds** (the report's Kind field):
 
 - `no-auth` — a route with no auth in its chain while its peers have one; or, with no peer that has auth, a route that
   performs a protected action (Terms) with none.
@@ -323,7 +323,7 @@ grants is. A check-then-act race on auth or account state is reported by no hunt
 
 A secret, credential, or personal datum leaves through a channel it should not.
 
-**Channels** (the report's Channel column):
+**Channels** (the report's Channel field):
 
 - `log` — a log call whose arguments include a password, token, cookie, authorization header, card number, national
   id, or a whole request or headers object.
@@ -343,8 +343,8 @@ A secret, credential, or personal datum leaves through a channel it should not.
 - A JWT in an `Authorization` header (not a URL).
 - `NEXT_PUBLIC_API_URL` and other public names that hold no secret.
 
-**Evidence bar:** the Data cell names the datum and how the finding knows it is sensitive (the variable's name, its
-source field, the header name); the Channel cell names the call and, for `response`, the route; for `storage`, the
+**Evidence bar:** the Data field names the datum and how the finding knows it is sensitive (the variable's name, its
+source field, the header name); the Channel field names the call and, for `response`, the route; for `storage`, the
 write and the schema or model field; for `public-env`, the prefix and the deployment or `.env` line.
 
 **Action:** redact or drop the field; structured logging with a redaction list; separate internal and external error
@@ -358,7 +358,7 @@ detail in the body is here. Error-response shape and `Content-Type` are not judg
 
 A primitive that does not provide the property its use needs.
 
-**Primitives and uses** (the report's Primitive and Used For columns):
+**Primitives and uses** (the report's Primitive and Used for fields):
 
 - MD5, SHA-1, or unsalted or single-round SHA-2 for `password storage`; bcrypt cost below 10, or `argon2` with
   parameters below the library's defaults, for `password storage`.
@@ -377,10 +377,10 @@ A primitive that does not provide the property its use needs.
 - Comparison of a *hash* with `==` where the hash is of a password the server computed and the comparison input is
   not attacker-timed (judged; the library's password-check function is the Action anyway).
 - A verification with a pinned algorithm list, in the form the language reference names, and every unpinned form the
-  version gates clear. Pinning without an exploit is not a row.
+  version gates clear. Pinning without an exploit is not a finding.
 - SHA-256 for a token the server stores and looks up (hashing a high-entropy token is fine).
 
-**Evidence bar:** the Primitive cell names the call; the Used For cell names the value's role, from its name, its
+**Evidence bar:** the Primitive field names the call; the Used for field names the value's role, from its name, its
 source, or its consumer (the function stores it as `password_hash`; the value is sent as a reset link). Without a
 role, no finding.
 
@@ -395,7 +395,7 @@ rest.
 
 Work or allocation a request can grow without a bound the code or the framework sets.
 
-**Resources** (the report's Resource column):
+**Resources** (the report's Resource field):
 
 - `memory` — a request body read with no size limit; a multipart form with no memory limit and no size check; an
   upload with no size cap; decompression of client data with no size cap; an image decoded with no dimension cap.
@@ -424,12 +424,12 @@ Work or allocation a request can grow without a bound the code or the framework 
 - Rate limiting on any route that is not a credential endpoint; a missing timeout on an outbound client call
   (reliability, not security).
 
-**Evidence bar:** the Resource cell; the Triggered By cell names the boundary and the client-controlled dimension (body
-size, list length, nesting depth, pattern or matched text); the Bound cell names the missing limit and the framework
-default the finding checked; for `time`, which read has no limit (the headers or the whole request) and where that comes
-from (the code line, or the runtime default). For `attempts`, the peer route with a limiter. With no limiter anywhere in
-the repository there is no row: one Low entry under Recommendations names the credential routes and says a gateway may
-provide the limit.
+**Evidence bar:** the Resource field; the Triggered by field names the boundary and the client-controlled dimension
+(body size, list length, nesting depth, pattern or matched text); the Bound field names the missing limit and the
+framework default the finding checked; for `time`, which read has no limit (the headers or the whole request) and
+where that comes from (the code line, or the runtime default). For `attempts`, the peer route with a limiter. With no
+limiter anywhere in the repository there is no finding: one Low entry under Recommendations names the credential routes
+and says a gateway may provide the limit.
 
 **Action:** a body limit, where the framework default is missing or wrong for the route; a size cap before
 decompression; a header and request timeout; a pool or semaphore; depth and complexity limits; RE2 or a pattern
@@ -442,7 +442,7 @@ simplicity-hunter's, which judges the structure; this category judges the bound.
 
 Dependency resolution the repository cannot verify or pin.
 
-**Issues** (the report's Issue column):
+**Issues** (the report's Issue field):
 
 - `no-lockfile` — a manifest with dependencies and no committed lockfile.
 - `unpinned` — `requirements.txt` lines with no `==`, `package.json` ranges of `*`, `latest`, `>=`, or `x`, when the
@@ -469,7 +469,7 @@ excluded.
 - A CDN script with `integrity` and `crossorigin`; a first-party static asset.
 - The project's own `postinstall` that runs a local script (husky, patch-package).
 
-**Evidence bar:** the Location is the manifest line (or the Dockerfile or CI line); the Evidence cell names what is
+**Evidence bar:** the Location is the manifest line (or the Dockerfile or CI line); the evidence names what is
 missing (the lockfile names searched for).
 
 **Action:** commit the lockfile; pin, or use the lockfile's resolution; checksum verification on; fetch by digest or
@@ -570,13 +570,13 @@ which evidence moves a finding up it.
   regex compiled from a query parameter); Medium with a partial bound or an authenticated boundary, and for `time`
   and `attempts` (a slow client holds connections; one credential route lacks the limiter its peers have); Low for
   `time` behind a reverse proxy whose config in the repository names this listener's host or port as its upstream
-  (nginx reads the whole header before it connects upstream), with the Bound cell noting that direct reachability of
+  (nginx reads the whole header before it connects upstream), with the Bound field noting that direct reachability of
   the backend is not established and the Action still naming the unbounded timeout. A denial of service is never
   Critical.
 - **Hardcoded Secrets** follow their own rule: host and use (the category's Severity paragraph).
 
 Outside Hardcoded Secrets, Critical needs the traced path. A traced path whose boundary auth could not be determined
-(middleware registered where the auth inventory did not look) takes High and says so in the Evidence cell
+(middleware registered where the auth inventory did not look) takes High and says so in the evidence field
 (`references/report-format.md`). An untraced path, or a hash whose role cannot be read, is no finding at any level.
 
 **Impact — how much the change is worth:** exposure reduced, cognitive burden reduced, surface affected. Contextual;
@@ -590,6 +590,12 @@ history); a per-route middleware fix on one of forty routes is Low; a global bod
 ## Audit Workflow
 
 ### Phase 1: Gain Context
+
+**Run modes.** Outside **Party mode**, in Claude Code, a run can split its reading over several readers and pair
+Codex readers and checkers with them. This needs the Agent tool with a `model` and an `effort`, and a background Bash
+command. There, **Context budget.** (step 1) waits until step 4 ends. When step 4 wrote at least one eligible list
+and `<hunter>/../hunter-runs/SKILL.md` exists, where `<hunter>` is the directory this SKILL.md was read from, read
+that file and follow it. Otherwise **Context budget.** applies as written, and the run goes on in this session.
 
 1. **Resolve the raw manifest.** Scope may be:
    - **Diff**: files changed relative to the base branch — committed, staged, unstaged, untracked. Resolve it with
@@ -710,10 +716,10 @@ history); a per-route middleware fix on one of forty routes is Low; a global bod
 
 6. **Read repository instructions** (`CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`) for a stated security policy: a
    trusted internal boundary, a sanctioned unescaped template, an allowlisted outbound host list. A policy changes
-   no Severity and deletes no row; `references/report-format.md` (Policy line) says how covered rows are marked. An
-   allowlist or a sanctioned use is a claim Phase 3 verifies in the code. A network restriction the deployment
-   evidence shows (an ingress or network-policy file that names the service) is a precondition, priced by the
-   reachability rule at High; prose is not evidence.
+   no Severity and deletes no finding; `references/report-format.md` (Policy line) says how covered findings are
+   marked. An allowlist or a sanctioned use is a claim Phase 3 verifies in the code. A network restriction the
+   deployment evidence shows (an ingress or network-policy file that names the service) is a precondition, priced by
+   the reachability rule at High; prose is not evidence.
 
 ### Phase 2: Scan for Candidates
 
@@ -764,7 +770,7 @@ Save as `YYYY-MM-DD-security-hunter-audit-{model-name}.md` — `{model-name}` is
 plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A
 caller-specified output path or return mode (e.g. a party-mode orchestrator) overrides this default.
 
-Read `references/report-format.md` for the report template and per-category table schemas.
+Read `references/report-format.md` for the report template and per-category fields.
 
 **Delegated to tools.** Each loaded reference's `## Delegated to tools` section names, one line per tool, the classes of
 defect this hunter leaves to that tool. Do not hunt those classes or run the tool, and do not read its configuration to
@@ -780,13 +786,13 @@ a tool can be set up with a rule off, and naming the rule costs one line.
 - **Report only.** The audit report is the deliverable; source files stay untouched, so `git status` shows only the
   report file after the run.
 - **Evidence required.** Every finding cites `file:line` with the exact code, and the category's
-  evidence cells, named in `references/report-format.md`, are filled from code read, never inferred.
+  evidence fields, named in `references/report-format.md`, are filled from code read, never inferred.
 - **Comments are claims; the code is evidence.** A justifying comment (`// internal only`, `# nosec: trusted input`)
   is checked against the code — here, the boundary and its auth — never trusted.
 - **One site, one finding per unsafe property.** When two categories describe the same property, the within-skill
   routing picks one, and the other is cross-referenced.
 - **No network.** The hunter calls no network service, tests no credential, and reads no git history.
-- **Secrets truncated** in every report cell (`references/report-format.md`).
-- **Warn about the transcript.** When the report has a Hardcoded Secrets row, the final reply says the session
+- **Secrets truncated** everywhere in the report (`references/report-format.md`).
+- **Warn about the transcript.** When the report has a Hardcoded Secrets finding, the final reply says the session
   transcript holds those credential lines until they are rotated.
 - **Hand off.** A candidate another hunter owns is cross-referenced to that hunter and not scored here.

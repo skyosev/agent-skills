@@ -63,7 +63,7 @@ remedy is proposed only when that version supports it; a default is judged by th
   `yaml.safe_load`. Where `yaml.load(x)` raises `TypeError`, the Action still names `safe_load`.
 - **A setting in a Django settings module** when the deployment evidence names a *different* module in
   `DJANGO_SETTINGS_MODULE` (this one is a dev module). With no module named anywhere, a setting is still judged, with
-  Effective In `unknown` (SKILL.md Terms).
+  Effective in `unknown` (SKILL.md Terms).
 - **FastAPI path and query parameters typed in the signature** with constraints (`conint(gt=0, le=100)`,
   `Query(le=…)`); Django forms and serializers with `is_valid()`.
 - **MD5 / SHA-1 whose role is a checksum**, with or without `usedforsecurity=False`. For a password the flag is a
@@ -206,7 +206,7 @@ before it passes (the scan wants `pass` or a permissive `return` on the next lin
   header?
 - For each `DEBUG = True` / `ALLOWED_HOSTS = ['*']`: which settings module does
   `DJANGO_SETTINGS_MODULE` name in the deployment evidence? This one → effective. A different one → not a finding.
-  None named anywhere → Effective In `unknown`.
+  None named anywhere → Effective in `unknown`.
 - For each `jwt.decode`: is `options={"verify_signature": False}` set, or `algorithms` missing (apply the PyJWT gate,
   Language facts)? Is a claim from it used for a decision?
 - For each `lxml` parser on request data: apply the lxml gate (Language facts) to the pinned version and the parser's
