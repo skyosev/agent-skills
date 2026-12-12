@@ -278,7 +278,7 @@ and an interface forcing a stub (ISP). Each category clears its own bar first. W
 - **Fat Interfaces**, anchored at the interface, when the implementor is never held as the abstraction and an affected
   consumer shows the split.
 
-The Evidence cell of whichever is reported names the other reading in one clause, so the reader sees why it was not
+The evidence of whichever is reported names the other reading in one clause, so the reader sees why it was not
 chosen.
 
 ## Applicability
@@ -296,9 +296,9 @@ Test files are **read as context**:
   simplicity-hunter.
 - A fake with ten no-op members supports a width finding the production consumers must carry on their own.
 - A test that patches a module-level client in order to construct a unit confirms self-instantiation and records the
-  friction in the Evidence cell.
+  friction in the evidence.
 
-Cite the test file in the Evidence cell; anchor the finding at the production type.
+Cite the test file in the evidence; anchor the finding at the production type.
 
 ## Severity and Impact
 
@@ -331,6 +331,12 @@ every handler touches is High impact at Medium severity.
 ## Audit Workflow
 
 ### Phase 1: Gain Context
+
+**Run modes.** Outside **Party mode**, in Claude Code, a run can split its reading over several readers and pair
+Codex readers and checkers with them. This needs the Agent tool with a `model` and an `effort`, and a background Bash
+command. There, **Context budget.** (step 1) waits until step 4 ends. When step 4 wrote at least one eligible list
+and `<hunter>/../hunter-runs/SKILL.md` exists, where `<hunter>` is the directory this SKILL.md was read from, read
+that file and follow it. Otherwise **Context budget.** applies as written, and the run goes on in this session.
 
 1. **Resolve the raw manifest.** Scope may be:
    - **Diff**: files changed relative to the base branch — committed, staged, unstaged, untracked. Resolve it with
@@ -485,16 +491,16 @@ Save as `YYYY-MM-DD-solid-hunter-audit-{model-name}.md` — `{model-name}` is th
 plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A
 caller-specified output path or return mode (e.g. a party-mode orchestrator) overrides this default.
 
-Read `references/report-format.md` for the report template and per-category table schemas.
+Read `references/report-format.md` for the report template, the order of the findings, and the fields of each category.
 
 ## Operating Constraints
 
 - **Report only.** The audit report is the deliverable; source files stay untouched.
-- **Evidence required.** Every finding cites `file:line` with the exact code, and the category's evidence cell —
-  Actors, Dispatch sites, Violation, Evidence, Form — is filled from code read in Phase 3: never left blank, never
-  asserted without a cited member or site.
-- **One site, one finding.** A site is one defect, not one line or one unit: two readings that one remedy clears are
-  one finding — pick the primary one and cross-reference. The Broken Substitution / Fat Interfaces routing rule is
-  the worked example. Two defects in one unit are two findings, each Action naming the other: a Responsibility
-  Sprawl row (the unit's actors) and a Concrete Dependency Chains row (a service the unit creates or reads) on the
-  same class both stand.
+- **Evidence required.** Every finding cites `file:line` with the exact code, and the category's evidence — Actors,
+  Dispatch sites, Violation, a Fat Interfaces finding's evidence, Form — is filled from code read in Phase 3: never left
+  blank, never asserted without a cited member or site.
+- **One site, one finding.** A site is one defect, not one line or one unit: two readings that one remedy clears are one
+  finding — pick the primary one and cross-reference. The Broken Substitution / Fat Interfaces routing rule is the
+  worked example. Two defects in one unit are two findings, each Action naming the other: a Responsibility Sprawl
+  finding (the unit's actors) and a Concrete Dependency Chains finding (a service the unit creates or reads) on the same
+  class both stand.
