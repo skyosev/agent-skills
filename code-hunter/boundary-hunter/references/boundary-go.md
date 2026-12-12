@@ -110,20 +110,20 @@ its own behavior.
 **Not here:** a struct *embedding* `sync.Mutex`, which promotes `Lock` / `Unlock` — type-hunter's Embedding
 Antipatterns judges the promoted method set. An exported `Config` struct a consumer reads passes the rewrite test: the
 configuration *is* the unit's promise. An exported field no consumer touches is no finding: struct fields are never
-Dead Exports candidates, so the member-granularity Dead Exports row reaches exported methods only.
+Dead Exports candidates, so the member-granularity Dead Exports finding reaches exported methods only.
 
 ### Deep Imports — Go forms
 
 - `crossing` — an import of an implementation sub-package from outside its parent: `service/impl`, `handler/private`,
   `pkg/auth/tokens` where `pkg/auth` is the entry. Under `internal/` this form cannot occur; the compiler rejects it,
-  and a package that *is* reachable is by definition not protected. The Public entry cell names the parent package.
+  and a package that *is* reachable is by definition not protected. The Public entry field names the parent package.
   Action: import from the parent, exposing the symbol there; enforce it by moving the sub-package under the parent's
   `internal/`.
 - `exposure` — a sub-package imported only by its parent or the parent's siblings, under no `internal/` at or below the
   nearest common parent of its importers, with no outside importer yet, in **any** module. A root `internal/` that holds
   the whole module does not count: it restricts nothing between the module's own packages. Action: move it under the
   `internal/` of the nearest common parent of all its importers — `pkg/crypto/internal/impl` when only `pkg/crypto`
-  imports it, `pkg/internal/impl` when `pkg/auth` imports it too. Public entry cell: `none yet — exposure`. Severity
+  imports it, `pkg/internal/impl` when `pkg/auth` imports it too. Public entry field: `none yet — exposure`. Severity
   Low.
 
 A Go sub-package of a package that is itself the entry (a package with no parent API, imported directly by design) is
@@ -154,7 +154,7 @@ refuses it (no consolidation path that keeps the external out), and there is no 
 ### Generic Boundary Names — Go content
 
 - A package named `util`, `utils`, `common`, `helpers`, `shared`, `misc`, `base`, `models`, `types`,
-  `lib` **and** exporting two or more unrelated capabilities, enumerated in the Capabilities cell. `strutil` holding
+  `lib` **and** exporting two or more unrelated capabilities, enumerated in the Capabilities field. `strutil` holding
   string helpers only is not a finding.
 
 A package spanning persistence, HTTP, and pricing across ten files is **solid-hunter's** Responsibility Sprawl, not a
@@ -257,7 +257,7 @@ For each exported identifier nominated:
 For each import edge:
 
 - Both endpoints' tiers recorded, and the edge points outward? Or does a `.go-arch-lint.yml` or `depguard` rule name it? → Dependency
-  Direction Violations, Basis filled. No boundary source → nothing.
+  Direction Violations, Basis field filled. No boundary source → nothing.
 - Does it reach an implementation sub-package from outside its parent? → Deep Imports `crossing`, unless direction
   already took the edge by precedence.
 - Does a rule explicitly permit it? → `Policy:`, withdrawn.

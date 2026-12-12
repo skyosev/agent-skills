@@ -137,8 +137,8 @@ still an outward edge.
 - **Production entry**: the `package.json` `main` / `bin` / `exports` entry, a framework's route or page discovery
   order.
 - A type-only cycle's outward edges, and its edges a `forbidden` / `depConstraints` rule names → Dependency Direction
-  Violations, with the cycle named in Evidence. Its inward edges are no finding.
-- A cycle every one of whose in-scope edges sits in a JavaScript file has **no eligible anchor**: report no row and
+  Violations, with the cycle named in the evidence. Its inward edges are no finding.
+- A cycle every one of whose in-scope edges sits in a JavaScript file has **no eligible anchor**: report no finding and
   write `Limitation: cycle {path} — no eligible in-scope edge`.
 
 ### External Type Leaks — TypeScript content
@@ -242,7 +242,7 @@ For each cycle:
 - Classify every edge with the Emit rules; remove erased edges. Survives → `runtime`; gone → `type-only`, not judged
   here.
 - `type-only`: each edge that points outward under a recorded map, or that a `forbidden` / `depConstraints` rule
-  names → Dependency Direction Violations, with the cycle named in Evidence. An inward edge is no finding.
+  names → Dependency Direction Violations, with the cycle named in the evidence. An inward edge is no finding.
 - Emit pipeline not establishable → withdraw Kind with a `Limitation` line.
 - `runtime`: a module-level read of a partner's `const` / `class` binding before initialization on the entry path →
   `provable`, with the entry named and whether it is a production entry. Otherwise no finding here.

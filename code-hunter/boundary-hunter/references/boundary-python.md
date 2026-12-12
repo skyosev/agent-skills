@@ -85,9 +85,9 @@ stated policy, whoever owns the schema.
   that is how modules share.
 - `test only` — the only importer is a test path.
 - `consolidated barrel` — `from .impl import *` in an `__init__.py` exposing N symbols nothing outside imports is
-  **one** row: a representative symbol, `Occurrences: N`, Action "explicit named re-exports of the public API",
+  **one** finding: a representative symbol, `Occurrences: N`, Action "explicit named re-exports of the public API",
   Severity Low. A consumed `_name` coming through the same wildcard — possible only when the submodule's `__all__`
-  lists it, since `import *` otherwise skips `_` names — gets its own Leaked Internals row.
+  lists it, since `import *` otherwise skips `_` names — gets its own Leaked Internals finding.
 
 The Action of `zero consumers` and `test only` is to remove the name from `__all__` / the `__init__`.
 
@@ -241,7 +241,7 @@ For each cycle:
   binding `a` defines after its own `import b`? → `provable`, with the entry named and whether it is a production
   entry. No such read → no finding here.
 - `type-only`: each edge that points outward under a recorded map, or that a `forbidden` / `independence` contract
-  names → Dependency Direction Violations, with the cycle named in Evidence. An inward edge is no finding.
+  names → Dependency Direction Violations, with the cycle named in the evidence. An inward edge is no finding.
 
 For each exported annotation in an inward-tier module (boundary source required):
 

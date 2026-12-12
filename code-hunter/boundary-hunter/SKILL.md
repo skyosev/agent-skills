@@ -107,7 +107,7 @@ marks a category that is n/a in some language; each language reference's Applica
   each language reference names. Policy is evaluated on edges, not turned into tiers: an edge a contract **explicitly
   permits** is withdrawn with a `Policy:` line; an edge a contract **explicitly forbids** is a Dependency Direction
   Violations finding with the rule as its boundary source; an edge no rule mentions is neither permitted nor forbidden.
-  An edge instructions forbid and a configuration permits is a finding whose Evidence names the conflict; instructions
+  An edge instructions forbid and a configuration permits is a finding whose evidence names the conflict; instructions
   outrank configuration.
 - **Inward** — toward the layer map's inner tier. Edge layers *are* the wrapping layer; external types in their own
   signatures are not leaks.
@@ -127,11 +127,11 @@ marks a category that is n/a in some language; each language reference's Applica
   behavior* alone keep this exported member? Members that usually fail: a cache map, a mutex, a DB row struct, a
   state-machine field, an intermediate representation. The test is about the unit's promise, not the member's kind — a
   parser library whose documented product is its AST passes with that AST; a domain type, a result, an option struct
-  pass. The Exposed member cell states the reason; a member whose reason cannot be stated is not a finding.
-- **Form** — a labelled variant inside one category, carried in the report's Form cell: Dead Exports `zero consumers`
+  pass. The Exposed member field states the reason; a member whose reason cannot be stated is not a finding.
+- **Form** — a labelled variant inside one category, carried in the report's Form field: Dead Exports `zero consumers`
   / `test only`; Deep Imports `crossing`; External Type Leaks `signature` / `re-export` / `mapper output`; and the forms
-  a language reference adds. Dependency Direction Violations has one form and no Form cell; its Basis cell says whether
-  the map or a prohibition is the boundary source.
+  a language reference adds. Dependency Direction Violations has one form and no Form field; its Basis field says
+  whether the map or a prohibition is the boundary source.
 
 ## What to Hunt
 
@@ -210,7 +210,7 @@ language reference names the forms.
 the language has one, and the Action of each form it adds.
 
 **Ownership:** unshared. A deep import that is also an outward edge under a boundary source is Dependency Direction
-Violations by precedence, with the deep import named in Evidence.
+Violations by precedence, with the deep import named in the evidence.
 
 ### Dependency Direction Violations
 
@@ -342,8 +342,7 @@ Internals, it is External Type Leaks when a consumer in an inward unit touches i
 replacement type, and the Action names it `file:line` — else Leaked Internals. An import edge that Dependency Direction
 Violations claims and an exported signature in the same unit that External Type Leaks claims for a type from that edge's
 target are two findings, each naming the other in one clause: fixing the signature leaves the edge wherever unexported
-code still uses the target. The reported finding's Evidence cell names the other readings in one clause, or its Action
-cell where the table has no Evidence column.
+code still uses the target. The reported finding's evidence names the other readings in one clause.
 
 ## Test-code scope
 
@@ -352,7 +351,7 @@ path**.
 
 Test files are **read as context**:
 
-- A test-file import of an export is recorded in the Consumers cell as `test only: {file}` and never counts as an
+- A test-file import of an export is recorded in the Consumers field as `test only: {file}` and never counts as an
   external consumer; the result is the Dead Exports `test only` form.
 - Test-file deep imports and test-file edges are never findings and never close a reported cycle.
 
@@ -365,10 +364,10 @@ Every finding carries **both**. They answer different questions and routinely di
 **Severity — behavioral risk if left as-is:**
 
 - **Critical** — one form only: a runtime Cyclic Dependencies finding whose Failure is `provable` **from a production
-  entry**, or `observed` (a cited existing log or test output). The Failure cell names the entry and the failing
+  entry**, or `observed` (a cited existing log or test output). The Failure field names the entry and the failing
   statement. Nothing else reaches Critical, and nothing is executed to get there.
 - **High** — a runtime cycle whose Failure is `provable` from an entry not shown to be a production entry
-  (order-sensitive: it works today because production happens to load the partner first, and Evidence names that
+  (order-sensitive: it works today because production happens to load the partner first, and the evidence names that
   order); a Dependency Direction Violations edge from the inner tier outward, or one an explicit prohibition names; an
   External Type Leak in an inner-tier API; a Leaked Internals member an external consumer mutates.
 - **Medium** — the default for a finding that clears its bar: dead exports with zero consumers, leaked internals a
@@ -383,8 +382,7 @@ never downgraded. When precedence consolidates two readings of one edge, the str
 Severity; that is why a provable cycle outranks a direction violation.
 
 **Impact — how much the change is worth:** contextual; the affected unit's fan-in is the primary evidence, cited in
-the Evidence cell, or in the Action cell where the table has none. A leak in a unit thirty units import is High
-impact at Medium severity; a dead export in a leaf is Low.
+the evidence. A leak in a unit thirty units import is High impact at Medium severity; a dead export in a leaf is Low.
 
 - **High** — substantial reduction on a unit imported or changed often
 - **Medium** — clear improvement on a moderately reached unit
@@ -393,6 +391,12 @@ impact at Medium severity; a dead export in a leaf is Low.
 ## Audit Workflow
 
 ### Phase 1: Gain Context
+
+**Run modes.** Outside **Party mode**, in Claude Code, a run can split its reading over several readers and pair
+Codex readers and checkers with them. This needs the Agent tool with a `model` and an `effort`, and a background Bash
+command. There, **Context budget.** (step 1) waits until step 4 ends. When step 4 wrote at least one eligible list
+and `<hunter>/../hunter-runs/SKILL.md` exists, where `<hunter>` is the directory this SKILL.md was read from, read
+that file and follow it. Otherwise **Context budget.** applies as written, and the run goes on in this session.
 
 1. **Resolve the raw manifest.** Scope may be:
    - **Diff**: files changed relative to the base branch — committed, staged, unstaged, untracked. Resolve it with
@@ -563,7 +567,7 @@ Save as `YYYY-MM-DD-boundary-hunter-audit-{model-name}.md` — `{model-name}` is
 plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A
 caller-specified output path or return mode (e.g. a party-mode orchestrator) overrides this default.
 
-Read `references/report-format.md` for the report template and per-category table schemas.
+Read `references/report-format.md` for the report template and the fields of each category.
 
 **Delegated to tools.** Each loaded reference's `## Delegated to tools` section names, one line per tool, the classes of
 defect this hunter leaves to that tool. Do not hunt those classes or run the tool, and do not read its configuration to
@@ -580,4 +584,4 @@ a tool can be set up with a rule off, and naming the rule costs one line.
 - **Read; never install or execute.** Run no tool but `go list`. Establish a cycle's failure and the emit pipeline by
   reading code and existing logs — never by importing a project module or running a bundler.
 - **Evidence from reading.** Every finding cites `file:line` with the exact declaration, import statement, or
-  signature, and fills its category's evidence cells from what was read, never by inference.
+  signature, and fills its category's fields from what was read, never by inference.

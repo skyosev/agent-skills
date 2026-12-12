@@ -1,15 +1,21 @@
 # Boundary Hunter — report format
 
-The report is, in order: `## Scope`; `## Findings` with one `###` section per category that has at least one finding;
-`## Recommendations (Priority Order)`. Unbraced Scope lines appear on every run that reaches scanning; a `{braced}`
-line appears only when its condition holds. A run that stops early (empty scope, no eligible source) writes the Scope
-lines resolved so far and its `Audit completed` line, nothing else. A category with no findings gets no heading,
-table, or "none found" line; a thin report is a valid result.
+The report is, in order: `## Scope`; `## Findings`, one list of every finding sorted by Severity, then by Impact;
+`## Recommendations (Priority Order)`, which holds the Tooling block of **Delegated to tools.**, then each
+recommendation entry of this format whose condition holds, and no finding: the order of the findings is the
+priority order. A hunter with no Tooling block and no recommendation entry ends the report after its findings.
+Unbraced Scope lines appear on every run that reaches scanning; a `{braced}` line appears only when its condition
+holds. A run that stops early (empty scope, no eligible source) writes the Scope lines resolved so far and its
+`Audit completed` line, nothing else. A run with no findings writes no "none found" line; a thin report is a valid
+result.
+
+In a `{braced}` Scope line or braced part of a line, a closing clause that starts `— only` or `— one` states when the
+line appears or how many such lines there are. It is a note for you, never part of the line.
 
 **Layer map and Prohibitions lines.** `Layer map: {source} — {mapping}` (e.g. `Layer map: CLAUDE.md — domain <
 application < infra`) or `Layer map: none`. `Prohibitions: {contract type, file}` per source, or `Prohibitions: none`.
 When **both** are none, add `Dependency Direction Violations and External Type Leaks not evaluated — no boundary
-source`; those two categories then have no tables.
+source`; those two categories then have no findings.
 
 **Graph line.** `Graph: {N nodes, M edges, E erased, U units} from {go list / import scan}` — one per
 language when several are in scope. Erased counts type-only edges (`import type`, `TYPE_CHECKING`, compiler-elided).
@@ -30,40 +36,44 @@ per candidate withdrawn because a consumer set or a tier could not be closed.
 
 **Policy line.** Present only when repository instructions or a contract configuration explicitly permitted an edge or
 sanctioned a coupling; quotes the instruction or names the rule, and names the category and sites it withdrew. A
-conflict — instructions forbid, a configuration permits — is *not* a Policy line: the finding stands and its Evidence
-cell names the conflict.
+conflict — instructions forbid, a configuration permits — is *not* a Policy line: the finding stands and its evidence
+names the conflict.
 
-**Evidence cells.**
+**Order.** Severity Critical → High → Medium → Low, then Impact High → Medium → Low, then the category order of Fields
+below, then the path of the anchor. Number the findings from 1 in that order. A bare `#<n>` names the finding with
+that number; `r<i> #<n>` in a `Read split:` sub-line names a finding of a reader's report.
 
-- **Consumers** (Dead Exports) is `0`, `test only: {file}`, `package-local: N sites` (Go), or `string:
-  {file:line}` — never a bare count where a form applies. **Export** carries the representative symbol and
-  `Occurrences: N` for the consolidated barrel form.
-- **Exposed member** (Leaked Internals) names the member **and** the rewrite-test reason in one cell (`Cache — a
-  cache is implementation, not the unit's promise`). **Consumer** is `{file:line} reads` or `{file:line} mutates`;
-  mutation is what makes the finding High.
-- **Public entry** (Deep Imports) is what should have been imported, or `none yet — exposure` for the Go exposure
-  form.
-- **Basis** (Dependency Direction Violations) is `map: {tier} → {tier}, {source}` or `prohibition: {contract type},
-  {file}, "{rule}"`. Nothing else is a basis.
-- **Failure** (Cyclic Dependencies) is `provable from {entry}: {file:line}` or `observed: {log or test}`. The **Cycle**
-  cell marks erased edges that are not part of the runtime cycle (`a.ts → b.ts → a.ts`, `c.ts → a.ts (erased)`).
-- **Unit and boundary source** (External Type Leaks) carries the unit and why it is judged inward: its tier and the
-  map, or the prohibition. **External type** names the package, not only the symbol.
-- **Capabilities** (Generic Boundary Names) enumerates the two or more unrelated capabilities found under the name;
-  one capability is no finding and no row.
+**Finding.** One block per finding, each part a paragraph, in this order:
+
+1. The heading `### #<n> · <Severity> severity · <Impact> impact · <Category>`.
+2. `**Location:**` each `file:line` that the finding cites. The first is its anchor, with its path from the repository
+   root. A Leaked Internals finding lists the export and each consumer that its Consumer field names. A Cyclic
+   Dependencies finding lists each edge of the cycle and the sites that its Failure field names; it anchors at any
+   eligible in-scope edge, the first in sorted path order when several qualify: a cycle has no privileged closing
+   edge. Generic Boundary Names and the Go exposure form have no natural `file:line`: anchor at the Go package clause
+   of the unit's first file in sorted order (`pkg/crypto/impl/impl.go:1`), at `__init__.py:1`, or at `index.ts:1`,
+   else at line 1 of the unit's first file in sorted order.
+3. The category's fields (Fields below). A field holds a name, a count, a value of its list, or what is wrong in one
+   or two sentences.
+4. The evidence: the shortest excerpt of the code that the finding cites and that shows the issue, in a fenced block,
+   with `…` for lines left out. Then what the category's entry in Fields below adds to the evidence. Then, only when
+   the finding rests on it, the instruction, contract or log that the finding uses as evidence, quoted to the sentence
+   that matters. Then the fan-in that sets Impact. When within-skill precedence chose one reading of an edge or a
+   member over another, the evidence names the other readings in one clause.
+5. `**Action:**` the edit and what it removes. An Action that changes a published surface, a serialized shape or an
+   initialization order names the risk.
+
+**Code in a block.** Every name, path and expression is in backticks. Code of more than one statement that the
+Action adds or rewrites goes in a fenced block after the sentence that introduces it. An Action that changes three or
+more sites lists one site per bullet.
+
+A block holds no reasoning that cleared the finding: no rule names, no other reading beyond the one clause that
+**Within-skill precedence** asks for, no trace, no remedy check that found nothing.
 
 **Layering recommendation.** When the Layer map line names a map and the Prohibitions line is `none`, one Low
-entry under Recommendations, with no table row, names the map and the rules that would enforce it: golangci-lint
-`depguard` (Go), import-linter `layers` (Python), dependency-cruiser `forbidden` or eslint-plugin-boundaries
-`boundaries/dependencies` (TypeScript).
-
-When within-skill precedence chose one reading of an edge or a member over another, the reported finding's Evidence
-cell names the other readings in one clause; a table with no Evidence column carries that clause, and the fan-in that
-sets Impact, in its Action cell. A cycle anchors at any eligible in-scope edge — the first in sorted path
-order when several qualify; there is no privileged closing edge. Generic Boundary Names and the Go exposure form have
-no natural `file:line`: anchor at the Go package clause of the unit's first file in sorted order
-(`pkg/crypto/impl/impl.go:1`), at `__init__.py:1`, or at `index.ts:1`, else at line 1 of the unit's first file in
-sorted order.
+recommendation entry, after the Tooling block, with no finding: `**Layering (Low).** {source} — {mapping}: enforce it
+with {rules}.` The rules are those of each loaded language reference: golangci-lint `depguard` (Go), import-linter
+`layers` (Python), dependency-cruiser `forbidden` or eslint-plugin-boundaries `boundaries/dependencies` (TypeScript).
 
 ```md
 # Boundary Hunter Audit — {date}
@@ -72,12 +82,12 @@ sorted order.
 
 - Surface: {diff / path / codebase}
 - Commit: {short SHA}{, dirty working tree — line numbers match no commit; re-locate findings by symbol name}
-- {Base: {ref} → merge base {short SHA} — diff scope only}
+- {Base: {ref} → merge base {short SHA} — only for diff scope}
 - Files (raw manifest): {count or list}
 - Eligible: {per-language counts or lists}
 - Exclusions: {list — vendored / lockfile / md-only / generated-by-marker / test paths}
 - References loaded: {go, python, typescript as present}
-- {excluded — no reference for .<ext>: {count} files — naming each extension; JavaScript files are graph nodes only, never anchors}
+- {excluded — no reference for .<ext>: {count} files — only when such files exist, naming each extension; JavaScript files are graph nodes only, never anchors}
 - {Deleted in diff: {list} — only for diff scope with deletions}
 - Layer map: {source} — {mapping} | none
 - Prohibitions: {contract type, file} | none
@@ -89,61 +99,124 @@ sorted order.
 - {Policy: "{quoted instruction or rule}" — withdraws {category} at {sites}}
 - {not read: {n} files — context budget}
 - {Read split: {n} agents by {unit} — merged by this session}
+- {Run modes: split failed — {its message} — only when the run-mode split failed}
 - Audit completed: {N} findings
 
 ## Findings
 
-### Dead Exports
+### #1 · Critical severity · High impact · Cyclic Dependencies
 
-| # | Location | Unit | Export | Form | Consumers | Severity | Impact | Action |
-| - | -------- | ---- | ------ | ---- | --------- | -------- | ------ | ------ |
-| 1 | pkg/auth/token.go:31 | `pkg/auth` | `HelperFn` | zero consumers | 0 | Medium | Low | Unexport to `helperFn`; no importer outside `pkg/auth` |
-| 2 | orders/__init__.py:4 | `orders` | `from .helpers import *` — `format_row`, `Occurrences: 5` | consolidated barrel | 0 | Low | Medium | Replace the wildcard with named re-exports of the public API; five symbols leave the surface |
-| 3 | cache/cache.go:12 | `cache` | `NewCache` | test only | test only: cache/cache_test.go:9 | Low | Low | Unexport; `cache_test` asserts the cached value through `Get`, which stays public |
+**Location:** `b.py:1`, `a.py:2`, `a.py:12`
 
-### Leaked Internals
+**Cycle:** `a.py → b.py → a.py`
 
-| # | Location | Unit | Export | Exposed member | Consumer | Severity | Impact | Action |
-| - | -------- | ---- | ------ | -------------- | -------- | -------- | ------ | ------ |
-| 1 | server/server.go:14 | `server` | `Server` | `Cache map[string]*Conn` — a connection cache is implementation, not the server's promise | other.go:40 reads | Medium | High | Unexport the field; expose `Conn(id)`; 30 packages import `server` |
-| 2 | index/index.py:8 | `index` | `build_index` | returns `_Index` dict — the internal representation, not the documented product | api/search.py:22 mutates | High | Medium | Return an owned `Index` type; the consumer's write becomes a method |
+**Failure:** provable from `a` (`[project.scripts] cli = a:main`): `b.py:1` reads `X`, defined at `a.py:12` after
+`import b` at `a.py:2`
 
-### Deep Imports
+~~~python
+# a.py
+import b
+…
+X = 3
+~~~
 
-| # | Location | Consumer unit | Imported path | Public entry | Form | Severity | Impact | Action |
-| - | -------- | ------------- | ------------- | ------------ | ---- | -------- | ------ | ------ |
-| 1 | billing/invoice.ts:3 | `billing` | `../auth/internal/tokens` | `auth` (auth/index.ts) | crossing | Medium | Medium | Import from `auth`; re-export `tokens` there if it is public, else expose the behavior |
-| 2 | pkg/crypto/impl/impl.go:1 | `pkg/crypto` | — | none yet — exposure | exposure | Low | Low | Move to `pkg/crypto/internal/impl`; only the parent imports it, and the compiler would keep it that way. Were `pkg/auth` an importer too, the target would be `pkg/internal/impl` |
+Fan-in 9: nine modules import `a`.
 
-### Dependency Direction Violations
+**Action:** Move `X` into a third module that `a` and `b` both import. It removes the edge from `b.py` to `a.py`, and
+the cycle with it. Risk: the move changes the initialization order of `a`, which then defines `X` before it imports
+`b`.
 
-| # | Location | Edge | Basis | Evidence | Severity | Impact | Action |
-| - | -------- | ---- | ----- | -------- | -------- | ------ | ------ |
-| 1 | domain/order.go:7 | `domain/order` → `infra/postgres` | map: domain → infra, CLAUDE.md | also a deep import of `infra/postgres/internal`; fan-in 12 | High | High | `OrderRow` belongs to `infra`; move the mapping there and pass the domain type in from `cmd/api` |
-| 2 | stuff/report.py:4 | `stuff.report` → `things.export` | prohibition: forbidden, .importlinter, "stuff may not import things" | no layer map; the contract names this edge | High | Medium | Move the shared constant into a third module both import |
+### #2 · High severity · High impact · Dependency Direction Violations
 
-### Cyclic Dependencies
+**Location:** `domain/order.go:7`
 
-| # | Location | Cycle | Failure | Evidence | Severity | Impact | Action |
-| - | -------- | ----- | ------- | -------- | -------- | ------ | ------ |
-| 1 | b.py:1 | `a.py → b.py → a.py` | provable from a (`[project.scripts] cli = a:main`): b.py:1 reads `X`, defined at a.py:12 after `import b` at a.py:2 | — | Critical | High | Move `X` into a third module both import, or define it above `import b` |
+**Edge:** `domain/order` → `infra/postgres`
 
-### External Type Leaks
+**Basis:** map: domain → infra, `CLAUDE.md`
 
-| # | Location | Unit and boundary source | External type | Form | Severity | Impact | Action |
-| - | -------- | ------------------------ | ------------- | ---- | -------- | ------ | ------ |
-| 1 | domain/user/repo.go:18 | `domain/user` — inner tier, map from CLAUDE.md | `pgx.Tx` (github.com/jackc/pgx/v5) | signature | High | High | Does a transaction belong in the domain signature at all? If it does, a `Tx` interface declared in `domain/user`, implemented in `infra/postgres`, injected from `cmd/api` |
-| 2 | domain/user/user.go:5 | `domain/user` — inner tier, map from CLAUDE.md | `pb.User` (gen/proto) | re-export | High | Medium | `type User = pb.User` makes the generated shape the domain's API; declare `User` and convert in `infra/grpc` |
+~~~go
+import "example.com/app/infra/postgres/internal/rows"
+~~~
 
-### Generic Boundary Names
+Fan-in 12: twelve packages import `domain/order`. Also a deep import of `infra/postgres/internal`.
 
-| # | Location | Unit | Capabilities | Severity | Impact | Action |
-| - | -------- | ---- | ------------ | -------- | ------ | ------ |
-| 1 | pkg/util/util.go:1 | `pkg/util` | string padding; HTTP retry; money rounding | Low | Medium | Split into `strpad`, `httpretry`, `money`; each name states what it provides |
+**Action:** Move the `OrderRow` mapping into `infra`, and pass the domain type in from `cmd/api`. It removes the edge
+from `domain/order` to `infra/postgres`, and the deep import with it.
+
+### #3 · Medium severity · High impact · Leaked Internals
+
+**Location:** `server/server.go:14`, `other.go:40`
+
+**Unit:** `server`
+
+**Export:** `Server`
+
+**Exposed member:** `Cache map[string]*Conn` — a connection cache is implementation, not the server's promise
+
+**Consumer:** `other.go:40` reads
+
+~~~go
+type Server struct {
+	Cache map[string]*Conn
+	…
+}
+~~~
+
+Fan-in 30: thirty packages import `server`.
+
+**Action:** Unexport the field, and expose `Conn(id)`. It removes the map from the surface of `server`. Risk: the
+field leaves the published surface, so a consumer outside the repository that reads `Cache` breaks.
 
 ## Recommendations (Priority Order)
 
-Group by Severity (Critical → High → Medium → Low). Within each group, order by Impact (High → Medium → Low). Each
-recommendation names the edit and what it removes; an Action that changes a published surface, a serialized shape, or
-an initialization order names the risk.
+{the Tooling block of Delegated to tools.}
+
+{the Layering entry — only when the Layer map line names a map and the Prohibitions line is none}
 ```
+
+## Fields
+
+Each category's fields come after `**Location:**`, in this order, each as `**<field>:** <value>`.
+
+### Dead Exports
+
+`**Unit:**` `pkg/auth`; `**Export:**` the symbol, or for the consolidated barrel form the representative symbol and
+`Occurrences: N`; `**Form:**` `zero consumers`, `test only`, or a form the language reference adds;
+`**Consumers:**` `0`, `test only: {file}`, `package-local: N sites` (Go), or `string: {file:line}`, never a bare count
+where a form applies.
+
+### Leaked Internals
+
+`**Unit:**` `server`; `**Export:**` `Server`; `**Exposed member:**` the member **and** the rewrite-test reason
+(`Cache — a cache is implementation, not the unit's promise`); `**Consumer:**` `{file:line} reads` or
+`{file:line} mutates`. Mutation is what makes the finding High.
+
+### Deep Imports
+
+`**Consumer unit:**` `billing`; `**Imported path:**` `../auth/internal/tokens`, or `—` for the Go exposure form;
+`**Public entry:**` what should have been imported (`auth` (`auth/index.ts`)), or `none yet — exposure` for the Go
+exposure form; `**Form:**` `crossing`, or a form the language reference adds.
+
+### Dependency Direction Violations
+
+`**Edge:**` `domain/order` → `infra/postgres`; `**Basis:**` `map: {tier} → {tier}, {source}` or `prohibition:
+{contract type}, {file}, "{rule}"`. Nothing else is a basis. For an edge of a type-only cycle, the evidence also names
+the cycle.
+
+### Cyclic Dependencies
+
+`**Cycle:**` the path, with each erased edge that is not part of the runtime cycle marked (`a.ts → b.ts → a.ts`,
+`c.ts → a.ts (erased)`); `**Failure:**` `provable from {entry}: {file:line}` or `observed: {log or test}`. For a cycle
+provable from an entry not shown to be a production entry, the evidence also names the load order that makes it work
+today.
+
+### External Type Leaks
+
+`**Unit and boundary source:**` the unit and why it is judged inward: its tier and the map, or the prohibition;
+`**External type:**` the type with its package, not only the symbol (`pgx.Tx` (`github.com/jackc/pgx/v5`));
+`**Form:**` `signature`, `re-export`, `mapper output`, or a form the language reference adds.
+
+### Generic Boundary Names
+
+`**Unit:**` `pkg/util`; `**Capabilities:**` the two or more unrelated capabilities found under the name (string
+padding; HTTP retry; money rounding). One capability is no finding.
