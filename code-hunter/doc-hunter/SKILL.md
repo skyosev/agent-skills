@@ -172,7 +172,7 @@ A domain threshold, eligibility, rate, or exclusion with no stated source.
 - A rule whose name states it fully (`isWeekendOrHoliday`).
 - Domain vocabulary that the repository defines (glossary, README).
 
-**Evidence bar:** the Open Question ("which clause sets 6 h?") and the Why-search result.
+**Evidence bar:** the Open question field ("which clause sets 6 h?") and the Why-search result.
 
 **Action:**
 
@@ -203,7 +203,7 @@ A named technique, formula, format, or bit layout that the code does not name.
 simplicity-hunter's (Mixed Concerns, extraction), or smell-hunter's when a comment is present (Comments as
 Deodorant).
 
-**Evidence bar:** the Technique (its name, or `unidentified`) and the Why-search result. A technique is identified
+**Evidence bar:** the Technique field (its name, or `unidentified`) and the Why-search result. A technique is identified
 only when the cited lines compute its defining formula; code that only resembles it is `unidentified`.
 
 **Action:**
@@ -248,7 +248,7 @@ design is smell-hunter's Comments as Deodorant. Vague `TODO` / `FIXME` / `XXX` c
 or a workaround, and name no defect, are slop-hunter's work items. A suppression comment with no stated reason is not
 covered here: a linter suppression is slop-hunter's Trivially Dead Code, and a type-checker suppression is no hunter's.
 
-**Evidence bar:** Missing — the cause, or for `defect` the removal condition — and the Why-search result.
+**Evidence bar:** the Missing field — the cause, or for `defect` the removal condition — and the Why-search result.
 
 **Action:** state the cause. For `defect`, also state when the workaround can go, with the tracker link when the
 Why-search found one.
@@ -282,7 +282,7 @@ the code could).
 - **Interface contracts**: two implementations of an owned interface differ on a caller-visible point (one reports
   not-found, the other returns an empty result), and no doc states which is the contract.
 - **Units or ranges** of a parameter or a return that the name does not state, when a line in the body fixes them
-  (`p / 100`, `metres / 1852`). That line is Established At.
+  (`p / 100`, `metres / 1852`). That line is the Established at field.
 - **Enforceable** (kind `enforceable`): a comment or doc states an invariant that no check enforces, and a type, a
   check at construction, or an assertion could: "ids is never empty", "pct is 0–100".
 
@@ -307,13 +307,13 @@ the code could).
 
 **Evidence bar:**
 
-- the Contract Clause.
-- Established At: the line that creates the behavior.
-- Caller Evidence, from a search for the symbol's callers (`rg -n -w '<symbol>' -- .`): a caller that ignores or
+- the Contract clause field.
+- Established at: the line that creates the behavior.
+- Caller evidence, from a search for the symbol's callers (`rg -n -w '<symbol>' -- .`): a caller that ignores or
   contradicts the clause (cite it); else the symbol is an export of a Library unit; else the reason a caller cannot
   see the clause from the name and signature.
-- For `enforceable`: the Contract Clause cell starts with `enforceable:` and quotes the comment, Established At is the
-  comment's line, and Caller Evidence is a path that can break the invariant unchecked (a caller, a parse, or a
+- For `enforceable`: the Contract clause field starts with `enforceable:` and quotes the comment, Established at is the
+  comment's line, and Caller evidence is a path that can break the invariant unchecked (a caller, a parse, or a
   constructor that admits the value).
 
 **Anchor:** for the concurrency signal, the type's declaration.
@@ -354,7 +354,7 @@ A comment, doc, or name claims what a cited line contradicts.
   - a boolean whose polarity its assignments invert (`disabled` set `true` when active).
   - a unit suffix the value contradicts (`timeoutMs` that holds seconds).
 - One concept under two names at a mapping site, where both names sit on one line; the language reference names its
-  mapping sites. Example: a field `IsDisabled` stored as `is_hidden` and sent as `archived`. Contradicted At is that
+  mapping sites. Example: a field `IsDisabled` stored as `is_hidden` and sent as `archived`. Contradicted at is that
   line.
 
 **Not a finding:**
@@ -376,7 +376,7 @@ A comment, doc, or name claims what a cited line contradicts.
 - Naming convention drift → slop-hunter's Style Drift.
 - Stuttering → no hunter.
 
-**Evidence bar:** the Claim, quoted, and Contradicted At, the line or lines that contradict it. For `expired`, the
+**Evidence bar:** the Claim, quoted, and Contradicted at, the line or lines that contradict it. For `expired`, the
 repository fact: the version line that the language reference's Expiry paragraph compares with, or the date. In diff
 mode, the change that made the text untrue.
 
@@ -402,9 +402,9 @@ One site, one finding. The first matching rule wins:
 3. A literal or branch encodes a domain decision → Unexplained Business Rules. A technique's own constants (the Earth
    radius in haversine, a CRC polynomial) are not domain decisions; a domain parameter inside a technique (the rate in
    a compound-interest formula) is.
-4. The code implements a nameable technique → Non-Obvious Algorithms (its own constants are part of this row).
+4. The code implements a nameable technique → Non-Obvious Algorithms (its own constants are part of this finding).
 5. A literal that fixes the unit of a parameter or a return whose name does not state it (`metres / 1852`) → rule 6,
-   with the literal's line as Established At and the unit in the name as the Action. Any other literal is not covered
+   with the literal's line as Established at and the unit in the name as the Action. Any other literal is not covered
    here.
 6. Caller-facing behavior not in the name or signature, or an invariant stated only in a comment that the code could
    enforce → Undocumented Contracts.
@@ -452,6 +452,12 @@ never the derivation.
 ## Audit Workflow
 
 ### Phase 1: Gain Context
+
+**Run modes.** Outside **Party mode**, in Claude Code, a run can split its reading over several readers and pair
+Codex readers and checkers with them. This needs the Agent tool with a `model` and an `effort`, and a background Bash
+command. There, **Context budget.** (step 1) waits until step 4 ends. When step 4 wrote at least one eligible list
+and `<hunter>/../hunter-runs/SKILL.md` exists, where `<hunter>` is the directory this SKILL.md was read from, read
+that file and follow it. Otherwise **Context budget.** applies as written, and the run goes on in this session.
 
 **Diff mode** reads `references/diff-mode.md` before step 1. It records deleted source paths, makes a deletions-only
 diff an exception to the empty-scope stops, and holds the Phase 3 diff reading.
@@ -623,7 +629,7 @@ Done when every candidate is kept in one category, dropped under a named Not-a-f
 Run the **Why-search** on each surviving candidate in a missing-why category. It looks for what the candidate lacks:
 the source (Unexplained Business Rules), the technique's name or reference (Non-Obvious
 Algorithms), the cause, or for kind `defect` the removal condition (Unexplained Workarounds). Steps run in order and
-stop at the first that supplies it. The Why-Search cell has one entry per step that ran, under the step's label, with
+stop at the first that supplies it. The Why-search field has one entry per step that ran, under the step's label, with
 what it found:
 
 1. `names` — the site: names of the enclosing function, variables, constants, and types.
@@ -633,14 +639,14 @@ what it found:
 4. `repo docs` — repository docs that name the enclosing symbol, never the value (`6` matches every list and date):
    `rg -n -w '<symbol>' -g '*.md' -- .`.
 5. `history`, unless the history state is `unavailable`. On a shallow clone it runs on the history that exists, and
-   the cell says `shallow`. `git log -L` reads the file at a commit, not the working tree: on a dirty file a
+   the field says `shallow`. `git log -L` reads the file at a commit, not the working tree: on a dirty file a
    working-tree line number names another line, or exceeds the file and aborts (`fatal: file a.go has only 5 lines`).
    So map the candidate's key line (the literal, the condition, the call) first:
    - `git blame --porcelain -L <n>,<n> -- <file>`. The first output line is `<hash> <orig-line> <line> …`; the
      `filename` line gives the path in that commit.
    - A zero hash, or blame failing with `fatal: no such path '<file>' in HEAD` (an untracked file) →
      `history: skipped — line not committed`. The line's text is new, or an uncommitted edit of an older line
-     (`h > 6` edited to `6 < h` gives a zero hash). The cell means "not searched", never "no reason": an edited line's
+     (`h > 6` edited to `6 < h` gives a zero hash). The field means "not searched", never "no reason": an edited line's
      reason may sit in an older commit. The Action's question goes to the author, who holds the edit.
    - Any other blame failure → `history: errored — <message>`.
    - Otherwise `git log -L <orig-line>,<orig-line>:<path> <hash> -s --format='%h %s%n%b' -n 20`. Read until a
@@ -666,7 +672,7 @@ For each missing-why category, the step that supplied what the candidate lacks d
 Then clear each category's evidence bar from What to Hunt, and assign **Severity and Impact** to every finding.
 Nothing is held back; `Audit completed: N findings` counts every reported finding.
 
-Done when every missing-why finding's Why-Search cell has an entry for each of steps 1–5, with the history entry in one
+Done when every missing-why finding's Why-search field has an entry for each of steps 1–5, with the history entry in one
 of the states above; every other finding meets its category's evidence bar; every finding has Severity and Impact; and
 every dropped candidate names the step, Not-a-finding case, or evidence bar that dropped it, or the hunter it was handed
 to.
@@ -678,7 +684,7 @@ Save as `YYYY-MM-DD-doc-hunter-audit-{model-name}.md` — `{model-name}` is the 
 plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A
 caller-specified output path or return mode (e.g. a party-mode orchestrator) overrides this default.
 
-Read `references/report-format.md` for the report template and per-category table schemas.
+Read `references/report-format.md` for the report template and the fields of each category.
 
 **Delegated to tools.** Each loaded reference's `## Delegated to tools` section names, one line per tool, the classes of
 defect this hunter leaves to that tool. Do not hunt those classes or run the tool, and do not read its configuration to
@@ -692,7 +698,7 @@ a tool can be set up with a rule off, and naming the rule costs one line.
 ## Operating Constraints
 
 - **Report only.** The audit report is the deliverable; source files stay untouched.
-- **Evidence required.** Every finding cites `file:line` with the exact text and fills every evidence cell
+- **Evidence required.** Every finding cites `file:line` with the exact text and fills every field
   `references/report-format.md` defines from code read, never inferred.
 - **One site, one finding.** The within-skill routing decides the category; a candidate another hunter owns is
   cross-referenced to it, never scored.

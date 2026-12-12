@@ -1,10 +1,16 @@
 # Doc Hunter — report format
 
-The report is, in order: `## Scope`; `## Findings` with one `###` section per category that has at least one finding;
-`## Recommendations (Priority Order)`. Unbraced Scope lines appear on every run that reaches scanning; a `{braced}`
-line appears only when its condition holds. A run that stops early (empty scope, no eligible source) writes the Scope
-lines resolved so far and its `Audit completed` line, nothing else. A category with no findings gets no heading,
-table, or "none found" line; a thin report is a valid result.
+The report is, in order: `## Scope`; `## Findings`, one list of every finding sorted by Severity, then by Impact;
+`## Recommendations (Priority Order)`, which holds the Tooling block of **Delegated to tools.**, then each
+recommendation entry of this format whose condition holds, and no finding: the order of the findings is the
+priority order. A hunter with no Tooling block and no recommendation entry ends the report after its findings.
+Unbraced Scope lines appear on every run that reaches scanning; a `{braced}` line appears only when its condition
+holds. A run that stops early (empty scope, no eligible source) writes the Scope lines resolved so far and its
+`Audit completed` line, nothing else. A run with no findings writes no "none found" line; a thin report is a valid
+result.
+
+In a `{braced}` Scope line or braced part of a line, a closing clause that starts `— only` or `— one` states when the
+line appears or how many such lines there are. It is a note for you, never part of the line.
 
 A deletions-only run's Scope holds the lines of Phase 1 steps 1 to 3, `References loaded`, `Deleted in diff`, and
 `Audit completed`. Findings and Recommendations follow as on any other run.
@@ -16,20 +22,31 @@ A deletions-only run's Scope holds the lines of Phase 1 steps 1 to 3, `Reference
 `{unit} library|closed — {evidence}`. A TypeScript entry that maps to no source file is the evidence of a closed unit:
 `packages/sdk closed — exports "./dist/index.js" maps to no source file`.
 
-**Evidence cells.** Each category's Evidence bar in SKILL.md says what a cell holds; this list gives only the form.
+**Order.** Severity High → Medium → Low, then Impact High → Medium → Low, then the category order of Fields below,
+then the path of the anchor. Number the findings from 1 in that order. A bare `#<n>` names the finding with that
+number; `r<i> #<n>` in a `Read split:` sub-line names a finding of a reader's report.
 
-- **Location** is `file:line`. A finding for stale references outside the scope anchors at the removal site:
-  `file:line (removed: <name>)`, or `<path> (deleted)` for a deleted file.
-- **Why-Search** has one entry per step, in step order, under the step's label: `names`, `comment`, `link`,
-  `repo docs`, `history`. The history entry is a quoted reason with its hash, or one
-  of `history: <n> commits, no reason`, `history: 20 commits, no reason (cap)`, `history: shallow, …`,
-  `history: skipped — line not committed`, `history: errored — <message>`, `history: unavailable`.
-- **Open Question** is `answered: <hash>` when only history answered it.
-- **Missing** (Unexplained Workarounds) is `cause` or `removal condition`.
-- **Contract Clause** for kind `enforceable` starts with `enforceable:` and quotes the comment.
+**Finding.** One block per finding, each part a paragraph, in this order:
 
-When the within-skill routing chose one category over another at a site, the reported finding's evidence names the
-other reading in one clause.
+1. The heading `### #<n> · <Severity> severity · <Impact> impact · <Category>`.
+2. `**Location:**` each `file:line` that the finding cites, the sites that its fields name included. The first is
+   its anchor, with its path from the repository root. A finding for stale references outside the scope anchors at
+   the removal site: `file:line (removed: <name>)`, or `<path> (deleted)` for a deleted file.
+3. The category's fields (Fields below). Each category's evidence bar in SKILL.md says what a field holds; Fields
+   gives only its form.
+4. The evidence: the shortest excerpt of the code that the finding cites and that shows the issue, in a fenced block,
+   with `…` for lines left out. Then what the category's entry in Fields below adds to the evidence. Then, only when
+   the finding rests on it, the comment, commit or doc that the finding uses as evidence, quoted to the sentence that
+   matters. When the within-skill routing chose one category over another at a site, the evidence names the other
+   reading in one clause.
+5. `**Action:**` the text to add, correct or delete, or the name to change. It quotes only what the Why-search found.
+
+**Code in a block.** Every name, path and expression is in backticks. Code of more than one statement that the
+Action adds or rewrites goes in a fenced block after the sentence that introduces it. An Action that changes three or
+more sites lists one site per bullet.
+
+A block holds no reasoning that cleared the finding: no rule names, no other reading beyond the one clause that the
+**Within-skill routing** asks for, no trace, no Why-search step beyond the Why-search field.
 
 ```md
 # Doc Hunter Audit — {date}
@@ -38,62 +55,132 @@ other reading in one clause.
 
 - Surface: {diff / path / codebase}
 - Commit: {short SHA}{, dirty working tree — line numbers match no commit; re-locate findings by symbol name}
-- {Base: {ref} → merge base {short SHA} — diff scope only}
+- {Base: {ref} → merge base {short SHA} — only for diff scope}
 - Files (raw manifest): {count or list}
 - Eligible: {per-language counts or lists}
 - Exclusions: {list — vendored / lockfile / md-only / generated-by-marker / test paths}
 - References loaded: {go, python, typescript as present}
-- {excluded — no reference for .<ext>: {count} files — when applicable, naming each extension}
+- {excluded — no reference for .<ext>: {count} files — only when such files exist, naming each extension}
 - {Deleted in diff: {list} — only for diff scope with deletions}
 - Doc style: {per language — `go: godoc` / `python: google (ruff pydocstyle convention)` / `typescript: TSDoc`}
 - {Library units: {unit} library|closed — {evidence}}
 - History: {full / shallow / unavailable}
 - {not read: {n} files — context budget}
 - {Read split: {n} agents by {unit} — merged by this session}
+- {Run modes: split failed — {its message} — only when the run-mode split failed}
 - Audit completed: {N} findings
 
 ## Findings
 
-### Unexplained Business Rules
+### #1 · High severity · High impact · Undocumented Contracts
 
-| # | Location | Code | Open Question | Why-Search | Severity | Impact | Action |
-| - | -------- | ---- | ------------- | ---------- | -------- | ------ | ------ |
-| 1 | laytime/weather.go:88 | `if hours > 6` | Which clause or policy sets 6 h? | names: none; comment: none; link: none; repo docs: none; history: 2 commits ("fix weather"), no reason | Medium | Medium | State the source of the 6-hour threshold; none found in code, docs, or history |
-| 2 | laytime/notice.go:31 | `if hours > 6 // contractual minimum` | answered: 3f2a1c | names: none; comment: names no clause; link: none; repo docs: none; history: 3f2a1c "SUPPLYTIME cl. 12: 6 h minimum" | Medium | Medium | `const minWeatherHours = 6 // SUPPLYTIME cl. 12 (from 3f2a1c)` |
+**Location:** `order/apply.go:18`, `order/apply.go:31`, `billing/invoice.go:52`
 
-### Non-Obvious Algorithms
+**Symbol:** `order.Apply`
 
-| # | Location | Code | Technique | Why-Search | Severity | Impact | Action |
-| - | -------- | ---- | --------- | ---------- | -------- | ------ | ------ |
-| 1 | geo/distance.py:14 | `2 * R * asin(sqrt(a))` | haversine | names: `dist`; comment: none; link: none; repo docs: none; history: 1 commit ("add distance"), no reason | Medium | Medium | Rename `dist` to `haversine_nm`; its literals are part of this row |
-| 2 | wire/pack.go:40 | `v<<7 \| b&0x7f` loop | unidentified | names: `pack`; comment: none; link: none; repo docs: none; history: 20 commits, no reason (cap) | Low | Low | Which encoding is this? Name it in the function once the author confirms |
+**Contract clause:** mutates `order.Items` (removes rejected lines)
 
-### Unexplained Workarounds
+**Established at:** `order/apply.go:31`
 
-| # | Location | Code | Kind | Missing | Why-Search | Severity | Impact | Action |
-| - | -------- | ---- | ---- | ------- | ---------- | -------- | ------ | ------ |
-| 1 | feed/sync.go:57 | `time.Sleep(200 * time.Millisecond)` before `client.Read` | timing | cause | names: none; comment: none; link: none; repo docs: none; history: skipped — line not committed | Medium | Medium | State why the read waits 200 ms; ask the author, who holds the uncommitted edit |
-| 2 | ui/keys.ts:12 | `// XXX: Safari drops the first keydown after focus` over the user-agent branch | defect | removal condition | names: none; comment: names the defect, no removal condition; link: none; repo docs: none; history: 4 commits, no reason | Low | Medium | State when the branch can go ("Remove when Safari fixes the dropped keydown") |
+**Caller evidence:** `billing/invoice.go:52` reuses the order after `Apply` and bills the removed lines
 
-### Undocumented Contracts
+~~~go
+func Apply(o *Order) error {
+	…
+	o.Items = accepted
+~~~
 
-| # | Location | Symbol | Contract Clause | Established At | Caller Evidence | Severity | Impact | Action |
-| - | -------- | ------ | --------------- | -------------- | --------------- | -------- | ------ | ------ |
-| 1 | order/apply.go:18 | `order.Apply` | mutates `order.Items` (removes rejected lines) | order/apply.go:31 | billing/invoice.go:52 reuses the order after `Apply` and bills the removed lines | High | High | Doc comment: "Apply removes rejected lines from o.Items." |
-| 2 | report/batch.go:9 | `report.Batch` | enforceable: "// ids is never empty" | report/batch.go:8 | report/run.go:40 passes a filtered list that can be empty | Low | Low | Reject an empty list in `Batch`; keep the comment until the check lands |
+**Action:** Add the doc comment "Apply removes rejected lines from o.Items."
 
-### Misleading Comments and Names
+### #2 · High severity · High impact · Misleading Comments and Names
 
-| # | Location | Kind | Claim | Contradicted At | Severity | Impact | Action |
-| - | -------- | ---- | ----- | --------------- | -------- | ------ | ------ |
-| 1 | store/user.go:40 | false | "returns ErrNotFound" | store/user.go:47 `return nil, nil`; api/user.go:22 checks `errors.Is(err, ErrNotFound)` | High | High | Code or text is wrong; the author decides. api/user.go:22 relies on the text |
-| 2 | rates/get.go:12 | name | `GetRate` | rates/get.go:30 inserts a row when none exists | Medium | Medium | Rename to `GetOrCreateRate` at all call sites |
-| 3 | db/pq.go:88 | expired | "workaround for lib/pq#1234, remove after v1.10.10" | go.mod:14 `github.com/lib/pq v1.11.0` | Low | Low | Confirm the defect is gone, then remove the workaround and its comment |
-| 4 | handlers/legacy.go:30 (removed: handleLegacy) | stale | `[handleLegacy]` | router.go:12 | Low | Low | Update router.go:12 to name the replacement handler |
+**Location:** `store/user.go:40`, `store/user.go:47`, `api/user.go:22`
+
+**Kind:** `false`
+
+**Claim:** "returns ErrNotFound"
+
+**Contradicted at:** `store/user.go:47` `return nil, nil`; `api/user.go:22` checks `errors.Is(err, ErrNotFound)`
+
+~~~go
+// FindUser returns ErrNotFound when no user has the id.
+…
+	return nil, nil
+~~~
+
+**Action:** Code or text is wrong; the author decides. `api/user.go:22` relies on the text.
+
+### #3 · Medium severity · Medium impact · Unexplained Business Rules
+
+**Location:** `laytime/weather.go:88`
+
+**Code:** `if hours > 6`
+
+**Open question:** Which clause or policy sets 6 h?
+
+**Why-search:** names: none; comment: none; link: none; repo docs: none; history: 2 commits ("fix weather"), no
+reason
+
+~~~go
+if hours > 6 {
+	deduct(period)
+}
+~~~
+
+**Action:** State the source of the 6-hour threshold; none was found in code, docs or history.
+
+### #4 · Low severity · Low impact · Misleading Comments and Names
+
+**Location:** `handlers/legacy.go:30 (removed: handleLegacy)`, `router.go:12`
+
+**Kind:** `stale`
+
+**Claim:** `[handleLegacy]`
+
+**Contradicted at:** `router.go:12`
+
+~~~go
+// Routes falls back to [handleLegacy] for v1 paths.
+~~~
+
+**Action:** Update the comment at `router.go:12` to name the replacement handler.
 
 ## Recommendations (Priority Order)
 
-Group by Severity (High → Medium → Low). Within each group, order by Impact (High → Medium → Low). Each
-recommendation names the text to add, correct, or delete, or the name to change, and quotes only what the Why-search
-found.
+{the Tooling block of Delegated to tools.}
 ```
+
+## Fields
+
+Each category's fields come after `**Location:**`, in this order, each as `**<field>:** <value>`.
+
+The `**Why-search:**` field of the three missing-why categories has one entry per step, in step order, under the
+step's label: `names`, `comment`, `link`, `repo docs`, `history`. The history entry is a quoted reason with its
+hash, or one of `history: <n> commits, no reason`, `history: 20 commits, no reason (cap)`, `history: shallow, …`,
+`history: skipped — line not committed`, `history: errored — <message>`, `history: unavailable`.
+
+### Unexplained Business Rules
+
+`**Code:**` `if hours > 6`; `**Open question:**` the question (Which clause or policy sets 6 h?), or
+`answered: <hash>` when only history answered it; `**Why-search:**`.
+
+### Non-Obvious Algorithms
+
+`**Code:**` `2 * R * asin(sqrt(a))`; `**Technique:**` its name (`haversine`), or `unidentified`; `**Why-search:**`.
+
+### Unexplained Workarounds
+
+`**Code:**` `time.Sleep(200 * time.Millisecond)` before `client.Read`; `**Kind:**` one of `defect`, `imposed order`,
+`timing`, `platform branch`; `**Missing:**` `cause` or `removal condition`; `**Why-search:**`.
+
+### Undocumented Contracts
+
+`**Symbol:**` `order.Apply`; `**Contract clause:**` the clause; for kind `enforceable` it starts with `enforceable:`
+and quotes the comment; `**Established at:**` the line that creates the behavior; `**Caller evidence:**` the caller
+that ignores or contradicts the clause, else the Library unit, else why a caller cannot see the clause.
+
+### Misleading Comments and Names
+
+`**Kind:**` one of `stale`, `false`, `expired`, `name`; `**Claim:**` the text, quoted, or the name;
+`**Contradicted at:**` the line or lines that contradict it. A finding at a removal site lists there each stale
+reference outside the scope.

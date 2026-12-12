@@ -4,8 +4,8 @@ Read with `references/diff-scope.md`, before Phase 1 step 1, whenever the scope 
 
 ## Deleted source files
 
-The call that resolves the scope (step 1) also writes `$DELETED` to `<run>/deleted.txt`; in party mode, write the
-deleted-in-diff list from `scope-meta.txt` there. With no deletions the file is empty: an empty list, not a STOP.
+The call that resolves the scope (step 1) also writes `$DELETED` to `<run>/deleted.txt`; in party mode, write there
+the path of each `deleted:` line of `scope-meta.txt`. With no deletions the file is empty: an empty list, not a STOP.
 Step 2 detects languages from it as well as from the manifest, so a deleted Python module is seen in a Go-only diff.
 Deleted paths never enter `scope.txt` or a `<lang>.txt`, so no scan runs against them; Phase 3 reads their
 declarations at the merge base (Removed and renamed symbols). A language detected only from `deleted.txt` loads its
@@ -60,6 +60,6 @@ git show "$MB:<deleted path>"                                                 # 
 - Read each hit. It counts only when it refers to the removed declaration: same package, or qualified by it.
 - A stale reference in the target scope is anchored at the comment. Stale references outside the scope produce one
   finding at the in-scope removal site — `file:line (removed: <name>)`, or `<path> (deleted)` for a deleted file —
-  whose Contradicted At cell lists them. Findings still anchor only in the target scope.
+  whose Contradicted at field lists them. Findings still anchor only in the target scope.
 
 Done when every removed declaration has its removed-name search and every hit is read.
