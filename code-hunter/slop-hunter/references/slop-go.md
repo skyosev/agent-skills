@@ -40,14 +40,10 @@ Error Chains), matching (Unmatchable Failures), and a message that names no inpu
 wrap with the cause, wrap once, match by identity.
 
 **With Style Drift:** a redundant wrap that also uses another wrapping library than the project's is one
-Unnecessary Error Wrapping row. If its Action keeps a wrap, the wrap uses the project's library. That call gets no
-Style Drift row.
+Unnecessary Error Wrapping finding. If its Action keeps a wrap, the wrap uses the project's library. That call gets
+no Style Drift finding.
 
-**Report table:**
-
-| # | Location | Pattern | Severity | Impact | Action |
-| - | -------- | ------- | -------- | ------ | ------ |
-| 1 | store/save.go:31 | `fmt.Errorf("error: %w", err)` | Low | Low | `fmt.Errorf("save order %s: %w", id, err)` |
+**Report fields:** `**Pattern:**` `fmt.Errorf("error: %w", err)`.
 
 ## Per-category Go markers
 

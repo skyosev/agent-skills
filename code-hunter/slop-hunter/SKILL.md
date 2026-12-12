@@ -200,12 +200,12 @@ nor hedges, and only breaks the file's convention baseline for comments (marker,
 Drift. One finding per site.
 
 **Markers and suppressions.** A `TODO` / `FIXME` / `XXX` comment or a linter suppression → Trivially Dead Code, also
-when its text hedges or restates code, and also inside a doc comment. That comment gets no other row; the rest of a
+when its text hedges or restates code, and also inside a doc comment. That comment gets no other finding; the rest of a
 doc comment stays Verbose Documentation. When Trivially Dead Code does not report it (an owner, a ticket, a
 condition, a stated reason), no other category does.
 
-**Deleted text gets one row.** When an Action deletes whole lines or a whole comment, no other row reports text
-inside them.
+**Deleted text gets one finding.** When an Action deletes whole lines or a whole comment, no other finding reports
+text inside them.
 
 **Doc style.** A doc block in another style than the baseline (the language reference names its styles) → Style
 Drift. Verbose Documentation judges only redundancy.
@@ -244,6 +244,12 @@ impact.
 ## Audit Workflow
 
 ### Phase 1: Gain Context
+
+**Run modes.** Outside **Party mode**, in Claude Code, a run can split its reading over several readers and pair
+Codex readers and checkers with them. This needs the Agent tool with a `model` and an `effort`, and a background Bash
+command. There, **Context budget.** (step 1) waits until step 4 ends. When step 4 wrote at least one eligible list
+and `<hunter>/../hunter-runs/SKILL.md` exists, where `<hunter>` is the directory this SKILL.md was read from, read
+that file and follow it. Otherwise **Context budget.** applies as written, and the run goes on in this session.
 
 1. **Resolve the raw manifest.** Scope may be:
    - **Diff**: files changed relative to the base branch — committed, staged, unstaged, untracked. **The default
@@ -377,7 +383,7 @@ Save as `YYYY-MM-DD-slop-hunter-audit-{model-name}.md` — `{model-name}` is the
 plan, else a new `docs/process/YYYY-MM-DD-<what was audited>/`, in the main checkout when you run in a git worktree. A
 caller-specified output path or return mode (e.g. a party-mode orchestrator) overrides this default.
 
-Read `references/report-format.md` for the report template and per-category table schemas.
+Read `references/report-format.md` for the report template, the order of the findings, and the fields of each category.
 
 **Delegated to tools.** Each loaded reference's `## Delegated to tools` section names, one line per tool, the classes of
 defect this hunter leaves to that tool. Do not hunt those classes or run the tool, and do not read its configuration to
