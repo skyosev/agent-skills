@@ -536,7 +536,8 @@ that file and follow it. Otherwise **Context budget.** applies as written, and t
 
 Scan hits **nominate** candidates; Phases 3–5 decide. For each loaded reference, run its Phase 2 scan block against
 that language's eligible list from Phase 1 step 4, and judge each candidate under the rules of its own file's
-language — including language-only categories the reference appends.
+language — including language-only categories the reference appends. Diff mode nominates from the working tree over
+the manifest files, not from added lines: a smell is a property of the current code.
 
 Done when every scan in each loaded reference's Phase 2 block has run and every hit — each `comments-<lang>.txt`
 read page by page to its last line — is listed as a candidate.
