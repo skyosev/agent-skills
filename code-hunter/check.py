@@ -206,7 +206,7 @@ def check():
 
     # A split run's merge keeps only the Scope lines that the facts file or hunter-runs names, so a line of the Scope
     # template after Phase 1 step 4 that neither names is lost in every split run.
-    runs = (ROOT / "hunter-runs/SKILL.md").read_text()
+    runs = "".join((ROOT / "hunter-runs" / f).read_text() for f in ("SKILL.md", "references/several-readers.md"))
     for h in HUNTERS:
         facts = ROOT / h / "references/split-runs.md"
         if not facts.exists():
