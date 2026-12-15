@@ -23,7 +23,7 @@ Before you draft, write the reader line: who reads this description, and which w
 
 ## Shape
 
-Keep the repo's title format (look at its recent merged PRs). Do not change the title unless the user asks.
+Keep the repo's title format (look at its recent merged PRs). The title states the PR's main change in about 70 characters, not counting the ticket tag; a second change goes under What else changes. When the title you propose differs from the current one, the message shows both. Change a title on the host only when the user says so.
 
 ```markdown
 <one sentence per merge constraint, only when one exists: deploy order, stacked on #N, required migration; the constraint and its reason, nothing the Part of block or the TL;DR says>
@@ -74,7 +74,7 @@ In both forms:
 - When the PR changes something the reader may not know (test data, a tool, a convention), the opening first says in one sentence what it is and what it is for. "The user" is then whoever uses it, such as the person who reads the test score.
 - The rule (the Solution, or How it works) ends the TL;DR: a fact it does not predict goes under What else changes, and a step it implies, such as one commit or clean-up, stays in the diff.
 - The Example comes before the rule, so the reader sees one concrete case before the general statement. The opening and the rule alone must still tell the reader the purpose of the PR. The Example only makes it concrete.
-- A PR that holds a fix and an addition takes the form of the one its title states first. The other goes under What else changes.
+- A PR that holds a fix and an addition takes the form of its main change, the one its title states. The other goes under What else changes.
 
 The Example is optional for a purely technical change: one that changes no business logic and nothing the user sees, such as a refactor, a dependency upgrade, a build or CI change, or a performance fix with the same output. Leave it out when no Before / After of what a user sees exists. Keep it when the change alters a business rule or what the user sees. A small `diff` sketch of the change belongs in the TL;DR; when a later screenshot shows the same, keep the sketch and let the screenshot carry the detail.
 
@@ -95,7 +95,13 @@ Parts, in merge order:
 - The list holds the parts of the smallest unit the PR belongs to (its plan, else its stack), with no status. A part with no PR yet has its ticket. Past seven parts, the list holds this PR and the one on each side of it, and the line above it gives the count.
 - Sibling PRs share the block word for word; only the bold line moves. Read the siblings' descriptions first. When one has the block, copy it. When none has, write it, and name the open siblings that need it in the message to the user (Output). A copied block stays as it is: a clarity finding inside it goes on the Siblings line, because a change must reach every sibling.
 - The block gives the feature its one name and one definition. The rest of the description, and every sibling, uses that name as a word the reader knows.
-- The TL;DR is this PR's alone, as a fix or an addition. When what this PR changes reaches no user until a later part merges, its opening says so in one more sentence, and names that part ("No front end calls the route yet; #103 applies the saved version to a claim"). When no user reaches this part yet, its Example shows what a caller of the new code gets.
+- The TL;DR is this PR's alone, as a fix or an addition.
+- When the main change of this PR reaches no user until a later part merges, three things follow:
+  - The opening says so in one more sentence, and names that part ("No front end calls the route yet; #103 applies the saved version to a claim").
+  - The Example shows what a caller of the new code gets.
+  - The title is the ticket tag, the feature's name, a colon, then the words of this PR's line in the list (`[T-12] Templates: save a draft as version 1`).
+
+  None of the three applies to a part that reaches users at once, such as a fix the feature needs: its title states its own change.
 
 ### Optional sections
 
@@ -207,7 +213,7 @@ The draft is done when the TL;DR alone lets a reader predict the PR's effect on 
    Over ceiling: <section>: <why a reviewer needs it>
    Siblings: <the PRs whose Part of block is missing or differs; a finding inside the shared block>
    Approve or edit:
-   Title: <title>
+   Title: <title> <(now: <the current title>), when you propose another>
    <the draft, word for word>
    ```
 
