@@ -50,7 +50,12 @@ Decide each point: accepted, accepted in part, or rejected. In a re-review, the 
 - When reviewers recommend different changes for one problem, choose one.
 - A known trade-off: accept it and record it in the document beside the decision that causes it, or show the change that removes it.
 - The user decides a point that allows more than one valid decision, a borderline call, and a point you would reject a second time. Collect these and ask them together before you change the document: with AskUserQuestion when you have it, else in your reply, and wait for the answer. Give each option with its pros and cons, and your recommendation.
-- When the request says `Decision policy: recommended.`, ask the user about two kinds of point only: a point that reverses a settled decision, which is a change that would undo a decision the document or the user already took; and an action no agent can take, such as a login, a secret, or a paid or outside service. For each other point the rule above hands to the user, a point you would reject a second time included, take your recommended option and do not ask. In the response, that point's section opens with its outcome (**Accepted**, **Accepted in part** or **Rejected**), then **Decided without the user**, then the choice and its reason. Without a policy clause, or with `Decision policy: ask.`, ask as the rule above says.
+- When the request says `Decision policy: recommended.`, ask the user about two kinds of point only.
+  - The first kind is a point that reverses a settled decision: a change that would undo a decision the document or the user already took.
+  - The second kind is an action no agent can take, such as a login, a secret, or a paid or outside service.
+  - For each other point the rule above hands to the user, take your recommended option and do not ask. This includes a point you would reject a second time.
+  - In the response, that point's section opens with its outcome (**Accepted**, **Accepted in part** or **Rejected**), then **Decided without the user**, then the choice and its reason.
+  - Without a policy clause, or with `Decision policy: ask.`, ask as the rule above says.
 
 ## 4. Change the document
 
