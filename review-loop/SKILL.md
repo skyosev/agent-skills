@@ -38,7 +38,7 @@ the turn. Do not wait and do not poll: the driver sends you your turns.
 | `/review-loop brainstorm.md, gemini for 2 rounds` | `start brainstorm.md --rounds gemini=2` |
 | `/review-loop brainstorm.md, grok` | `start brainstorm.md --reviewers grok` |
 | `codex on gpt-6.2-sol at low, 2 rounds each` | `--model codex=gpt-6.2-sol --effort codex=low --rounds 2` |
-| `/review-loop brainstorm.md, let a reviewer go when only low points are left` | `start brainstorm.md --severity-rule` |
+| `/review-loop brainstorm.md, let a reviewer go when only low points remain` | `start brainstorm.md --severity-rule` |
 | `/review-loop brainstorm.md, ask me about every borderline point` | `start brainstorm.md --policy ask` |
 
 ## Config
@@ -66,12 +66,12 @@ Build. Any other program is refused. Add permission flags to the command yoursel
 ## Severity rule
 
 Every review ends with `Open severity: <level>`, the highest severity among the points its reviewer still holds open.
-With the severity rule on (`--severity-rule`, or `"severityRule": true` in the config), a reviewer leaves after the round
-in which its review says `low` or `none`. The planner still answers that review. The rule is off by default, and
-`--no-severity-rule` turns off a config value for one loop. A restart keeps the value of its loop unless it gives a flag.
-A review with no readable line, such as one from an older `feedback-give` or one written by hand, keeps its reviewer in the
-loop: an unknown level is never read as low. When the loop ends, its report names the reviewers whose last review still
-has open points above low.
+With the severity rule on (`--severity-rule`, or `"severityRule": true` in the config), a reviewer leaves after the
+round in which its review says `low` or `none`. The planner still answers that review. The rule is off by default, and
+`--no-severity-rule` turns off a config value for one loop. A restart keeps the value of its loop unless it gives a
+flag. A review with no readable line, such as one from an older `feedback-give` or one written by hand, keeps its
+reviewer in the loop: an unknown level is never read as low. When the loop ends, its report names the reviewers whose
+last review still has open points above low.
 
 ## Decision policy
 
@@ -103,9 +103,10 @@ loop unless it gives a flag. Each planner dispatch states the policy in force, a
 An agent is quiet when it may need you and is not done. Its dispatch is open and one of these holds: its screen has not
 changed for 60 s; or Claude Code or Grok Build shows no input line for 3 s, which means that a dialog covers it. The
 driver then writes one `quiet` line to the trace, rings the bell of its pane, marks the agent `QUIET` on the strip and
-tints the agent's pane background red. Answer the dialog in the agent's pane. The mark and the tint go when the screen
-changes, the turn completes, the agent exits or the loop pauses. Codex and `agy` can show no input line during work too,
-so only a still screen makes them quiet.
+tints the agent's pane background red. Answer the dialog in the agent's pane. The mark and the tint go when the agent
+shows its input line again and its screen moves, the turn completes, the agent exits or the loop pauses. Codex and `agy`
+can show no input line during work too, so only a still screen makes them quiet. Ctrl-D on an empty command line pauses
+the loop, as Ctrl-C does.
 
 ## Commands in the driver's pane
 

@@ -397,6 +397,17 @@ const openDispatchOf = (trace, agent, round) => {
 const SEVERITIES_THAT_LEAVE = ['low', 'none'];
 const SEVERITIES_ABOVE_LOW = ['critical', 'high', 'medium'];
 
+// The reviewers that took part in the loop and whose last review in it has open points above low.
+export function openPointsOf({ loop, ledger, trace, severity }) {
+  const loopTrace = trace.slice(lastNewLoopIndex(trace));
+  const firstRoundOfLoop = (loopTrace[0]?.event === 'loop.started' ? loopTrace[0] : loop).continuesAt;
+  const names = new Set(loopTrace.filter((e) => e.event === 'loop.started').flatMap((e) => e.reviewers.map((r) => r.name)));
+  return [...names].filter((name) => {
+    const rounds = ledger.filter((l) => l.kind === 'reviewed' && l.who === name && l.round >= firstRoundOfLoop).map((l) => l.round);
+    return rounds.length > 0 && SEVERITIES_ABOVE_LOW.includes(severity(name, Math.max(...rounds)));
+  });
+}
+
 export function nextSteps({ loop, ledger, committed, trace, files, live, severity }) {
   const latestIndex = trace.findLastIndex((e) => e.event === 'loop.started');
   const loopTrace = trace.slice(lastNewLoopIndex(trace));
@@ -459,15 +470,6 @@ export function nextSteps({ loop, ledger, committed, trace, files, live, severit
     return { kind: 'wait', agent: name, round, why: 'exited' };
   };
 
-  // The reviewers that took part in the loop and whose last review in it has open points above low.
-  const openPoints = () => {
-    const names = new Set(loopTrace.filter((e) => e.event === 'loop.started').flatMap((e) => e.reviewers.map((r) => r.name)));
-    return [...names].filter((name) => {
-      const rounds = ledger.filter((l) => l.kind === 'reviewed' && l.who === name && l.round >= firstRoundOfLoop).map((l) => l.round);
-      return rounds.length > 0 && SEVERITIES_ABOVE_LOW.includes(severity(name, Math.max(...rounds)));
-    });
-  };
-
   const startNextRound = () => {
     const steps = [];
     const staying = [];
@@ -480,7 +482,7 @@ export function nextSteps({ loop, ledger, committed, trace, files, live, severit
       else staying.push(r);
     }
     if (staying.length > 0) return [...steps, { kind: 'start-round', round: round + 1, reviewers: staying.map((r) => r.name) }];
-    return [...steps, { kind: 'stop', reason: 'no reviewer left', unanswered: unansweredReviews(files), openPoints: openPoints() }];
+    return [...steps, { kind: 'stop', reason: 'no reviewer left', unanswered: unansweredReviews(files), openPoints: openPointsOf({ loop, ledger, trace, severity }) }];
   };
 
   const planStep = (roundNames) => {
@@ -875,7 +877,7 @@ async function openDriver(request, plan, planner) {
     if (started) {
       const reviewers = started.reviewers.map((r) => r.name + ' to round ' + r.lastRound + (r.model ? ', model ' + r.model : '') + (r.effort ? ', effort ' + r.effort : ''));
       const unknown = plan.unknownLedgerNames.length > 0 ? '; the ledger names ' + plan.unknownLedgerNames.join(', ') + ', not in this loop' : '';
-      process.stdout.write('loop running in pane ' + driverPane + ': continues at round ' + started.continuesAt + '; ' + (reviewers.join('; ') || 'no reviewer') + (started.severityRule ? '; severity rule on' : '') + unknown + '\n');
+      process.stdout.write('loop running in pane ' + driverPane + ': continues at round ' + started.continuesAt + '; ' + (reviewers.join('; ') || 'no reviewer') + (started.severityRule ? '; severity rule on' : '') + '; decision policy ' + started.policy + unknown + '\n');
       return;
     }
     if (paneEnded) throw new Refusal(await paneLastLine());
@@ -904,10 +906,6 @@ function trace(event, fields) {
   events.push(entry);
 }
 
-const enqueue = (step) => {
-  queue.push(step);
-};
-
 function drawStrip() {
   const width = (process.stdout.columns ?? 120) - 1;
   const first = [...strip.states].map(([agent, state]) => agent + ': ' + state).join(' | ');
@@ -919,8 +917,8 @@ const notify = (text) => {
   strip.command = { text, until: Date.now() + COMMAND_NOTICE_MS };
 };
 
-// Clears the pane and writes the lines from row 1, so that a 3-row pane shows them.
-const report = (lines) => process.stdout.write('\x1b[2J\x1b[1;1H' + lines.join('\r\n') + '\r\n');
+// Clears the pane and writes the lines from row 1, so that a 3-row pane shows them. A trailing newline would scroll a 3-line report.
+const report = (lines) => process.stdout.write('\x1b[2J\x1b[1;1H' + lines.join('\r\n'));
 
 export async function typeInto(pane, text) {
   const buffer = 'review-loop-' + pane;
@@ -1208,7 +1206,7 @@ function plannerAnswerFiles(round, files) {
 
 const stopReport = (reason, unanswered, openPoints, document) => [
   reason === 'paused' ? 'Paused. Type /review-loop ' + document + ' in the planner to continue.' : 'Loop ended: ' + reason + '.',
-  ...(openPoints?.length > 0 ? ['Reviewers whose last review has open points above low: ' + openPoints.join(', ') + '.'] : []),
+  ...(openPoints.length > 0 ? ['Reviewers whose last review has open points above low: ' + openPoints.join(', ') + '.'] : []),
   ...(unanswered.length > 0 ? ['Reviews without a response: ' + unanswered.join(', ') + '.'] : []),
 ];
 
@@ -1235,7 +1233,7 @@ async function drive(json) {
     pauseRequested = true;
   });
   commandLine.on('line', (line) => {
-    if (line.trim() !== '') enqueue({ kind: 'command', line });
+    if (line.trim() !== '') queue.push({ kind: 'command', line });
     // readline scrolls the 3-row pane when it starts a new line: draw the strip again, then the prompt on row 3.
     process.stdout.write('\x1b[2J\x1b[3;1H');
     drawStrip();
@@ -1298,7 +1296,6 @@ async function drive(json) {
     trace('loop.stopped', { reason, unanswered, openPoints });
     const lines = stopReport(reason, unanswered, openPoints, document);
     report(lines);
-    process.stdout.write(lines.join('\n') + '\n');
   };
 
   // The agents whose open turn the tick waits for: the quiet watch looks at these.
@@ -1365,7 +1362,16 @@ async function drive(json) {
     return undefined;
   };
 
-  const pause = () => finish('paused', unansweredReviews(new Set(readdirSync(reviewDir))));
+  const severityIn = (ledger) => (name, round) => {
+    const line = ledger.findLast((l) => l.kind === 'reviewed' && l.who === name && l.round === round);
+    return line ? openSeverity(readTextOrNull(join(reviewDir, line.files[0])) ?? '') : null;
+  };
+
+  const pause = () => {
+    const ledger = parseLedger(readTextOrNull(join(reviewDir, LEDGER_FILE)) ?? '');
+    const openPoints = openPointsOf({ loop: latestLoop(), ledger, trace: events, severity: severityIn(ledger) });
+    return finish('paused', unansweredReviews(new Set(readdirSync(reviewDir))), openPoints);
+  };
 
   for (;;) {
     if (pauseRequested) return pause();
@@ -1380,10 +1386,7 @@ async function drive(json) {
     for (const e of events) if (e.event === 'session.launched') processes.set(e.session, { pid: e.pid, start: e.start });
     for (const e of events) if (e.event === 'loop.started') processes.set(e.planner.session, e.planner);
     const live = (session) => processes.has(session) && processLive(processes.get(session));
-    const severity = (name, round) => {
-      const line = ledger.findLast((l) => l.kind === 'reviewed' && l.who === name && l.round === round);
-      return line ? openSeverity(readTextOrNull(join(reviewDir, line.files[0])) ?? '') : null;
-    };
+    const severity = severityIn(ledger);
     strip.notice = baseNotice;
     watched.clear();
     for (const step of [...queue.splice(0), ...nextSteps({ loop, ledger, committed, trace: events, files, live, severity })]) {

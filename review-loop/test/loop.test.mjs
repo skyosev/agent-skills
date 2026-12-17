@@ -314,7 +314,8 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
     for (const [flags, policy] of [['', 'recommended'], ['--policy ask', 'ask']]) {
       it('passes ' + policy + ' to the planner' + (flags ? ' with ' + flags : ' by default'), async (t) => {
         const { p, s } = await setup(t);
-        s.startLoop('--reviewers codex --rounds 1 ' + flags);
+        const started = await s.startLoop('--reviewers codex --rounds 1 ' + flags);
+        assert.match(started.stdout, new RegExp('; decision policy ' + policy + '$', 'm'));
         await s.untilFinished();
         const prompts = plannerPrompts(p);
         assert.equal(prompts.length, 1);
@@ -538,7 +539,20 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
     assert.equal(events.at(-1).event, 'loop.stopped');
     assert.equal(events.at(-1).reason, 'no reviewer left');
     const driver = s.driverPane(events);
-    assert.match(s.capture(driver), /no reviewer left/);
+    assert.match(s.capture(driver), /^Loop ended: no reviewer left\./m);
+  });
+
+  it('names the reviewers with open points in the report of a pause', async (t) => {
+    const { p, s } = await setup(t, { projectEnv: { FAKE_DELAY_MS: '1500' } });
+    s.startLoop('--reviewers codex --rounds 1');
+    await p.untilTrace((ev) => countOf(ev, 'turn.completed', (e) => e.agent === 'codex') > 0, { what: 'the codex review' });
+    await s.pause();
+    const stopped = p.stopped(p.trace()).at(-1);
+    assert.equal(stopped.reason, 'paused');
+    assert.deepEqual(stopped.openPoints, ['codex']);
+    const screen = s.capture(s.driverPane());
+    assert.match(screen, /^Paused\./m);
+    assert.match(screen, /open points above low: codex\./);
   });
 
   it('reads a cut trace across two restarts', async (t) => {
@@ -978,7 +992,7 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
     s.startLoop();
     await s.untilFinished();
     assert.equal(launchedOf(p.trace(), 'codex').length, 1);
-    assert.equal(p.prompts()['codex|1'] >= 1, true);
+    assert.equal(p.prompts()['codex|1'], 1);
     assert.equal(p.prompts()['planner|1'], 1);
   });
 
