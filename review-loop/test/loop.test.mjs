@@ -235,6 +235,20 @@ const marked = (session) => readdirSync('/proc').filter((name) => /^\d+$/.test(n
   }
 });
 
+// A client of a second tmux server, attached to the session of s: its pane renders what a user would see.
+function attachClient(p, s) {
+  const other = 'review-loop-test-' + process.pid + '-client-' + ++serverCount;
+  const otherTmux = (...args) => execFileSync(REAL_TMUX, ['-L', other, ...args], { encoding: 'utf8', env: p.serverEnv });
+  otherTmux('-f', '/dev/null', 'new-session', '-d', '-s', 'c', '-x', '200', '-y', '36');
+  const otherSocket = otherTmux('display-message', '-p', '-t', 'c', '#{socket_path}').trim();
+  p.cleanups.push(() => {
+    try { otherTmux('kill-server'); } catch { /* gone */ }
+    rmSync(otherSocket, { force: true });
+  });
+  otherTmux('send-keys', '-t', 'c', 'TMUX= ' + REAL_TMUX + ' -L ' + s.socket + ' attach -t main', 'Enter');
+  return { other, otherTmux, rendered: () => otherTmux('capture-pane', '-p', '-e', '-t', 'c') };
+}
+
 const countOf = (events, event, test = () => true) => events.filter((e) => e.event === event && test(e)).length;
 const assertEachOnce = (prompts, keys) => {
   assert.deepEqual(Object.keys(prompts).sort(), [...keys].sort());
@@ -930,15 +944,7 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
     const s = await server(p, { command: 'codex', plannerStarts: false });
     const pane = s.plannerPane;
     await waitFor(() => /›/.test(s.capture(pane)), { what: 'the fake codex' });
-    const other = 'review-loop-test-' + process.pid + '-client';
-    const otherTmux = (...args) => execFileSync(REAL_TMUX, ['-L', other, ...args], { encoding: 'utf8', env: p.serverEnv });
-    otherTmux('-f', '/dev/null', 'new-session', '-d', '-s', 'c', '-x', '200', '-y', '36');
-    const otherSocket = otherTmux('display-message', '-p', '-t', 'c', '#{socket_path}').trim();
-    p.cleanups.push(() => {
-      try { otherTmux('kill-server'); } catch { /* gone */ }
-      rmSync(otherSocket, { force: true });
-    });
-    otherTmux('send-keys', '-t', 'c', 'TMUX= ' + REAL_TMUX + ' -L ' + s.socket + ' attach -t main', 'Enter');
+    const { other } = attachClient(p, s);
     await waitFor(() => s.tmux('list-clients').length > 0, { what: 'the client to attach' });
     const stop = join(p.root, 'stop-keys');
     const keys = spawn('sh', ['-c', 'while [ ! -e ' + quote(stop) + ' ]; do ' + REAL_TMUX + ' -L ' + other + ' send-keys -t c x Enter; done'], { stdio: 'ignore' });
@@ -959,5 +965,194 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
     for (const sentence of sentences) assert.ok(lines.some((line) => line.endsWith(sentence)), sentence + ' arrived');
     assert.ok(lines.includes('x'), 'the client\'s keys arrived');
     assert.ok(!lines.some((line) => /typed sentence \d+ end./s.test(line)), 'a key landed between a dispatch and its Enter');
+  });
+
+  describe('driver-pane commands', { concurrency: 6 }, () => {
+    const TINT_CODE = '48;5;52';
+    const driverOf = (s) => s.capture(s.driverPane());
+    const typeCommand = (s, text) => s.type(s.driverPane(), text);
+    const styleOf = (s, pane) => s.tmux('show-options', '-p', '-v', '-t', pane, 'window-style');
+    const launchedPane = async (p, s, agent) => {
+      await p.untilTrace((ev) => launchedOf(ev, agent).length > 0, { what: agent + ' to launch' });
+      return paneOfPid(s, launchedOf(p.trace(), agent).at(-1).pid);
+    };
+    const sentOf = (p) => p.trace().filter((e) => e.event === 'sent');
+    const sessionLog = (p, agent) => p.log().filter((e) => e.session?.startsWith(agent + '-'));
+    const quietOf = (events, agent) => events.filter((e) => e.event === 'quiet' && e.agent === agent);
+    // A reviewer on the fake claude that shows a dialog on its prompt, until the test types "y".
+    const atDialog = async (t, { env = {}, flags = '--reviewers claude --rounds 1' } = {}) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_DIALOG_claude: '1', ...env } });
+      s.startLoop(flags);
+      const pane = await launchedPane(p, s, 'claude');
+      await waitFor(() => s.capture(pane).includes('Do you want to proceed?'), { what: 'the dialog', detail: () => s.screens() });
+      return { p, s, pane };
+    };
+
+    it('marks a reviewer at a dialog and clears the mark once answered', { timeout: 90000 }, async (t) => {
+      const { p, s, pane } = await atDialog(t);
+      const events = await p.untilTrace((ev) => quietOf(ev, 'claude').length > 0, { ms: 5000, what: 'a quiet line within 5 s of the dialog' });
+      assert.equal(quietOf(events, 'claude').length, 1);
+      assert.equal(s.tmux('display-message', '-p', '-t', s.driverPane(), '#{window_bell_flag}'), '1', 'the driver pane rang the bell');
+      assert.equal(styleOf(s, pane), 'bg=colour52');
+      await waitFor(() => driverOf(s).includes('claude: QUIET'), { what: 'the mark on the strip', detail: () => s.screens() });
+      const client = attachClient(p, s);
+      await waitFor(() => client.rendered().includes(TINT_CODE), { what: 'the tint in an attached client', detail: () => client.rendered() });
+      await sleep(2500);
+      assert.equal(quietOf(p.trace(), 'claude').length, 1, 'one quiet line for the spell');
+      typeCommand(s, 'claude y');
+      await p.untilTrace((ev) => countOf(ev, 'turn.completed', (e) => e.agent === 'claude') > 0, { what: 'the round to complete' });
+      assert.equal(styleOf(s, pane), '');
+      assert.doesNotMatch(driverOf(s), /QUIET/);
+      await waitFor(() => !client.rendered().includes(TINT_CODE), { what: 'the tint to go', detail: () => client.rendered() });
+    });
+
+    it('gives back the pane\'s own style', { timeout: 90000 }, async (t) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_DIALOG_claude: '1' } });
+      s.startLoop('--reviewers claude --rounds 1');
+      const pane = await launchedPane(p, s, 'claude');
+      s.tmux('set-option', '-p', '-t', pane, 'window-style', 'fg=white,bg=blue');
+      await p.untilTrace((ev) => quietOf(ev, 'claude').length > 0, { what: 'a quiet line' });
+      assert.equal(styleOf(s, pane), 'bg=colour52');
+      typeCommand(s, 'claude y');
+      await waitFor(() => styleOf(s, pane) === 'fg=white,bg=blue', { what: 'the pane\'s own style back', detail: () => styleOf(s, pane) });
+    });
+
+    it('watches the planner until its commit', { timeout: 90000 }, async (t) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_DIALOG_planner: '1', FAKE_COMMIT_DELAY_MS: '1000' } });
+      s.startLoop('--reviewers codex --rounds 1');
+      await p.untilTrace((ev) => quietOf(ev, 'planner').length > 0, { ms: 60000, what: 'a quiet line of the planner' });
+      assert.ok(p.ledger().includes('feedback addressed'), 'the planner is warned after its ledger line');
+      assert.equal(countOf(p.trace(), 'turn.completed', (e) => e.agent === 'planner'), 0);
+      assert.equal(styleOf(s, s.plannerPane), 'bg=colour52');
+      await waitFor(() => driverOf(s).includes('planner: QUIET'), { what: 'the mark on the strip', detail: () => s.screens() });
+      typeCommand(s, 'planner y');
+      await s.untilFinished();
+      assert.equal(quietOf(p.trace(), 'planner').length, 1);
+      assert.equal(styleOf(s, s.plannerPane), '');
+    });
+
+    for (const [ending, end] of [['when its session exits', (p) => process.kill(launchedOf(p.trace(), 'claude').at(-1).pid, 'SIGTERM')], ['when the loop pauses', (p, s) => s.pause()]]) {
+      it('clears the tint ' + ending, { timeout: 90000 }, async (t) => {
+        const { p, s, pane } = await atDialog(t);
+        await p.untilTrace((ev) => quietOf(ev, 'claude').length > 0, { what: 'a quiet line' });
+        assert.equal(styleOf(s, pane), 'bg=colour52');
+        await end(p, s, pane);
+        await waitFor(() => styleOf(s, pane) === '', { what: 'the tint to go', detail: () => s.screens() });
+      });
+    }
+
+    it('types a command into an agent\'s pane and records it', { timeout: 90000 }, async (t) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_DELAY_MS: '20000' } });
+      s.startLoop('--reviewers codex --rounds 1');
+      await p.untilTrace((ev) => launchedOf(ev, 'codex').length > 0);
+      typeCommand(s, 'codex /compact');
+      await waitFor(() => sessionLog(p, 'codex').some((e) => e.text === '/compact'), { what: '/compact to reach codex', detail: () => s.screens() });
+      const [sent] = sentOf(p);
+      assert.deepEqual({ agent: sent.agent, text: sent.text, key: sent.key }, { agent: 'codex', text: '/compact', key: undefined });
+    });
+
+    it('sends Escape and records the key', { timeout: 90000 }, async (t) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_DELAY_MS: '20000' } });
+      s.startLoop('--reviewers codex --rounds 1');
+      await p.untilTrace((ev) => launchedOf(ev, 'codex').length > 0);
+      typeCommand(s, 'codex Escape');
+      await waitFor(() => sessionLog(p, 'codex').some((e) => e.key === 'Escape'), { what: 'Escape to reach codex', detail: () => s.screens() });
+      const [sent] = sentOf(p);
+      assert.deepEqual({ agent: sent.agent, text: sent.text, key: sent.key }, { agent: 'codex', text: undefined, key: 'Escape' });
+    });
+
+    it('keeps a typed command across redraws', { timeout: 90000 }, async (t) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_DELAY_MS: '30000' } });
+      s.startLoop('--reviewers codex --rounds 1');
+      await p.untilTrace((ev) => launchedOf(ev, 'codex').length > 0);
+      s.tmux('send-keys', '-t', s.driverPane(), '-l', 'codex hel');
+      await sleep(2500);
+      assert.match(driverOf(s).split('\n')[2], /^> codex hel/);
+      s.tmux('send-keys', '-t', s.driverPane(), '-l', 'lo');
+      s.tmux('send-keys', '-t', s.driverPane(), 'Enter');
+      await waitFor(() => sessionLog(p, 'codex').some((e) => e.text === 'hello'), { what: 'hello to reach codex', detail: () => s.screens() });
+      // A tick repairs a scrolled strip within a second, so several commands make the check hit the moment after Enter.
+      for (let n = 0; n < 5; n++) {
+        s.tmux('send-keys', '-t', s.driverPane(), '-l', 'codex x' + n);
+        s.tmux('send-keys', '-t', s.driverPane(), 'Enter');
+        await sleep(60);
+        const rows = driverOf(s).split('\n');
+        assert.match(rows[0], /codex: .*planner: /, 'row 1 keeps the strip');
+        assert.doesNotMatch(rows[1], /^>|codex x/, 'row 2 holds no command');
+        assert.match(rows[2], /^>/, 'row 3 is the prompt');
+        await sleep(240);
+      }
+    });
+
+    it('runs a typed command after the automatic step in flight', { timeout: 120000 }, async (t) => {
+      const { p, s } = await setup(t);
+      s.startLoop('--reviewers codex --rounds 2');
+      const pane = await launchedPane(p, s, 'codex');
+      p.arm('paste-buffer', 'review-loop-' + pane + ' -t');
+      await waitFor(() => p.reached('paste-buffer'), { what: 'the paste to codex at the gate', ms: 60000, detail: () => s.screens() });
+      typeCommand(s, 'codex /compact');
+      await sleep(2500);
+      assert.equal(sessionLog(p, 'codex').some((e) => e.text === '/compact'), false, 'the command waits for the step in flight');
+      p.disarm('paste-buffer');
+      p.open('paste-buffer');
+      await waitFor(() => sessionLog(p, 'codex').some((e) => e.text === '/compact'), { what: '/compact to reach codex', detail: () => s.screens() });
+      const texts = sessionLog(p, 'codex').filter((e) => e.text !== undefined).map((e) => e.text);
+      assert.match(texts.at(-2), /Round 2\./);
+      assert.equal(texts.at(-1), '/compact');
+      const events = p.trace();
+      assert.ok(events.findLastIndex((e) => e.event === 'dispatch' && e.agent === 'codex') < events.findIndex((e) => e.event === 'sent'));
+      assert.doesNotMatch(driverOf(s), /tmux error/);
+    });
+
+    it('types the open dispatch again', { timeout: 90000 }, async (t) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_DELAY_MS: '20000' } });
+      s.startLoop('--reviewers codex --rounds 1');
+      await p.untilTrace((ev) => launchedOf(ev, 'codex').length > 0);
+      typeCommand(s, 'again codex');
+      await waitFor(() => p.prompts()['codex|1'] === 2, { what: 'the dispatch a second time', detail: () => s.screens() });
+      const dispatches = p.trace().filter((e) => e.event === 'dispatch' && e.agent === 'codex');
+      assert.equal(dispatches.length, 2);
+      assert.equal(dispatches[1].again, true);
+      assert.equal(dispatches[0].again, undefined);
+      assert.equal(dispatches[1].text, dispatches[0].text);
+      assert.equal(dispatches[1].session, dispatches[0].session);
+      assert.equal(sentOf(p).length, 0, 'again writes a dispatch, not a sent line');
+    });
+
+    it('refuses again with no open dispatch', { timeout: 90000 }, async (t) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_COMMIT_DELAY_MS: '15000' } });
+      s.startLoop('--reviewers codex --rounds 1');
+      await p.untilTrace((ev) => countOf(ev, 'turn.completed', (e) => e.agent === 'codex') > 0, { ms: 60000 });
+      const before = p.trace().filter((e) => e.event === 'dispatch').length;
+      typeCommand(s, 'again codex');
+      await waitFor(() => /refused.*codex.*no open dispatch/.test(driverOf(s)), { what: 'the refusal on the strip', detail: () => s.screens() });
+      assert.equal(p.trace().filter((e) => e.event === 'dispatch').length, before);
+      assert.equal(sentOf(p).length, 0);
+    });
+
+    it('refuses a command for a suspended planner or an unknown agent', { timeout: 90000 }, async (t) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_DELAY_MS: '30000' } });
+      s.startLoop('--reviewers codex --rounds 1');
+      await p.untilTrace((ev) => launchedOf(ev, 'codex').length > 0);
+      s.tmux('send-keys', '-t', s.plannerPane, 'C-z');
+      await waitFor(() => /Stopped/.test(s.capture(s.plannerPane)), { what: 'the planner to stop' });
+      typeCommand(s, 'nobody hello');
+      await waitFor(() => /refused.*nobody/.test(driverOf(s)), { what: 'the refusal of nobody', detail: () => s.screens() });
+      typeCommand(s, 'planner hello');
+      await waitFor(() => /refused.*planner/.test(driverOf(s)), { what: 'the refusal of the planner', detail: () => s.screens() });
+      await sleep(1500);
+      assert.equal(sentOf(p).length, 0);
+      assert.ok(!p.log().some((e) => e.text === 'hello'));
+      assert.doesNotMatch(s.capture(s.plannerPane), /hello/);
+    });
+
+    it('pauses on Ctrl-C while the command line holds text', { timeout: 90000 }, async (t) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_DELAY_MS: '30000' } });
+      s.startLoop('--reviewers codex --rounds 1');
+      await p.untilTrace((ev) => launchedOf(ev, 'codex').length > 0);
+      s.tmux('send-keys', '-t', s.driverPane(), '-l', 'codex h');
+      await s.pause();
+      assert.equal(p.stopped(p.trace()).at(-1).reason, 'paused');
+    });
   });
 });

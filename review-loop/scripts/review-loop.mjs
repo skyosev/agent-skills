@@ -6,6 +6,8 @@ import { accessSync, appendFileSync, constants, existsSync, mkdirSync, readdirSy
 import net from 'node:net';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, relative, resolve } from 'node:path';
+import { createInterface } from 'node:readline';
+import { PassThrough } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
 const DEFAULT_COMMANDS = {
@@ -363,6 +365,13 @@ const unansweredReviews = (files) =>
     return !files.has(responseFileOf(number, name));
   }).sort();
 
+// A dispatch is open until a turn of its agent and round completes.
+const openDispatchOf = (trace, agent, round) => {
+  const index = trace.findLastIndex((e) => e.event === 'dispatch' && e.agent === agent && e.round === round);
+  const answered = trace.findLastIndex((e) => e.event === 'turn.completed' && e.agent === agent && e.round === round);
+  return index > answered ? trace[index] : undefined;
+};
+
 export function nextSteps({ loop, ledger, committed, trace, files, live }) {
   const latestIndex = trace.findLastIndex((e) => e.event === 'loop.started');
   const loopTrace = trace.slice(lastNewLoopIndex(trace));
@@ -404,11 +413,7 @@ export function nextSteps({ loop, ledger, committed, trace, files, live }) {
     completeSteps.push({ kind: 'complete', agent, round: line.round, files: line.files });
   }
 
-  const openDispatch = (agent) => {
-    const index = trace.findLastIndex((e) => e.event === 'dispatch' && e.agent === agent && e.round === round);
-    const answered = trace.findLastIndex((e) => e.event === 'turn.completed' && e.agent === agent && e.round === round);
-    return index > answered ? trace[index] : undefined;
-  };
+  const openDispatch = (agent) => openDispatchOf(trace, agent, round);
 
   const reviewerStep = (name) => {
     const file = reviewFileOf(round, name);
@@ -586,6 +591,20 @@ export function inputBox(harness, ansi) {
   return box;
 }
 
+// A quiet agent may need the user and has not finished: its screen has not changed for a while, or it shows a dialog
+// where its input box should be. A dialog test for Codex and agy would warn during work (Codex hides its input box's footer
+// while it works), so only a still screen warns for them.
+const QUIET_LIMIT_SECONDS = 60;
+// Covers a harness's first frames and its redraw after a resize.
+const NO_BOX_GRACE_SECONDS = 3;
+const HARNESSES_WITH_BOX_WHILE_WORKING = ['claude', 'grok'];
+
+export function isQuiet({ harness, box, stillSeconds, noBoxSeconds }) {
+  if (stillSeconds >= QUIET_LIMIT_SECONDS) return true;
+  const shouldShowBox = HARNESSES_WITH_BOX_WHILE_WORKING.includes(harness) && !box.oneLine;
+  return shouldShowBox && !box.found && noBoxSeconds >= NO_BOX_GRACE_SECONDS;
+}
+
 // /proc/<pid>/stat: the second field is the command name in parentheses and may hold spaces or ")".
 export function procStat(text) {
   const rest = text.slice(text.lastIndexOf(')') + 2).split(' '); // rest[0] is field 3
@@ -607,6 +626,8 @@ const DRIVER_PANE_ROWS = 3;
 const MIN_REVIEWER_ROWS = 10;
 const FIRST_REVIEWER_WIDTH = '45%';
 const FORK_DIR_OPTION = '@review-loop-dir';
+const QUIET_STYLE = 'bg=colour52';
+const COMMAND_NOTICE_MS = 10000;
 
 const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 const sha1 = (text) => createHash('sha1').update(text).digest('hex');
@@ -830,7 +851,10 @@ const events = [];
 const queue = [];
 let pauseRequested = false;
 // notes hold the state that one agent's last step left (a waiting reason or a tmux error); notice is the latest notice of the tick.
-const strip = { states: new Map(), notes: new Map(), notice: '' };
+// command is the latest answer to a typed command and stays for COMMAND_NOTICE_MS; quiet holds the seconds that each quiet agent's screen has been still.
+const strip = { states: new Map(), notes: new Map(), notice: '', command: null, quiet: new Map() };
+// The quiet watch of each agent whose open turn the driver waits for.
+const quietWatch = new Map();
 // The window of each reviewer that the grid could not hold, by agent name.
 const windows = new Map();
 
@@ -847,9 +871,13 @@ const enqueue = (step) => {
 function drawStrip() {
   const width = (process.stdout.columns ?? 120) - 1;
   const first = [...strip.states].map(([agent, state]) => agent + ': ' + state).join(' | ');
-  const second = strip.notice;
+  const second = strip.command !== null && Date.now() < strip.command.until ? strip.command.text : strip.notice;
   process.stdout.write('\x1b7\x1b[1;1H\x1b[2K' + first.slice(0, width) + '\x1b[2;1H\x1b[2K' + second.slice(0, width) + '\x1b8');
 }
+
+const notify = (text) => {
+  strip.command = { text, until: Date.now() + COMMAND_NOTICE_MS };
+};
 
 // Clears the pane and writes the lines from row 1, so that a 3-row pane shows them.
 const report = (lines) => process.stdout.write('\x1b[2J\x1b[1;1H' + lines.join('\r\n') + '\r\n');
@@ -1001,17 +1029,123 @@ async function typeDispatch({ agent, round, session, harness, text, pid }, plann
   await typeInto(pane, text);
 }
 
+// The tint is the pane's window-style, not select-pane -P, which also makes the pane active. The user's own style is put back
+// when the spell ends.
+async function clearTint({ pane, savedStyle }) {
+  if (savedStyle === undefined) return;
+  try {
+    await tmux(savedStyle === '' ? ['set-option', '-p', '-u', '-t', pane, 'window-style'] : ['set-option', '-p', '-t', pane, 'window-style', savedStyle]);
+  } catch (error) {
+    if (!(error instanceof TmuxError)) throw error;
+    // The pane is gone, and its tint with it.
+  }
+}
+
+async function endQuiet(agent) {
+  const record = quietWatch.get(agent);
+  if (record === undefined) return;
+  quietWatch.delete(agent);
+  strip.quiet.delete(agent);
+  await clearTint(record);
+}
+
+async function beginQuiet(agent, record, stillSeconds) {
+  trace('quiet', { agent, seconds: Math.floor(stillSeconds) });
+  process.stdout.write('\x07');
+  try {
+    record.savedStyle = (await tmux(['show-options', '-p', '-v', '-t', record.pane, 'window-style'])).trim();
+    await tmux(['set-option', '-p', '-t', record.pane, 'window-style', QUIET_STYLE]);
+  } catch (error) {
+    if (!(error instanceof TmuxError)) throw error;
+    // The pane is gone: the quiet line, the bell and the strip's mark stand.
+  }
+}
+
+async function watchAgent(agent, loop, plannerPane) {
+  const pane = await paneOf(agent, plannerPane);
+  if (quietWatch.get(agent)?.pane !== pane) await endQuiet(agent);
+  if (pane === null) return;
+  const harness = agent === 'planner' ? 'claude' : harnessOf(loop.reviewers.find((r) => r.name === agent).command[0]);
+  const screen = await tmux(['capture-pane', '-p', '-e', '-t', pane]);
+  const now = Date.now();
+  const record = quietWatch.get(agent) ?? { pane, screen, changedAt: now, noBoxSince: null, savedStyle: undefined };
+  quietWatch.set(agent, record);
+  if (screen !== record.screen) Object.assign(record, { screen, changedAt: now });
+  const box = inputBox(harness, screen);
+  record.noBoxSince = box.found ? null : (record.noBoxSince ?? now);
+  const stillSeconds = (now - record.changedAt) / 1000;
+  const noBoxSeconds = record.noBoxSince === null ? 0 : (now - record.noBoxSince) / 1000;
+  if (!isQuiet({ harness, box, stillSeconds, noBoxSeconds })) {
+    if (strip.quiet.has(agent)) {
+      strip.quiet.delete(agent);
+      await clearTint(record);
+      record.savedStyle = undefined;
+    }
+    return;
+  }
+  const beginsSpell = !strip.quiet.has(agent);
+  strip.quiet.set(agent, Math.floor(stillSeconds));
+  if (beginsSpell) await beginQuiet(agent, record, stillSeconds);
+}
+
+// Watches each agent whose open turn the driver waits for: a quiet one gets one trace line, a bell, a mark and a tint.
+async function watchQuiet(watched, loop, plannerPane) {
+  for (const agent of [...quietWatch.keys()].filter((name) => !watched.has(name))) await endQuiet(agent);
+  for (const agent of watched) {
+    try {
+      await watchAgent(agent, loop, plannerPane);
+    } catch (error) {
+      if (!(error instanceof TmuxError)) throw error;
+      // The pane went away between the listing and the capture: the next tick sees the session's end.
+    }
+  }
+}
+
+// A command typed in the driver's pane: `<agent> <text>`, `<agent> Escape` or `again <agent>`. It skips the input box check,
+// since the user decided to type it.
+async function runCommand(line, loop, plannerPane) {
+  const [, word, rest = ''] = /^\s*(\S+)(?:\s(.*))?$/s.exec(line);
+  const isAgain = word === 'again';
+  const agent = isAgain ? rest.trim() : word;
+  const refuse = (why) => notify('refused: ' + why);
+  if (!['planner', ...loop.reviewers.map((r) => r.name)].includes(agent)) return refuse('no agent named "' + agent + '"');
+  if (!isAgain && rest.trim() === '') return refuse('nothing to type for ' + agent);
+  const session = agent === 'planner' ? loop.planner : currentLoopEvents().findLast((e) => e.event === 'session.launched' && e.agent === agent);
+  if (!session || !processLive(session)) return refuse(agent + ' has no live session');
+  const pane = await paneOf(agent, plannerPane);
+  if (pane === null || !holdsPane(session.pid)) return refuse(agent + ' does not hold its pane');
+  if (!isAgain) {
+    const isEscape = rest === 'Escape';
+    if (isEscape) await tmux(['send-keys', '-t', pane, 'Escape']);
+    else await typeInto(pane, rest);
+    trace('sent', { agent, ...(isEscape ? { key: rest } : { text: rest }) });
+    return notify('sent to ' + agent);
+  }
+  const lastDispatch = events.findLast((e) => e.event === 'dispatch' && e.agent === agent);
+  const open = lastDispatch && openDispatchOf(events, agent, lastDispatch.round);
+  if (!open) return refuse(agent + ' has no open dispatch');
+  trace('dispatch', { agent, round: open.round, session: session.session, harness: open.harness, text: open.text, again: true });
+  // A dispatch never starts with a screen that is already counted as still.
+  const watch = quietWatch.get(agent);
+  if (watch) Object.assign(watch, { changedAt: Date.now(), noBoxSince: null });
+  await typeInto(pane, open.text);
+  return notify('typed the dispatch of round ' + open.round + ' to ' + agent + ' again');
+}
+
+const minutesSeconds = (seconds) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+
 const stateOf = (agent, left) => describeState(agent, left) + (windows.has(agent) ? ' [window ' + windows.get(agent) + ']' : '');
 
 const describeState = (agent, left) => {
   if (left.has(agent)) return 'left';
   const note = strip.notes.get(agent);
   if (note) return note;
+  if (strip.quiet.has(agent)) return 'QUIET ' + minutesSeconds(strip.quiet.get(agent));
   const last = events.findLast((e) => e.agent === agent && ['dispatch', 'turn.completed', 'session.exited', 'session.launched'].includes(e.event));
   const time = last ? new Date(last.t) : null;
   if (last?.event === 'dispatch') {
     const seconds = Math.floor((Date.now() - time.getTime()) / 1000);
-    return 'working ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    return 'working ' + minutesSeconds(seconds);
   }
   if (last?.event === 'turn.completed') return 'done ' + time.toTimeString().slice(0, 5);
   if (last?.event === 'session.exited') return 'exited';
@@ -1045,9 +1179,26 @@ async function drive(json) {
   const pane = process.env.TMUX_PANE;
   process.stdout.on('error', () => {});
   process.stdin.on('error', () => {});
+  // The pane's input is in raw mode, so readline sees Ctrl-C and Ctrl-Z as keys and catches them itself. It reads through a
+  // stream with no terminal of its own: on a closed pane its own reset of the terminal's mode would throw EIO. A closed
+  // command line (Ctrl-D, or the pane's input ending) can no longer take Ctrl-C, so it pauses the loop.
   process.stdin.setRawMode(true);
-  process.stdin.on('data', (chunk) => {
-    if (chunk.includes(3)) pauseRequested = true;
+  const keys = new PassThrough();
+  process.stdin.pipe(keys);
+  const commandLine = createInterface({ input: keys, output: process.stdout, terminal: true, prompt: '> ' });
+  commandLine.on('SIGINT', () => {
+    pauseRequested = true;
+  });
+  commandLine.on('SIGTSTP', () => {});
+  commandLine.on('close', () => {
+    pauseRequested = true;
+  });
+  commandLine.on('line', (line) => {
+    if (line.trim() !== '') enqueue({ kind: 'command', line });
+    // readline scrolls the 3-row pane when it starts a new line: draw the strip again, then the prompt on row 3.
+    process.stdout.write('\x1b[2J\x1b[3;1H');
+    drawStrip();
+    commandLine.prompt();
   });
   process.on('SIGHUP', () => {
     pauseRequested = true;
@@ -1074,6 +1225,8 @@ async function drive(json) {
   report(['']);
   process.stdout.write('\x1b[3;1H');
   await settleLaunches();
+  // The prompt comes after the launches settle: `start` reads the pane's last line while a launch is in flight.
+  commandLine.prompt();
 
   const plan = planFromDisk(request);
   for (const { agent, session } of plan.ended) {
@@ -1096,13 +1249,17 @@ async function drive(json) {
   const baseNotice = strip.notice;
   const nested = await findNestedRepository(reviewDir);
 
-  const finish = (reason, unanswered) => {
+  const finish = async (reason, unanswered) => {
+    commandLine.close();
+    for (const agent of [...quietWatch.keys()]) await endQuiet(agent);
     trace('loop.stopped', { reason, unanswered });
     const lines = stopReport(reason, unanswered, document);
     report(lines);
     process.stdout.write(lines.join('\n') + '\n');
   };
 
+  // The agents whose open turn the tick waits for: the quiet watch looks at these.
+  const watched = new Set();
   const apply = async (step, loop, files) => {
     switch (step.kind) {
       case 'exited':
@@ -1138,7 +1295,16 @@ async function drive(json) {
         await typeDispatch({ agent: 'planner', round: step.round, session: loop.planner.session, harness: 'claude', text: plannerDispatch(loop.document, step.files), pid: loop.planner.pid }, plannerPane);
         break;
       }
+      case 'command':
+        try {
+          await runCommand(step.line, loop, plannerPane);
+        } catch (error) {
+          if (!(error instanceof TmuxError)) throw error;
+          notify('tmux error: ' + error.message);
+        }
+        break;
       case 'wait':
+        if (step.why === 'turn' || step.why === 'commit') watched.add(step.agent);
         if (step.why === 'commit') strip.notice = "waiting for the planner's commit of round " + step.round;
         else if (step.why === 'exited') strip.notice = step.agent + ' exited: waiting for the restart';
         if (step.present) strip.notice = 'present: ' + step.present.join(', ') + (step.missing?.length ? '; missing: ' + step.missing.join(', ') : '');
@@ -1148,7 +1314,7 @@ async function drive(json) {
         strip.notice = step.why + (step.present.length > 0 ? ' (' + step.present.join(', ') + ')' : '');
         break;
       case 'stop':
-        finish(step.reason, step.unanswered);
+        await finish(step.reason, step.unanswered);
         return 'stop';
       default:
         throw new Error('unknown step ' + step.kind);
@@ -1172,6 +1338,7 @@ async function drive(json) {
     for (const e of events) if (e.event === 'loop.started') processes.set(e.planner.session, e.planner);
     const live = (session) => processes.has(session) && processLive(processes.get(session));
     strip.notice = baseNotice;
+    watched.clear();
     for (const step of [...queue.splice(0), ...nextSteps({ loop, ledger, committed, trace: events, files, live })]) {
       if (pauseRequested) return pause();
       try {
@@ -1181,6 +1348,7 @@ async function drive(json) {
         strip.notes.set(step.agent ?? 'planner', 'tmux error: ' + error.message);
       }
     }
+    await watchQuiet(watched, loop, plannerPane);
     refreshStates(loop);
     drawStrip();
     for (let waited = 0; waited < TICK_MS && !pauseRequested; waited += POLL_MS) await sleep(POLL_MS);

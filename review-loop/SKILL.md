@@ -69,3 +69,28 @@ Build. Any other program is refused. Add permission flags to the command yoursel
   it leaves out before the planner's dispatch of the round is dropped.
 - Every pane stays open after the loop, each paused driver's pane included. Close them yourself.
 - A reviewer that the planner's window cannot hold at 10 rows runs in a window of its own. The status strip names it.
+
+## Quiet agents
+
+An agent is quiet when it may need you and is not done. Its dispatch is open and one of these holds: its screen has not
+changed for 60 s; or Claude Code or Grok Build shows no input line for 3 s, which means that a dialog covers it. The
+driver then writes one `quiet` line to the trace, rings the bell of its pane, marks the agent `QUIET` on the strip and
+tints the agent's pane background red. Answer the dialog in the agent's pane. The mark and the tint go when the screen
+changes, the turn completes, the agent exits or the loop pauses. Codex and `agy` can show no input line during work too,
+so only a still screen makes them quiet.
+
+## Commands in the driver's pane
+
+Type a command after the `>` prompt on the strip's third line. The agent is `planner` or a reviewer. The driver runs
+the command between two of its own steps and records it in the trace.
+
+| Command | Effect |
+| --- | --- |
+| `codex /compact` | Types `/compact` into the pane of `codex` and presses Enter. |
+| `grok Escape` | Presses the Escape key in the pane of `grok`. |
+| `again gemini` | Types the open dispatch to `gemini` once more, for a dispatch that a dialog swallowed. |
+
+A command skips the check for an empty input box, so it can land in a draft. The driver refuses a command for an agent
+that is unknown, has no live session or does not hold its pane (a suspended planner), and says why on the strip.
+`again` needs an open dispatch. Ctrl-C still pauses the loop while the command line holds text. What you type straight
+into an agent's pane is not recorded.

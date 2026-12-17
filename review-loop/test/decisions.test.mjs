@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   parseLedger, parseTrace, loadConfig, parseStartArgs, harnessOf, reviewDirOf, planStart, launchCommand,
-  TOOL_ENV, withoutToolEnv, reviewerDispatch, plannerDispatch, nextSteps, inputBox, procStat,
+  TOOL_ENV, withoutToolEnv, reviewerDispatch, plannerDispatch, nextSteps, inputBox, procStat, isQuiet,
 } from '../scripts/review-loop.mjs';
 
 const DOC = 'docs/process/2026-12-17-probe loop/brainstorm.md';
@@ -700,5 +700,37 @@ describe('inputBox', () => {
   it('reads a typed pipe in a Claude Code box as a draft', () => {
     const ansi = readFileSync(dir + 'draft-pipe-planner.ansi.txt', 'utf8');
     assert.deepEqual(inputBox('claude', ansi), { found: true, empty: false });
+  });
+});
+
+describe('isQuiet', () => {
+  const BOX = { found: true, empty: true };
+  const NO_BOX = { found: false, empty: false };
+  const quiet = (harness, box, stillSeconds, noBoxSeconds = 0) => isQuiet({ harness, box, stillSeconds, noBoxSeconds });
+
+  it('is quiet after 60 s of a still screen', () => {
+    for (const harness of ['claude', 'codex', 'agy', 'grok']) {
+      assert.equal(quiet(harness, BOX, 60), true, harness);
+      assert.equal(quiet(harness, BOX, 59), false, harness);
+    }
+  });
+
+  it('is quiet when Claude Code shows no input line', () => {
+    assert.equal(quiet('claude', NO_BOX, 0, 3), true);
+  });
+
+  it('is quiet when Grok Build shows neither box', () => {
+    assert.equal(quiet('grok', NO_BOX, 0, 3), true);
+    assert.equal(quiet('grok', { ...NO_BOX, oneLine: true }, 0, 3), false);
+  });
+
+  it('is not quiet for Codex or agy with no input line on a changing screen', () => {
+    assert.equal(quiet('codex', NO_BOX, 0, 600), false);
+    assert.equal(quiet('agy', NO_BOX, 0, 600), false);
+  });
+
+  it('waits out the first frames', () => {
+    assert.equal(quiet('claude', NO_BOX, 0, 2), false);
+    assert.equal(quiet('claude', NO_BOX, 0, 3), true);
   });
 });

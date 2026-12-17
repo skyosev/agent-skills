@@ -52,24 +52,36 @@ function runHarness() {
   const capture = readFileSync(join(here, 'captures', 'empty-box-' + captureName + '.ansi.txt'), 'utf8').split('\n');
   const plain = (text) => text.replace(/\x1b\[[0-9;:]*m/g, '');
   const inputIndex = capture.findLastIndex((line) => inputLine.test(plain(line)));
+  const dialogCapture = readFileSync(join(here, 'captures', 'p3-permission-planner.ansi.txt'), 'utf8').split('\n');
   let buffer = '';
+  // A dialog replaces the input box until the user types "y".
+  let dialogAnswered = null;
 
   // Line wrap is off, so a 91-column capture does not wrap in a 90-column pane.
   const draw = () => {
     const rows = process.stdout.rows || 24;
-    const first = Math.max(0, capture.length - rows);
+    const screen = dialogAnswered ? dialogCapture : capture;
+    const first = Math.max(0, screen.length - rows);
     let out = '\x1b[?7l\x1b[2J\x1b[H';
     let column = 1;
-    capture.slice(first).forEach((raw, i) => {
+    screen.slice(first).forEach((raw, i) => {
       let line = raw;
-      if (first + i === inputIndex) {
+      if (!dialogAnswered && first + i === inputIndex) {
         const head = raw.slice(0, raw.indexOf(glyph) + glyph.length);
         line = buffer === '' ? raw : head + '\x1b[0m ' + buffer;
         column = plain(head).length + 2 + buffer.length;
       }
       out += '\x1b[' + (i + 1) + ';1H' + line + '\x1b[0m\x1b[K';
     });
-    process.stdout.write(out + '\x1b[' + (inputIndex - first + 1) + ';' + column + 'H');
+    process.stdout.write(out + '\x1b[' + (dialogAnswered ? screen.length - first : inputIndex - first + 1) + ';' + column + 'H');
+  };
+
+  const askDialog = () => {
+    if (process.env['FAKE_DIALOG_' + agent] !== '1') return Promise.resolve();
+    return new Promise((resolve) => {
+      dialogAnswered = resolve;
+      draw();
+    });
   };
 
   const runShell = (command) => {
@@ -88,6 +100,7 @@ function runHarness() {
       spawn(process.execPath, [fileURLToPath(import.meta.url), '--background', JSON.stringify(job)], { detached: true, stdio: 'ignore' }).unref();
       return;
     }
+    await askDialog();
     await sleep(delayMs);
     writeReview(document, round, name);
   };
@@ -123,6 +136,7 @@ function runHarness() {
     }
     ledgerAppend(dir, document, 'round ' + round + ' · author · feedback addressed · ' + responses.join(', '));
     await sleep(commitDelayMs);
+    await askDialog();
     commit(topic + ': round ' + round + ' responses');
   };
 
@@ -166,6 +180,13 @@ function runHarness() {
   process.stdin.on('end', () => process.exit(0));
   process.stdin.on('data', (chunk) => {
     for (const key of chunk) {
+      if (dialogAnswered) {
+        if (key === 'y') {
+          dialogAnswered();
+          dialogAnswered = null;
+        }
+        continue;
+      }
       if (key === '\r' || key === '\n') {
         const text = buffer;
         buffer = '';
