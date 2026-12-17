@@ -912,7 +912,10 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
     s.startLoop('--reviewers codex,gemini --rounds 1');
     await p.untilTrace((ev) => countOf(ev, 'turn.completed', (e) => e.agent === 'gemini') > 0, { ms: 60000 });
     assert.equal(launchedOf(p.trace(), 'codex').length, 0);
-    await waitFor(() => s.capture(s.driverPane()).includes('fake split-window failure'), { what: 'the strip to show the error', detail: () => s.screens() });
+    await waitFor(() => {
+      const strip = s.capture(s.driverPane());
+      return strip.includes('fake split-window failure') && strip.includes('codex exited: waiting for the restart');
+    }, { what: 'the strip to show the error and the notice that follows it', detail: () => s.screens() });
     p.disarm('split-window');
     await s.pause();
     s.startLoop();

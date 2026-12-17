@@ -18,7 +18,8 @@ it.
 
 ## Needs
 
-`S=<this skill's directory>`. Linux, `tmux` and `node` on PATH.
+`S=<this skill's directory>`. Linux, because the driver reads `/proc`. `tmux` (3.8a measured) and `node` (24 measured)
+on PATH.
 
 ## Your one step
 

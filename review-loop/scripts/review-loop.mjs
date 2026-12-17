@@ -829,7 +829,8 @@ let traceFile = null;
 const events = [];
 const queue = [];
 let pauseRequested = false;
-const strip = { states: new Map(), notes: new Map(), notice: '', error: '' };
+// notes hold the state that one agent's last step left (a waiting reason or a tmux error); notice is the latest notice of the tick.
+const strip = { states: new Map(), notes: new Map(), notice: '' };
 // The window of each reviewer that the grid could not hold, by agent name.
 const windows = new Map();
 
@@ -846,7 +847,7 @@ const enqueue = (step) => {
 function drawStrip() {
   const width = (process.stdout.columns ?? 120) - 1;
   const first = [...strip.states].map(([agent, state]) => agent + ': ' + state).join(' | ');
-  const second = strip.error || strip.notice;
+  const second = strip.notice;
   process.stdout.write('\x1b7\x1b[1;1H\x1b[2K' + first.slice(0, width) + '\x1b[2;1H\x1b[2K' + second.slice(0, width) + '\x1b8');
 }
 
@@ -971,9 +972,10 @@ async function launchReviewer(step, plannerPane) {
       for (const id of [...placement.resize.panes, pane]) await tmux(['resize-pane', '-t', id, '-y', String(placement.resize.rows)]).catch(() => {});
     }
   } catch (error) {
-    strip.error = error.message;
+    strip.notes.set(step.agent, 'launch failed: ' + error.message);
     return;
   }
+  strip.notes.delete(step.agent);
   try {
     await tmux(['set-option', '-p', '-t', pane, 'remain-on-exit', 'on']);
   } catch {
@@ -988,7 +990,7 @@ async function launchReviewer(step, plannerPane) {
 // Types a dispatch into the agent's pane when its input box is empty; otherwise marks the agent on the strip.
 async function typeDispatch({ agent, round, session, harness, text, pid }, plannerPane) {
   const pane = await paneOf(agent, plannerPane);
-  const note = (why) => strip.notes.set(agent, why);
+  const note = (why) => strip.notes.set(agent, 'waiting: ' + why);
   if (pane === null) return note('no pane');
   if (!holdsPane(pid)) return note('suspended');
   const box = inputBox(harness, (await tmux(['capture-pane', '-p', '-e', '-t', pane])));
@@ -1004,7 +1006,7 @@ const stateOf = (agent, left) => describeState(agent, left) + (windows.has(agent
 const describeState = (agent, left) => {
   if (left.has(agent)) return 'left';
   const note = strip.notes.get(agent);
-  if (note) return 'waiting: ' + note;
+  if (note) return note;
   const last = events.findLast((e) => e.agent === agent && ['dispatch', 'turn.completed', 'session.exited', 'session.launched'].includes(e.event));
   const time = last ? new Date(last.t) : null;
   if (last?.event === 'dispatch') {
@@ -1176,7 +1178,7 @@ async function drive(json) {
         if ((await apply(step, loop, files)) === 'stop') return undefined;
       } catch (error) {
         if (!(error instanceof TmuxError)) throw error;
-        strip.error = error.message;
+        strip.notes.set(step.agent ?? 'planner', 'tmux error: ' + error.message);
       }
     }
     refreshStates(loop);
