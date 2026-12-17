@@ -110,7 +110,7 @@ Then add your line to the end of the ledger with a shell append, which leaves th
 
 ```sh
 cd <review subfolder>
-[ -e ledger.md ] || echo '# Review ledger: <document file name>' > ledger.md
+[ -e ledger.md ] || echo '# Review ledger: <document file name>' >> ledger.md
 echo "- $(date '+%Y-%m-%d %H:%M') · round <N> · <reviewer> · reviewed · round-<N>-<reviewer>.md" >> ledger.md
 ```
 
