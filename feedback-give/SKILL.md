@@ -99,6 +99,14 @@ The review holds these parts, in this order:
 
 Include a part only when it has content.
 
+End every review, in every round, with one last line that states the open severity:
+
+```markdown
+Open severity: <critical|high|medium|low|none>
+```
+
+Write the level in lower case. It is the highest severity among your findings and your earlier points that you mark still open or held. Fixed and conceded points and known trade-offs do not count. Write `none` when nothing is open. Put this line in the review, not in the ledger: every reviewer reads the ledger, and no reviewer may see how close another is to done.
+
 Severity:
 
 - **Critical**: as written, the work fails its goal, loses data or opens a security hole.
@@ -110,7 +118,7 @@ Then add your line to the end of the ledger with a shell append, which leaves th
 
 ```sh
 cd <review subfolder>
-[ -e ledger.md ] || echo '# Review ledger: <document file name>' > ledger.md
+[ -e ledger.md ] || echo '# Review ledger: <document file name>' >> ledger.md
 echo "- $(date '+%Y-%m-%d %H:%M') · round <N> · <reviewer> · reviewed · round-<N>-<reviewer>.md" >> ledger.md
 ```
 

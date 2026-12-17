@@ -1,0 +1,11 @@
+  [38;2;28;100;200m>_ [1m[39mOpenAI Codex[0;2m (v0.178.0)[0m
+     [2m/tmp/claude-1000/s/285371605058/scratchpad/probe-ws[0m
+
+  Local  [1m[38;2;60;60;60m^x b[0;2m cycle[0m
+
+[38;2;26;26;26m[48;2;244;244;244m
+[1m›[0m[38;2;26;26;26m[48;2;244;244;244m first draft line
+  second draft line
+
+[39m[49m  [38;2;160;108;36mGPT-6.2-Sol xhigh[38;2;117;117;117m · [38;2;62;134;47m/tmp/claude-1000/s/285371605058/scratchpad/probe-ws[38;2;117;117;117m · [38;2;40;101;223mmaster[38;2;117;117;117m ·[39m
+  [38;2;195;86;24mContext 100% left[39m

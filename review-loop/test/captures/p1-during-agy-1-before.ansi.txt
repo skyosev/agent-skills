@@ -1,0 +1,10 @@
+  ok
+
+[90m────────────────────────────────────────────────────────────[39m
+[1m[34m> Run the shell command "sleep 20" and then reply with the word done. Tag D1-agy.[0m
+⣾  [90mI'm considering whether ending my turn while a background task ru[94mns si[90mgnals comple... 2s
+└ Tip: You can switch conversations with /resume.[39m
+[90m───────────────────────────────────────────────────────────────────────────────────────────
+[94m>[39m
+[90m───────────────────────────────────────────────────────────────────────────────────────────
+esc to cancel[39m                                     [33mauto[2m[39m · Gemini 4 Neon (Extra High) · xhigh

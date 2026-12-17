@@ -1,0 +1,35 @@
+[38;5;174m ▐[48;5;16m▛███▛█[39m[49m   [1mClaude Code[0m [38;5;240mv2.1.351[39m
+[38;5;174m▝▜[48;5;16m█████[49m█▀[39m  [38;5;240mOpus 5.5 with xhigh effort · Claude Team[39m
+[38;5;174m ▝▝   ▝▝ [39m  [38;5;240m/tmp/claude-1000/s/285371605058/scratchpad/probe-ws[39m
+
+[38;5;130m⚠[39m [38;5;130mCode Mode (experimental) is on[39m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  [38;5;63m❯ /[1mcomp[0m[38;5;63mact                                   Free up context by summarizing the conversation so far[39m
+  [38;5;240m  /[1m[39mcomp[0m[38;5;240muter-use                              Read this skill before the first step of any request to do[39m
+                                               [38;5;240msomething in an app on the person's own [1m[39mcomp[0m[38;5;240muter (Notes, F…[39m
+  [38;5;240m  /pr-comments                               Put a finished code review on a GitHub pull request or[39m
+                                               [38;5;240mGitLab merge request as draft comments on the diff, for yo…[39m
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ /comp
+[38;5;245m────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;231m[48;5;131m Opus 5.5  xhigh [38;5;131m[48;5;220m[38;5;16m Ctx: 0 [38;5;220m[48;5;68m[38;5;231m ⎇ master  (+0,-0) [38;5;68m[48;5;108m[38;5;16m 𖠰 main [38;5;108m[48;5;176m[38;5;16m cwd: /tmp/claude-1000/s/285371605058/scratc...[39m[49m
+  [38;5;130m⏵⏵ auto mode on[38;5;240m (shift+tab to cycle)[39m

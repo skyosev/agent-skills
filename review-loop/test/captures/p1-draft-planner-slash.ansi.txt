@@ -1,0 +1,31 @@
+[38;5;174m ▐[48;5;16m▛███▛█[39m[49m   [1mClaude Code[0m [38;5;248mv2.1.351[39m
+[38;5;174m▝▜[48;5;16m█████[49m█▀[39m  [38;5;248mOpus 5.5 with xhigh effort · Claude Team[39m
+[38;5;174m ▝▝   ▝▝ [39m  [38;5;248m/tmp/claude-1000/s/285371605058/scratchpad/probe-ws[39m
+
+[38;5;220m⚠[39m [38;5;220mCode Mode (experimental) is on[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231mReply with the word ok. Tag S5-planner.[39m
+
+[38;5;231m[49m●[39m ok
+
+[38;5;248m✻[39m [38;5;248mCrunched for 2s · done 7:25 AM[39m
+
+[38;5;248m[48;5;236m❯ [38;5;231mReply with the word ok and nothing else. This sentence is as long as a dispatch for [39m
+  [38;5;231mdocs/process/2026-12-17-probe loop/brainstorm.md. Tag T5-planner.[39m
+
+[38;5;231m[49m●[39m ok
+
+[38;5;248m✻[39m [38;5;248mBaked for 1s · done 7:25 AM[39m
+
+
+
+  [38;5;153m❯ /[1mcomp[0m[38;5;153mact                                   Free up context by summarizing the conversation so far[39m
+  [38;5;248m  /[1m[39mcomp[0m[38;5;248muter-use                              Read this skill before the first step of any request to do[39m
+                                               [38;5;248msomething in an app on the person's own [1m[39mcomp[0m[38;5;248muter (Notes, F…[39m
+  [38;5;248m  /pr-comments                               Put a finished code review on a GitHub pull request or[39m
+                                               [38;5;248mGitLab merge request as draft comments on the diff, for yo…[39m
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m❯ /comp
+[38;5;244m────────────────────────────────────────────────────────────────────────────────────────────────────────────
+[39m  [38;5;231m[48;5;131m Opus 5.5  xhigh [38;5;131m[48;5;220m[38;5;16m Ctx: 39.3k [38;5;220m[48;5;68m[38;5;231m ⎇ master  (+0,-0) [38;5;68m[48;5;108m[38;5;16m 𖠰 main [38;5;108m[48;5;176m[38;5;16m cwd: /tmp/claude-1000/s/285371605058/sc...[39m[49m
+  [38;5;220m⏵⏵ auto mode on[38;5;248m (shift+tab to cycle)[39m
