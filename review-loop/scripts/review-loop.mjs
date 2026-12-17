@@ -59,6 +59,13 @@ export function parseLedger(text) {
   return lines;
 }
 
+// Only the last nonblank line counts: a scan of the whole text would read a quoted line in the body, or an earlier line above an
+// invalid closing line, as the level of the review.
+export function openSeverity(text) {
+  const last = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).at(-1) ?? '';
+  return last.match(/^Open severity: (critical|high|medium|low|none)$/)?.[1] ?? null;
+}
+
 const parseObject = (line) => {
   try {
     const value = JSON.parse(line);
@@ -118,7 +125,8 @@ export function loadConfig(path, read = readTextOrNull) {
     throw new Error(path + ' is not valid JSON: ' + error.message);
   }
   if (!isObject(config)) refuse('the file', 'must hold a JSON object');
-  for (const key of Object.keys(config)) if (key !== 'reviewers') refuse(key, 'is an unknown key');
+  for (const key of Object.keys(config)) if (key !== 'reviewers' && key !== 'severityRule') refuse(key, 'is an unknown key');
+  if (config.severityRule !== undefined && typeof config.severityRule !== 'boolean') refuse('severityRule', 'must be true or false');
   if (config.reviewers !== undefined && !isObject(config.reviewers)) refuse('reviewers', 'must be an object');
   for (const [name, reviewer] of Object.entries(config.reviewers ?? {})) {
     const at = 'reviewers.' + name;
@@ -149,6 +157,10 @@ export function parseStartArgs(argv) {
   const request = { rounds: { byName: {} }, model: {}, effort: {} };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
+    if (arg === '--severity-rule' || arg === '--no-severity-rule') {
+      request.severityRule = arg === '--severity-rule';
+      continue;
+    }
     if (!arg.startsWith('--')) {
       if (request.document !== undefined) throw new Error('unexpected argument "' + arg + '": a start takes one document');
       request.document = arg;
@@ -309,6 +321,7 @@ export function planStart({ request, config, trace, ledger, siblings, onPath, pr
     document: request.document,
     reviewDir,
     newLoop: !continuing,
+    severityRule: request.severityRule ?? (continuing ? trace[latestIndex].severityRule : config.severityRule) ?? false,
     continuesAt: joinRound,
     reviewers,
     ...(roundStarted && { roundStarted }),
@@ -372,7 +385,10 @@ const openDispatchOf = (trace, agent, round) => {
   return index > answered ? trace[index] : undefined;
 };
 
-export function nextSteps({ loop, ledger, committed, trace, files, live }) {
+const SEVERITIES_THAT_LEAVE = ['low', 'none'];
+const SEVERITIES_ABOVE_LOW = ['critical', 'high', 'medium'];
+
+export function nextSteps({ loop, ledger, committed, trace, files, live, severity }) {
   const latestIndex = trace.findLastIndex((e) => e.event === 'loop.started');
   const loopTrace = trace.slice(lastNewLoopIndex(trace));
   const firstRoundOfLoop = (loopTrace[0]?.event === 'loop.started' ? loopTrace[0] : loop).continuesAt;
@@ -434,13 +450,28 @@ export function nextSteps({ loop, ledger, committed, trace, files, live }) {
     return { kind: 'wait', agent: name, round, why: 'exited' };
   };
 
+  // The reviewers that took part in the loop and whose last review in it has open points above low.
+  const openPoints = () => {
+    const names = new Set(loopTrace.filter((e) => e.event === 'loop.started').flatMap((e) => e.reviewers.map((r) => r.name)));
+    return [...names].filter((name) => {
+      const rounds = ledger.filter((l) => l.kind === 'reviewed' && l.who === name && l.round >= firstRoundOfLoop).map((l) => l.round);
+      return rounds.length > 0 && SEVERITIES_ABOVE_LOW.includes(severity(name, Math.max(...rounds)));
+    });
+  };
+
   const startNextRound = () => {
-    // lastRound >= firstRound, so a reviewer never leaves on a round before its first.
-    const leaving = active.filter((r) => r.lastRound <= round);
-    const staying = active.filter((r) => !leaving.includes(r));
-    const steps = leaving.map((r) => ({ kind: 'leave', agent: r.name, round, reason: 'rounds' }));
+    const steps = [];
+    const staying = [];
+    for (const r of active) {
+      // A review of a round before the reviewer's first belongs to an earlier stay: it says nothing about this one.
+      const openSeverity = r.firstRound <= round ? severity(r.name, round) : null;
+      // lastRound >= firstRound, so a reviewer never leaves on a round before its first.
+      if (r.lastRound <= round) steps.push({ kind: 'leave', agent: r.name, round, reason: 'rounds', openSeverity });
+      else if (loop.severityRule && SEVERITIES_THAT_LEAVE.includes(openSeverity)) steps.push({ kind: 'leave', agent: r.name, round, reason: 'severity', openSeverity });
+      else staying.push(r);
+    }
     if (staying.length > 0) return [...steps, { kind: 'start-round', round: round + 1, reviewers: staying.map((r) => r.name) }];
-    return [...steps, { kind: 'stop', reason: 'no reviewer left', unanswered: unansweredReviews(files) }];
+    return [...steps, { kind: 'stop', reason: 'no reviewer left', unanswered: unansweredReviews(files), openPoints: openPoints() }];
   };
 
   const planStep = (roundNames) => {
@@ -835,7 +866,7 @@ async function openDriver(request, plan, planner) {
     if (started) {
       const reviewers = started.reviewers.map((r) => r.name + ' to round ' + r.lastRound + (r.model ? ', model ' + r.model : '') + (r.effort ? ', effort ' + r.effort : ''));
       const unknown = plan.unknownLedgerNames.length > 0 ? '; the ledger names ' + plan.unknownLedgerNames.join(', ') + ', not in this loop' : '';
-      process.stdout.write('loop running in pane ' + driverPane + ': continues at round ' + started.continuesAt + '; ' + (reviewers.join('; ') || 'no reviewer') + unknown + '\n');
+      process.stdout.write('loop running in pane ' + driverPane + ': continues at round ' + started.continuesAt + '; ' + (reviewers.join('; ') || 'no reviewer') + (started.severityRule ? '; severity rule on' : '') + unknown + '\n');
       return;
     }
     if (paneEnded) throw new Refusal(await paneLastLine());
@@ -1166,8 +1197,9 @@ function plannerAnswerFiles(round, files) {
   return 'present: ' + (present.join(', ') || 'none') + '; missing: ' + (missing.join(', ') || 'none');
 }
 
-const stopReport = (reason, unanswered, document) => [
+const stopReport = (reason, unanswered, openPoints, document) => [
   reason === 'paused' ? 'Paused. Type /review-loop ' + document + ' in the planner to continue.' : 'Loop ended: ' + reason + '.',
+  ...(openPoints?.length > 0 ? ['Reviewers whose last review has open points above low: ' + openPoints.join(', ') + '.'] : []),
   ...(unanswered.length > 0 ? ['Reviews without a response: ' + unanswered.join(', ') + '.'] : []),
 ];
 
@@ -1237,6 +1269,7 @@ async function drive(json) {
   trace('loop.started', {
     document: plan.document,
     newLoop: plan.newLoop,
+    severityRule: plan.severityRule,
     continuesAt: plan.continuesAt,
     reviewers: plan.reviewers.map(({ harness, ...reviewer }) => reviewer),
     planner: { session: plannerSession, pid: planner.pid, start: planner.start },
@@ -1249,11 +1282,11 @@ async function drive(json) {
   const baseNotice = strip.notice;
   const nested = await findNestedRepository(reviewDir);
 
-  const finish = async (reason, unanswered) => {
+  const finish = async (reason, unanswered, openPoints) => {
     commandLine.close();
     for (const agent of [...quietWatch.keys()]) await endQuiet(agent);
-    trace('loop.stopped', { reason, unanswered });
-    const lines = stopReport(reason, unanswered, document);
+    trace('loop.stopped', { reason, unanswered, openPoints });
+    const lines = stopReport(reason, unanswered, openPoints, document);
     report(lines);
     process.stdout.write(lines.join('\n') + '\n');
   };
@@ -1271,7 +1304,7 @@ async function drive(json) {
         trace('turn.completed', { agent: step.agent, round: step.round, files: step.files });
         break;
       case 'leave':
-        trace('reviewer.left', { agent: step.agent, round: step.round, reason: step.reason });
+        trace('reviewer.left', { agent: step.agent, round: step.round, reason: step.reason, openSeverity: step.openSeverity });
         break;
       case 'start-round':
         trace('round.started', { round: step.round, reviewers: step.reviewers });
@@ -1314,7 +1347,7 @@ async function drive(json) {
         strip.notice = step.why + (step.present.length > 0 ? ' (' + step.present.join(', ') + ')' : '');
         break;
       case 'stop':
-        await finish(step.reason, step.unanswered);
+        await finish(step.reason, step.unanswered, step.openPoints);
         return 'stop';
       default:
         throw new Error('unknown step ' + step.kind);
@@ -1337,9 +1370,13 @@ async function drive(json) {
     for (const e of events) if (e.event === 'session.launched') processes.set(e.session, { pid: e.pid, start: e.start });
     for (const e of events) if (e.event === 'loop.started') processes.set(e.planner.session, e.planner);
     const live = (session) => processes.has(session) && processLive(processes.get(session));
+    const severity = (name, round) => {
+      const line = ledger.findLast((l) => l.kind === 'reviewed' && l.who === name && l.round === round);
+      return line ? openSeverity(readTextOrNull(join(reviewDir, line.files[0])) ?? '') : null;
+    };
     strip.notice = baseNotice;
     watched.clear();
-    for (const step of [...queue.splice(0), ...nextSteps({ loop, ledger, committed, trace: events, files, live })]) {
+    for (const step of [...queue.splice(0), ...nextSteps({ loop, ledger, committed, trace: events, files, live, severity })]) {
       if (pauseRequested) return pause();
       try {
         if ((await apply(step, loop, files)) === 'stop') return undefined;

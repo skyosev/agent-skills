@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  parseLedger, parseTrace, loadConfig, parseStartArgs, harnessOf, reviewDirOf, planStart, launchCommand,
+  parseLedger, parseTrace, openSeverity, loadConfig, parseStartArgs, harnessOf, reviewDirOf, planStart, launchCommand,
   TOOL_ENV, withoutToolEnv, reviewerDispatch, plannerDispatch, nextSteps, inputBox, procStat, isQuiet,
 } from '../scripts/review-loop.mjs';
 
@@ -41,8 +41,9 @@ const stopped = (reason) => ({ event: 'loop.stopped', reason, unanswered: [] });
 const liveOf = (...sessions) => (s) => sessions.includes(s);
 
 const viewOf = (o = {}) => ({
-  loop: loopOf(), ledger: [], committed: null, trace: [], files: new Set(), live: () => false, ...o,
+  loop: loopOf(), ledger: [], committed: null, trace: [], files: new Set(), live: () => false, severity: () => null, ...o,
 });
+const severities = (levels) => (name, round) => levels[name + ':' + round] ?? null;
 
 const DEFAULT_PROGRAMS = ['codex', 'agy', 'grok', 'claude'];
 const startOf = (o = {}) => ({
@@ -148,6 +149,11 @@ describe('loadConfig', () => {
   it('refuses invalid JSON, naming the file', () => {
     assert.throws(() => load('{'), /\/c\/config\.json/);
   });
+
+  it('reads severityRule as true or false', () => {
+    assert.deepEqual(load({ severityRule: true }), { severityRule: true });
+    assert.throws(() => load({ severityRule: 'yes' }), /severityRule/);
+  });
 });
 
 describe('parseStartArgs', () => {
@@ -160,6 +166,12 @@ describe('parseStartArgs', () => {
     });
   });
 
+  it('reads the severity rule flags without a value', () => {
+    assert.equal(parseStartArgs([DOC, '--severity-rule']).severityRule, true);
+    assert.equal(parseStartArgs(['--no-severity-rule', DOC]).severityRule, false);
+    assert.equal('severityRule' in parseStartArgs([DOC]), false);
+  });
+
   it('refuses malformed flags', () => {
     assert.throws(() => parseStartArgs([DOC, '--bogus']), /--bogus/);
     assert.throws(() => parseStartArgs([DOC, '--rounds']), /--rounds/);
@@ -167,6 +179,26 @@ describe('parseStartArgs', () => {
     assert.throws(() => parseStartArgs([DOC, '--rounds', 'codex=two']), /--rounds/);
     assert.throws(() => parseStartArgs([DOC, '--model', 'codex']), /--model/);
     assert.throws(() => parseStartArgs(['--rounds', '2']), /document/);
+  });
+});
+
+describe('openSeverity', () => {
+  it('reads the level of the last line', () => {
+    assert.equal(openSeverity('# Round 1\n\nOpen severity: medium'), 'medium');
+    assert.equal(openSeverity('# Round 1\r\n\r\nOpen severity: high   \r\n\r\n\n'), 'high');
+    for (const level of ['critical', 'high', 'medium', 'low', 'none']) assert.equal(openSeverity('x\nOpen severity: ' + level + '\n'), level);
+  });
+
+  it('gives null without a readable line', () => {
+    assert.equal(openSeverity(''), null);
+    assert.equal(openSeverity('# Round 1\n\n**Revise.**\n'), null);
+    assert.equal(openSeverity('x\nOpen severity: unclear\n'), null);
+    assert.equal(openSeverity('x\nOpen severity: Medium\n'), null);
+  });
+
+  it('reads only the last nonblank line', () => {
+    assert.equal(openSeverity('~~~\nOpen severity: low\n~~~\n\nMore text.\n'), null);
+    assert.equal(openSeverity('Open severity: low\n\nOpen severity: unclear\n'), null);
   });
 });
 
@@ -267,6 +299,32 @@ describe('planStart', () => {
   it('refuses a start with no reviewer', () => {
     assert.throws(() => planStart(startOf({ onPath: () => false })), (e) =>
       /no reviewer/.test(e.message) && DEFAULT_PROGRAMS.every((p) => e.message.includes(p)));
+  });
+
+  describe('the severity rule', () => {
+    const continuing = (severityRule) => tr(loopOf({ severityRule }), stopped('paused'));
+    const plan = (o) => planStart(startOf(o)).severityRule;
+
+    it('is off with no config and no flag', () => {
+      assert.equal(plan({}), false);
+    });
+
+    it('takes the config, and the flag over the config', () => {
+      assert.equal(plan({ config: { severityRule: true } }), true);
+      assert.equal(plan({ config: { severityRule: true }, request: { severityRule: false } }), false);
+      assert.equal(plan({ request: { severityRule: true } }), true);
+    });
+
+    it('keeps the value of the loop on a restart, and lets a flag replace it', () => {
+      assert.equal(plan({ trace: continuing(true), config: {} }), true);
+      assert.equal(plan({ trace: continuing(false), config: { severityRule: true } }), false);
+      assert.equal(plan({ trace: continuing(true), request: { severityRule: false } }), false);
+    });
+
+    it('takes the config again for a new loop', () => {
+      const finished = tr(loopOf({ severityRule: false }), { event: 'loop.stopped', reason: 'no reviewer left', unanswered: [] });
+      assert.equal(plan({ trace: finished, config: { severityRule: true } }), true);
+    });
   });
 
   describe('on a restart', () => {
@@ -379,7 +437,7 @@ describe('planStart', () => {
       const plan = planStart(startOf({ trace, ledger }));
       assert.deepEqual(plan.reviewers, []);
       const steps = nextSteps(viewOf({ loop: loopOf({ reviewers: roster }), ledger, trace }));
-      assert.deepEqual(steps.at(-1), { kind: 'stop', reason: 'no reviewer left', unanswered: [] });
+      assert.deepEqual(steps.at(-1), { kind: 'stop', reason: 'no reviewer left', unanswered: [], openPoints: [] });
     });
 
     it("keeps the round after the planner's dispatch", () => {
@@ -486,7 +544,7 @@ describe('nextSteps', () => {
   it('lets reviewers whose last round is done leave, then starts the next round', () => {
     const loop = loopOf({ reviewers: [reviewer('codex', { lastRound: 1 }), reviewer('gemini')] });
     assert.deepEqual(nextSteps(finished({ loop })), [
-      { kind: 'leave', agent: 'codex', round: 1, reason: 'rounds' },
+      { kind: 'leave', agent: 'codex', round: 1, reason: 'rounds', openSeverity: null },
       { kind: 'start-round', round: 2, reviewers: ['gemini'] },
     ]);
   });
@@ -495,9 +553,9 @@ describe('nextSteps', () => {
     const loop = loopOf({ reviewers: [reviewer('codex', { lastRound: 1 }), reviewer('gemini', { lastRound: 1 })] });
     const files = new Set(['round-1-codex.md', 'round-1-response-codex.md', 'round-1-claude.md']);
     assert.deepEqual(nextSteps(finished({ loop, files })), [
-      { kind: 'leave', agent: 'codex', round: 1, reason: 'rounds' },
-      { kind: 'leave', agent: 'gemini', round: 1, reason: 'rounds' },
-      { kind: 'stop', reason: 'no reviewer left', unanswered: ['round-1-claude.md'] },
+      { kind: 'leave', agent: 'codex', round: 1, reason: 'rounds', openSeverity: null },
+      { kind: 'leave', agent: 'gemini', round: 1, reason: 'rounds', openSeverity: null },
+      { kind: 'stop', reason: 'no reviewer left', unanswered: ['round-1-claude.md'], openPoints: [] },
     ]);
   });
 
@@ -653,6 +711,109 @@ describe('nextSteps', () => {
       ]);
       const some = [...trace, ...tr(completed('codex', 1, ['round-1-codex.md']))];
       assert.deepEqual(only(nextSteps(viewOf({ ledger, trace: some })), 'complete').map((s) => s.agent), ['gemini']);
+    });
+  });
+
+  describe('severity rule', () => {
+    const rows = (...rounds) => rounds.flatMap((round) => both(round).rows);
+    const answered = (round) => addressed(round);
+    // Round 2 is addressed and committed.
+    const atRound2 = ({ levels = {}, rule = true, lastRound = 3 } = {}) => {
+      const loop = loopOf({ severityRule: rule, reviewers: [reviewer('codex', { lastRound }), reviewer('gemini', { lastRound })] });
+      return viewOf({
+        loop, ledger: lg(...rows(1, 2), answered(1), answered(2)),
+        trace: [loop, roundStarted(2, ['codex', 'gemini'])], severity: severities(levels),
+      });
+    };
+
+    it('lets a reviewer at low or none leave', () => {
+      const steps = nextSteps(atRound2({ levels: { 'codex:2': 'low', 'gemini:2': 'none' } }));
+      assert.deepEqual(only(steps, 'leave'), [
+        { kind: 'leave', agent: 'codex', round: 2, reason: 'severity', openSeverity: 'low' },
+        { kind: 'leave', agent: 'gemini', round: 2, reason: 'severity', openSeverity: 'none' },
+      ]);
+      assert.deepEqual(only(steps, 'start-round'), []);
+    });
+
+    it('keeps a reviewer at medium or unknown', () => {
+      const steps = nextSteps(atRound2({ levels: { 'codex:2': 'medium' } }));
+      assert.deepEqual(only(steps, 'leave'), []);
+      assert.deepEqual(only(steps, 'start-round'), [{ kind: 'start-round', round: 3, reviewers: ['codex', 'gemini'] }]);
+    });
+
+    it('lets one reviewer leave and keeps the other', () => {
+      const steps = nextSteps(atRound2({ levels: { 'codex:2': 'low', 'gemini:2': 'high' } }));
+      assert.deepEqual(only(steps, 'leave').map((s) => s.agent), ['codex']);
+      assert.deepEqual(only(steps, 'start-round'), [{ kind: 'start-round', round: 3, reviewers: ['gemini'] }]);
+    });
+
+    it('gives the rounds reason in the last round, whatever the level', () => {
+      for (const level of ['low', 'high']) {
+        const steps = nextSteps(atRound2({ levels: { 'codex:2': level }, lastRound: 2 }));
+        assert.deepEqual(only(steps, 'leave').map((s) => [s.agent, s.reason, s.openSeverity]), [['codex', 'rounds', level], ['gemini', 'rounds', null]]);
+      }
+    });
+
+    it('ignores severity without the rule', () => {
+      const steps = nextSteps(atRound2({ levels: { 'codex:2': 'low', 'gemini:2': 'none' }, rule: false }));
+      assert.deepEqual(only(steps, 'leave'), []);
+      assert.deepEqual(only(steps, 'start-round'), [{ kind: 'start-round', round: 3, reviewers: ['codex', 'gemini'] }]);
+    });
+
+    it('ignores a review from before the first round of a reviewer', () => {
+      const levels = { 'codex:3': 'low', 'gemini:3': 'low' };
+      const fresh = loopOf({ severityRule: true, continuesAt: 4, reviewers: [reviewer('codex', { firstRound: 4, lastRound: 6 }), reviewer('gemini', { firstRound: 4, lastRound: 6 })] });
+      const ledger = lg(...rows(3), answered(3));
+      const steps = nextSteps(viewOf({ loop: fresh, ledger, trace: [loopOf(), roundStarted(3, ['codex', 'gemini']), fresh], severity: severities(levels) }));
+      assert.deepEqual(steps, [{ kind: 'start-round', round: 4, reviewers: ['codex', 'gemini'] }]);
+
+      const broughtBack = loopOf({
+        severityRule: true, newLoop: false, continuesAt: 4,
+        reviewers: [reviewer('gemini', { lastRound: 6 }), reviewer('codex', { firstRound: 4, lastRound: 5 })],
+      });
+      const trace = [loopOf({ severityRule: true }), roundStarted(3, ['codex', 'gemini']), ...tr(left('codex', 3)), broughtBack];
+      const again = nextSteps(viewOf({ loop: broughtBack, ledger, trace, severity: severities({ 'codex:3': 'low' }) }));
+      assert.deepEqual(only(again, 'leave'), []);
+      assert.deepEqual(only(again, 'start-round'), [{ kind: 'start-round', round: 4, reviewers: ['gemini', 'codex'] }]);
+    });
+
+    describe('the stop report', () => {
+      const lastRoundOne = (levels, names = ['codex', 'gemini', 'grok', 'claude']) => {
+        const loop = loopOf({ severityRule: true, reviewers: names.map((name) => reviewer(name, { lastRound: 1 })) });
+        const reviewed = names.map((name) => [1, name, 'reviewed', 'round-1-' + name + '.md']);
+        return viewOf({
+          loop, ledger: lg(...reviewed, [1, 'author', 'feedback addressed', ['round-1-response-codex.md']]),
+          trace: [loop, roundStarted(1, names)], severity: severities(levels),
+        });
+      };
+
+      it('names the reviewers with open points above low', () => {
+        const levels = { 'codex:1': 'high', 'gemini:1': 'low', 'grok:1': 'medium' };
+        const stop = only(nextSteps(lastRoundOne(levels)), 'stop');
+        assert.deepEqual(stop.map((s) => s.openPoints), [['codex', 'grok']]);
+      });
+
+      it('names a reviewer that left earlier in the loop', () => {
+        const first = loopOf({ severityRule: true, reviewers: [reviewer('codex'), reviewer('gemini')] });
+        const restart = loopOf({ severityRule: true, newLoop: false, continuesAt: 2, reviewers: [reviewer('gemini', { lastRound: 5 })] });
+        const ledger = lg(...rows(1), [2, 'gemini', 'reviewed', 'round-2-gemini.md'], [3, 'gemini', 'reviewed', 'round-3-gemini.md'],
+          answered(1), [2, 'author', 'feedback addressed', ['x.md']], [3, 'author', 'feedback addressed', ['x.md']]);
+        const steps = nextSteps(viewOf({
+          loop: restart, ledger, severity: severities({ 'codex:1': 'high', 'gemini:1': 'high', 'gemini:3': 'low' }),
+          trace: [first, roundStarted(1, ['codex', 'gemini']), ...tr(left('codex', 1)), restart, roundStarted(3, ['gemini'])],
+        }));
+        assert.deepEqual(only(steps, 'leave').map((s) => [s.agent, s.reason]), [['gemini', 'severity']]);
+        assert.deepEqual(only(steps, 'stop').map((s) => s.openPoints), [['codex']]);
+      });
+
+      it('leaves out a reviewer of an earlier loop', () => {
+        const levels = { 'codex:1': 'high', 'gemini:2': 'low' };
+        const earlier = loopOf({ reviewers: [reviewer('codex')] });
+        const loop = loopOf({ severityRule: true, continuesAt: 2, reviewers: [reviewer('gemini', { firstRound: 2, lastRound: 2 })] });
+        const ledger = lg([1, 'codex', 'reviewed', 'round-1-codex.md'], [2, 'gemini', 'reviewed', 'round-2-gemini.md'], answered(1), [2, 'author', 'feedback addressed', ['x.md']]);
+        const steps = nextSteps(viewOf({ loop, ledger, trace: [earlier, roundStarted(1, ['codex']), loop, roundStarted(2, ['gemini'])], severity: severities(levels) }));
+        assert.deepEqual(only(steps, 'stop').map((s) => s.openPoints), [[]]);
+      });
     });
   });
 });

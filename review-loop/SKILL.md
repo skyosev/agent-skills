@@ -26,7 +26,7 @@ on PATH.
 Turn `$ARGUMENTS` into flags and run this once, from the conversation's working directory:
 
 ```sh
-node "$S/scripts/review-loop.mjs" start '<document>' [--reviewers a,b] [--rounds N | --rounds name=N]... [--model name=M]... [--effort name=E]...
+node "$S/scripts/review-loop.mjs" start '<document>' [--reviewers a,b] [--rounds N | --rounds name=N]... [--model name=M]... [--effort name=E]... [--severity-rule | --no-severity-rule]
 ```
 
 Pass the document as one quoted argument, relative to the working directory. Report the line the command prints, and end
@@ -38,6 +38,7 @@ the turn. Do not wait and do not poll: the driver sends you your turns.
 | `/review-loop brainstorm.md, gemini for 2 rounds` | `start brainstorm.md --rounds gemini=2` |
 | `/review-loop brainstorm.md, grok` | `start brainstorm.md --reviewers grok` |
 | `codex on gpt-6.2-sol at low, 2 rounds each` | `--model codex=gpt-6.2-sol --effort codex=low --rounds 2` |
+| `/review-loop brainstorm.md, let a reviewer go when only low points are left` | `start brainstorm.md --severity-rule` |
 
 ## Config
 
@@ -48,7 +49,8 @@ the turn. Do not wait and do not poll: the driver sends you your turns.
   "reviewers": {
     "codex":  { "model": "gpt-6.2-sol", "effort": "high", "rounds": 2 },
     "gemini": { "command": ["agy", "-i", "{prompt}"], "effort": "high", "rounds": 1 }
-  }
+  },
+  "severityRule": false
 }
 ```
 
@@ -58,6 +60,16 @@ on PATH runs for 3 rounds. A flag overrides the config for that loop.
 The built-in commands are `codex {prompt}`, `agy -i {prompt}` for `gemini`, `grok {prompt}` and `claude {prompt}`.
 The program name picks the harness: `claude`, `codex`, `agy` and `grok`. `agent` and `cursor-agent` start Grok
 Build. Any other program is refused. Add permission flags to the command yourself.
+
+## Severity rule
+
+Every review ends with `Open severity: <level>`, the highest severity among the points its reviewer still holds open.
+With the severity rule on (`--severity-rule`, or `"severityRule": true` in the config), a reviewer leaves after the round
+in which its review says `low` or `none`. The planner still answers that review. The rule is off by default, and
+`--no-severity-rule` turns off a config value for one loop. A restart keeps the value of its loop unless it gives a flag.
+A review with no readable line, such as one from an older `feedback-give` or one written by hand, keeps its reviewer in the
+loop: an unknown level is never read as low. When the loop ends, its report names the reviewers whose last review still
+has open points above low.
 
 ## For the user
 

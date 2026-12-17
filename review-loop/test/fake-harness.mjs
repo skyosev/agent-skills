@@ -40,7 +40,8 @@ const reviewDirFor = (document) => reviewDirOf(document, new Set(readdirSync(dir
 
 function writeReview(document, round, name) {
   const dir = reviewDirFor(document);
-  writeFileSync(join(dir, 'round-' + round + '-' + name + '.md'), '# Round ' + round + ' review of ' + basename(document) + '\n\n**Revise.**\n');
+  const severity = process.env['FAKE_SEVERITY_' + name] ?? 'medium';
+  writeFileSync(join(dir, 'round-' + round + '-' + name + '.md'), '# Round ' + round + ' review of ' + basename(document) + '\n\n**Revise.**\n\nOpen severity: ' + severity + '\n');
   ledgerAppend(dir, document, 'round ' + round + ' · ' + name + ' · reviewed · round-' + round + '-' + name + '.md');
 }
 

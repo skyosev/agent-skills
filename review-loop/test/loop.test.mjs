@@ -281,6 +281,33 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
     assert.ok(events.some((e) => e.event === 'reviewer.left' && e.agent === 'codex' && e.round === 1 && e.reason === 'rounds'));
   });
 
+  describe('the severity rule', { concurrency: 6 }, () => {
+    const THREE_ROUNDS = '--reviewers codex,gemini --rounds 3';
+    const departures = (events) => events.filter((e) => e.event === 'reviewer.left');
+
+    it('lets a reviewer at low leave after one round', async (t) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_SEVERITY_codex: 'low' } });
+      const started = await s.startLoop(THREE_ROUNDS + ' --severity-rule');
+      assert.match(started.stdout, /; severity rule on/);
+      await s.untilFinished();
+      assertEachOnce(p.prompts(), ['codex|1', 'gemini|1', 'gemini|2', 'gemini|3', 'planner|1', 'planner|2', 'planner|3']);
+      const events = p.trace();
+      assert.equal(p.started(events).at(-1).severityRule, true);
+      assert.deepEqual(departures(events).map((e) => [e.agent, e.round, e.reason, e.openSeverity]), [['codex', 1, 'severity', 'low'], ['gemini', 3, 'rounds', 'medium']]);
+      assert.deepEqual(p.stopped(events).at(-1).openPoints, ['gemini']);
+    });
+
+    it('keeps it without the rule', async (t) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_SEVERITY_codex: 'low' } });
+      s.startLoop(THREE_ROUNDS);
+      await s.untilFinished();
+      assertEachOnce(p.prompts(), ['codex|1', 'codex|2', 'codex|3', 'gemini|1', 'gemini|2', 'gemini|3', 'planner|1', 'planner|2', 'planner|3']);
+      const events = p.trace();
+      assert.equal(p.started(events).at(-1).severityRule, false);
+      assert.deepEqual(departures(events).map((e) => [e.agent, e.reason, e.openSeverity]), [['codex', 'rounds', 'low'], ['gemini', 'rounds', 'medium']]);
+    });
+  });
+
   describe('never dispatches twice across a pause and a restart', { concurrency: 6 }, () => {
     const MOMENTS = [
       ['loop.started', { until: (ev) => countOf(ev, 'loop.started') > 0 }],
