@@ -85,6 +85,8 @@ const readTextOrNull = (path) => {
   }
 };
 
+// Tables are plain objects and their keys come from user input, so a name such as "constructor" must not find an inherited value.
+const own = (table, key) => (Object.hasOwn(table, key) ? table[key] : undefined);
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isString = (value) => typeof value === 'string';
 const holdsOnePrompt = (value) =>
@@ -115,7 +117,7 @@ export function loadConfig(path, read = readTextOrNull) {
     const at = 'reviewers.' + name;
     if (!isObject(reviewer)) refuse(at, 'must be an object');
     for (const [key, value] of Object.entries(reviewer)) {
-      const rule = REVIEWER_KEYS[key];
+      const rule = own(REVIEWER_KEYS, key);
       if (!rule) refuse(at + '.' + key, 'is an unknown key');
       if (!rule[0](value)) refuse(at + '.' + key, 'must be ' + rule[1]);
     }
@@ -168,7 +170,7 @@ export function parseStartArgs(argv) {
 
 const HARNESS_BY_PROGRAM = { claude: 'claude', codex: 'codex', agy: 'agy', grok: 'grok', agent: 'grok', 'cursor-agent': 'grok' };
 
-export const harnessOf = (program) => HARNESS_BY_PROGRAM[basename(program)] ?? null;
+export const harnessOf = (program) => own(HARNESS_BY_PROGRAM, basename(program)) ?? null;
 
 const REVIEW_DIRS = { 'brainstorm.md': 'review-brainstorm', 'spec.md': 'review-spec', '00.plan.md': 'review-plan' };
 const PLAN_TASK_FILE = /^\d\d\..+\.md$/;
@@ -176,7 +178,7 @@ const FIRST_PLAN_TASK_FILE = /^01\..+\.md$/;
 
 export function reviewDirOf(document, siblings) {
   const file = basename(document);
-  let dir = REVIEW_DIRS[file];
+  let dir = own(REVIEW_DIRS, file);
   if (!dir && PLAN_TASK_FILE.test(file) && siblings.has('00.plan.md')) {
     throw new Error(file + ' is a task file of a plan with an index: review 00.plan.md, since feedback-give reviews the whole plan from its index');
   }
@@ -249,17 +251,17 @@ export function planStart({ request, config, trace, ledger, siblings, onPath, pr
 
   const reviewers = names.map((name) => {
     const prior = continuing ? priorEntry(name) : undefined;
-    const fromConfig = config.reviewers?.[name] ?? {};
-    const command = prior?.command ?? fromConfig.command ?? DEFAULT_COMMANDS[name];
+    const fromConfig = own(config.reviewers ?? {}, name) ?? {};
+    const command = prior?.command ?? fromConfig.command ?? own(DEFAULT_COMMANDS, name);
     if (!command) throw new Error('reviewer "' + name + '" has no command: add reviewers.' + name + '.command to the config');
     const harness = harnessOf(command[0]);
     if (!harness) throw new Error('the program of reviewer "' + name + '", ' + command[0] + ', is no known harness (claude, codex, agy, grok)');
     if (!onPath(command[0])) throw new Error('the program of reviewer "' + name + '", ' + command[0] + ', is not on PATH');
 
-    const model = request.model[name] ?? prior?.model ?? fromConfig.model;
-    const effort = request.effort[name] ?? prior?.effort ?? fromConfig.effort;
+    const model = own(request.model, name) ?? prior?.model ?? fromConfig.model;
+    const effort = own(request.effort, name) ?? prior?.effort ?? fromConfig.effort;
     const kept = active.find((r) => r.name === name);
-    const requestedRounds = request.rounds.byName[name] ?? request.rounds.all;
+    const requestedRounds = own(request.rounds.byName, name) ?? request.rounds.all;
     const firstRound = kept ? kept.firstRound : joinRound;
     let lastRound = joinRound + (requestedRounds ?? fromConfig.rounds ?? DEFAULT_ROUNDS) - 1;
     if (kept && requestedRounds === undefined) ({ lastRound } = kept);
@@ -267,7 +269,7 @@ export function planStart({ request, config, trace, ledger, siblings, onPath, pr
   });
 
   for (const name of continuing ? names.filter((n) => departed.has(n)) : []) {
-    if (request.rounds.byName[name] === undefined) {
+    if (own(request.rounds.byName, name) === undefined) {
       throw new Error('reviewer "' + name + '" left the loop: add --rounds ' + name + '=N to bring it back');
     }
   }
@@ -429,7 +431,7 @@ export function nextSteps({ loop, ledger, committed, trace, files, live }) {
     const present = [...files].filter((file) => file.startsWith(prefix)).sort();
     const missing = roundNames.map((name) => responseFileOf(round, name)).filter((file) => !files.has(file));
     const planner = loop.planner;
-    if (planner && !live(planner.session)) {
+    if (!live(planner.session)) {
       if (exitIndex(planner.session) < 0) exitedSteps.push({ kind: 'exited', agent: 'planner', session: planner.session });
       return { kind: 'wait', agent: 'planner', round, why: 'exited' };
     }

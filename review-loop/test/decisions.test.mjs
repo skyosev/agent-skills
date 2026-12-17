@@ -245,6 +245,13 @@ describe('planStart', () => {
     assert.throws(() => planStart(startOf({ request: { reviewers: ['mistral'] } })), /mistral/);
   });
 
+  it('reads its tables by own keys only', () => {
+    assert.throws(() => planStart(startOf({ request: { reviewers: ['constructor'] } })), /reviewer "constructor" has no command/);
+    assert.throws(() => loadConfig('/c/config.json', () => '{"reviewers":{"codex":{"constructor":"x"}}}'), /reviewers\.codex\.constructor is an unknown key/);
+    assert.equal(harnessOf('constructor'), null);
+    assert.throws(() => reviewDirOf('docs/constructor', new Set()), /constructor is not a document/);
+  });
+
   it('refuses an unknown document and a bad reviewer name', () => {
     const refused = (request, input) =>
       assert.throws(() => planStart(startOf({ request })), (e) => e.message.includes(input), input);
