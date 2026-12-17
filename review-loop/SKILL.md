@@ -1,0 +1,70 @@
+---
+name: review-loop
+description: Run feedback rounds between this planner and its reviewers in tmux panes, so that the user types one command instead of one for each reviewer and round
+argument-hint: "<document> [reviewers, rounds, models, efforts]"
+disable-model-invocation: true
+---
+
+# review-loop
+
+A reviewer that runs `feedback-give` ignores this skill.
+
+Arguments: `$ARGUMENTS`. The first is the document to review: a `brainstorm.md`, a `spec.md` or a plan's `00.plan.md`.
+The rest asks for reviewers, rounds, models or efforts. An instruction in the request outranks this skill.
+
+You are the planner. A driver in a pane of its own sends each reviewer and you your turn, one round after another,
+until every reviewer has done its rounds. Each agent runs in its own interface, so the user can watch it and type into
+it.
+
+## Needs
+
+`S=<this skill's directory>`. Linux, `tmux` and `node` on PATH.
+
+## Your one step
+
+Turn `$ARGUMENTS` into flags and run this once, from the conversation's working directory:
+
+```sh
+node "$S/scripts/review-loop.mjs" start '<document>' [--reviewers a,b] [--rounds N | --rounds name=N]... [--model name=M]... [--effort name=E]...
+```
+
+Pass the document as one quoted argument, relative to the working directory. Report the line the command prints, and end
+the turn. Do not wait and do not poll: the driver sends you your turns.
+
+| Request | Flags |
+| --- | --- |
+| `/review-loop brainstorm.md` | `start brainstorm.md` |
+| `/review-loop brainstorm.md, gemini for 2 rounds` | `start brainstorm.md --rounds gemini=2` |
+| `/review-loop brainstorm.md, grok` | `start brainstorm.md --reviewers grok` |
+| `codex on gpt-6.2-sol at low, 2 rounds each` | `--model codex=gpt-6.2-sol --effort codex=low --rounds 2` |
+
+## Config
+
+`~/.config/review-loop/config.json` is optional. Every key is optional. A key the driver does not know is refused.
+
+```json
+{
+  "reviewers": {
+    "codex":  { "model": "gpt-6.2-sol", "effort": "high", "rounds": 2 },
+    "gemini": { "command": ["agy", "-i", "{prompt}"], "effort": "high", "rounds": 1 }
+  }
+}
+```
+
+A request that names no reviewer takes the config's reviewers. Without a config, each default reviewer whose program is
+on PATH runs for 3 rounds. A flag overrides the config for that loop.
+
+The built-in commands are `codex {prompt}`, `agy -i {prompt}` for `gemini`, `grok {prompt}` and `claude {prompt}`.
+The program name picks the harness: `claude`, `codex`, `agy` and `grok`. `agent` and `cursor-agent` start Grok
+Build. Any other program is refused. Add permission flags to the command yourself.
+
+## For the user
+
+- Started outside tmux, the loop runs in a fork of this conversation in a new tmux session. The command prints the
+  `tmux attach` command that enters it. Keep working in the fork, not in the original: the two conversations part from
+  that point.
+- Ctrl-C in the driver's pane pauses the loop after its current step.
+- `/review-loop <document>` again continues a paused loop. The options it gives replace those of the start. A reviewer
+  it leaves out before the planner's dispatch of the round is dropped.
+- Every pane stays open after the loop, each paused driver's pane included. Close them yourself.
+- A reviewer that the planner's window cannot hold at 10 rows runs in a window of its own. The status strip names it.

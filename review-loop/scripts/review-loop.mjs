@@ -1,7 +1,12 @@
 // review-loop driver: every decision of the loop as a function of text, file names and injected process checks.
-// No export writes a file, runs a process or reads the clock, and none changes its inputs.
-import { readFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+// The pure decisions come first. Below them, the runtime reads /proc, runs tmux and git, and writes the trace.
+import { spawn } from 'node:child_process';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { accessSync, appendFileSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, truncateSync } from 'node:fs';
+import net from 'node:net';
+import { homedir } from 'node:os';
+import { basename, delimiter, dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const DEFAULT_COMMANDS = {
   codex: ['codex', '{prompt}'],
@@ -210,14 +215,19 @@ function roundOf(ledger, trace) {
   return { round, joinable: round > 0 && !addressed && !plannerDispatched, started };
 }
 
+const loopFinished = (trace) => {
+  const startedAt = trace.findLastIndex((e) => e.event === 'loop.started');
+  const stopped = trace.findLast((e) => e.event === 'loop.stopped');
+  return startedAt >= 0 && stopped !== undefined && trace.lastIndexOf(stopped) > startedAt && stopped.reason === 'no reviewer left';
+};
+
 const lastNewLoopIndex = (trace) => Math.max(0, trace.findLastIndex((e) => e.event === 'loop.started' && e.newLoop));
 
 export function planStart({ request, config, trace, ledger, siblings, onPath, processLive }) {
   const reviewDir = reviewDirOf(request.document, siblings);
 
   const latestIndex = trace.findLastIndex((e) => e.event === 'loop.started');
-  const latestStopped = trace.findLast((e) => e.event === 'loop.stopped');
-  const finished = latestIndex >= 0 && trace.lastIndexOf(latestStopped) > latestIndex && latestStopped.reason === 'no reviewer left';
+  const finished = loopFinished(trace);
   const continuing = latestIndex >= 0 && !finished;
   const loopTrace = continuing ? trace.slice(lastNewLoopIndex(trace)) : [];
 
@@ -347,6 +357,12 @@ const reviewFileOf = (round, name) => 'round-' + round + '-' + name + '.md';
 const responseFileOf = (round, name) => 'round-' + round + '-response-' + name + '.md';
 const isReviewFile = (file) => /^round-\d+-(?!response-).+\.md$/.test(file);
 
+const unansweredReviews = (files) =>
+  [...files].filter(isReviewFile).filter((file) => {
+    const [, number, name] = /^round-(\d+)-(.+)\.md$/.exec(file);
+    return !files.has(responseFileOf(number, name));
+  }).sort();
+
 export function nextSteps({ loop, ledger, committed, trace, files, live }) {
   const latestIndex = trace.findLastIndex((e) => e.event === 'loop.started');
   const loopTrace = trace.slice(lastNewLoopIndex(trace));
@@ -419,11 +435,7 @@ export function nextSteps({ loop, ledger, committed, trace, files, live }) {
     const staying = active.filter((r) => !leaving.includes(r));
     const steps = leaving.map((r) => ({ kind: 'leave', agent: r.name, round, reason: 'rounds' }));
     if (staying.length > 0) return [...steps, { kind: 'start-round', round: round + 1, reviewers: staying.map((r) => r.name) }];
-    const unanswered = [...files].filter(isReviewFile).filter((file) => {
-      const [, number, name] = /^round-(\d+)-(.+)\.md$/.exec(file);
-      return !files.has(responseFileOf(number, name));
-    }).sort();
-    return [...steps, { kind: 'stop', reason: 'no reviewer left', unanswered }];
+    return [...steps, { kind: 'stop', reason: 'no reviewer left', unanswered: unansweredReviews(files) }];
   };
 
   const planStep = (roundNames) => {
@@ -579,3 +591,613 @@ export function procStat(text) {
   const rest = text.slice(text.lastIndexOf(')') + 2).split(' '); // rest[0] is field 3
   return { state: rest[0], ppid: +rest[1], pgrp: +rest[2], tpgid: +rest[5], start: rest[19] };
 }
+
+// Runtime
+
+class Refusal extends Error {}
+class TmuxError extends Error {}
+
+const TRACE_FILE = 'trace.jsonl';
+const LEDGER_FILE = 'ledger.md';
+const SESSION_VARIABLE = 'REVIEW_LOOP_SESSION';
+const TICK_MS = 1000;
+const POLL_MS = 100;
+const ACKNOWLEDGE_MS = 5000;
+const DRIVER_PANE_ROWS = 3;
+const MIN_REVIEWER_ROWS = 10;
+const FIRST_REVIEWER_WIDTH = '45%';
+const FORK_DIR_OPTION = '@review-loop-dir';
+
+const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
+const sha1 = (text) => createHash('sha1').update(text).digest('hex');
+const shellQuote = (text) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(text) ? text : "'" + text.replaceAll("'", "'\\''") + "'");
+const configPath = () => join(homedir(), '.config', 'review-loop', 'config.json');
+const environmentWithoutToolEnv = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !TOOL_ENV.includes(name)));
+const lastNonBlankLine = (text) => text.split('\n').map((line) => line.trimEnd()).findLast((line) => line !== '') ?? '';
+
+// Every child process of the driver runs in a process group of its own, so neither the terminal's Ctrl-C nor the
+// hangup of a closed pane reaches a call in flight.
+function run(argv, { input, env = process.env } = {}) {
+  return new Promise((resolveRun) => {
+    const child = spawn(argv[0], argv.slice(1), { detached: true, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], env });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
+    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.on('error', (error) => resolveRun({ code: 127, stdout, stderr: error.message }));
+    child.on('close', (code) => resolveRun({ code: code ?? 1, stdout, stderr }));
+    if (input !== undefined) {
+      child.stdin.on('error', () => {});
+      child.stdin.end(input);
+    }
+  });
+}
+
+async function tmux(args, options) {
+  const { code, stdout, stderr } = await run(['tmux', ...args], options);
+  if (code !== 0) throw new TmuxError(stderr.trim() || stdout.trim() || 'tmux ' + args[0] + ' failed');
+  return stdout;
+}
+
+const onPath = (program) =>
+  (program.includes('/') ? [program] : (process.env.PATH ?? '').split(delimiter).filter(Boolean).map((dir) => join(dir, program))).some((file) => {
+    try {
+      accessSync(file, constants.X_OK);
+      return statSync(file).isFile();
+    } catch {
+      return false;
+    }
+  });
+
+// /proc
+
+function statOf(pid) {
+  const text = readProc(pid, 'stat');
+  return text === null ? null : procStat(text);
+}
+function readProc(pid, file) {
+  try {
+    return readFileSync('/proc/' + pid + '/' + file, 'utf8');
+  } catch {
+    return null;
+  }
+}
+const processLive = ({ pid, start }) => {
+  const stat = statOf(pid);
+  return stat !== null && stat.state !== 'Z' && stat.state !== 'X' && stat.start === start;
+};
+const holdsPane = (pid) => {
+  const stat = statOf(pid);
+  return stat !== null && stat.state !== 'T' && stat.pgrp === stat.tpgid;
+};
+const allPids = () => readdirSync('/proc').filter((name) => /^\d+$/.test(name)).map(Number).filter((pid) => pid !== process.pid);
+const environOf = (pid) => (readProc(pid, 'environ') ?? '').split('\0');
+const cmdlineOf = (pid) => (readProc(pid, 'cmdline') ?? '').split('\0').slice(0, -1);
+const markOf = (session) => SESSION_VARIABLE + '=' + session;
+const markedPids = (session) => allPids().filter((pid) => environOf(pid).includes(markOf(session)));
+// ponytail: SIGTERM only; add SIGKILL when a harness ignores it
+const terminate = (session) => {
+  for (const pid of markedPids(session)) {
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch {
+      // the process ended meanwhile
+    }
+  }
+};
+
+function findPlanner() {
+  for (let pid = process.pid; pid > 1; ) {
+    const stat = statOf(pid);
+    if (stat === null) return null;
+    if ((readProc(pid, 'comm') ?? '').trim() === 'claude') return { pid, start: stat.start };
+    pid = stat.ppid;
+  }
+  return null;
+}
+
+// The lock: one driver for each review subfolder, held by a name in the abstract socket namespace.
+const lockPathOf = (document, reviewDir) => join(realpathSync(dirname(document)), basename(reviewDir));
+const lockName = (lockPath) => '\0review-loop-' + sha1(lockPath);
+const lockHeld = (lockPath) =>
+  new Promise((resolveHeld) => {
+    const socket = net.connect({ path: lockName(lockPath) });
+    socket.on('connect', () => {
+      socket.destroy();
+      resolveHeld(true);
+    });
+    socket.on('error', () => resolveHeld(false));
+  });
+const takeLock = (lockPath) =>
+  new Promise((resolveLock, rejectLock) => {
+    const server = net.createServer((socket) => socket.destroy());
+    server.on('error', (error) => (error.code === 'EADDRINUSE' ? resolveLock(false) : rejectLock(error)));
+    server.listen({ path: lockName(lockPath) }, () => resolveLock(true));
+  });
+
+function planFromDisk(request) {
+  const siblings = new Set(readdirSync(dirname(request.document)));
+  const dir = reviewDirOf(request.document, siblings);
+  return planStart({
+    request,
+    config: loadConfig(configPath()),
+    trace: parseTrace(readTextOrNull(join(dir, TRACE_FILE)) ?? ''),
+    ledger: parseLedger(readTextOrNull(join(dir, LEDGER_FILE)) ?? ''),
+    siblings,
+    onPath,
+    processLive,
+  });
+}
+
+function readTraceOrEmpty(file) {
+  try {
+    return parseTrace(readTextOrNull(file) ?? '');
+  } catch {
+    return [];
+  }
+}
+
+// start
+
+const forkSessionName = (document, reviewDir, lockPath) => {
+  const topic = basename(dirname(document)).replace(/^\d{4}-\d{2}-\d{2}-/, '');
+  const kind = basename(reviewDir).replace(/^review-/, '');
+  return ('review-loop-' + topic + '-' + kind).replace(/[^A-Za-z0-9_-]/g, '-') + '-' + sha1(lockPath).slice(0, 8);
+};
+
+// The folder that an existing tmux session of this name serves, or undefined when there is none.
+async function folderServedBy(name, env) {
+  if ((await run(['tmux', 'has-session', '-t', '=' + name], { env })).code !== 0) return undefined;
+  return (await run(['tmux', 'show-options', '-qv', '-t', '=' + name + ':', FORK_DIR_OPTION], { env })).stdout.trim();
+}
+
+async function terminalSize(pid) {
+  const { code, stdout } = await run(['stty', '-F', '/proc/' + pid + '/fd/0', 'size']);
+  const [rows, columns] = stdout.trim().split(' ').map(Number);
+  return code === 0 && rows > 0 && columns > 0 ? { rows, columns } : null;
+}
+
+async function start(argv) {
+  if (!onPath('tmux')) throw new Refusal('tmux is not installed: install tmux, e.g. `sudo apt install tmux`');
+  const planner = findPlanner();
+  if (planner === null) throw new Refusal('the planner must be Claude Code: no process above this command is named claude');
+  const parsed = parseStartArgs(argv);
+  const document = resolve(parsed.document);
+  if (!existsSync(document) || !statSync(document).isFile()) throw new Refusal(parsed.document + ' does not exist');
+  const request = { ...parsed, document };
+  const plan = planFromDisk(request);
+  const lockPath = lockPathOf(document, plan.reviewDir);
+  const insideTmux = Boolean(process.env.TMUX);
+
+  const env = environmentWithoutToolEnv();
+  const name = forkSessionName(document, plan.reviewDir, lockPath);
+  if (!insideTmux) {
+    const served = await folderServedBy(name, env);
+    if (served !== undefined && served !== lockPath) throw new Refusal('a tmux session of that name serves ' + served);
+    if (served === lockPath) {
+      process.stdout.write('tmux attach -t =' + name + '\n');
+      return;
+    }
+  }
+  if (await lockHeld(lockPath)) throw new Refusal('another loop runs on ' + document);
+  if (insideTmux) {
+    await openDriver(request, plan, planner);
+    return;
+  }
+
+  const sessionId = process.env.CLAUDE_CODE_SESSION_ID;
+  if (!sessionId) throw new Refusal('start the loop from Claude Code inside tmux: this command has no Claude Code session to fork');
+  const size = await terminalSize(planner.pid);
+  const forkRequest = '/review-loop ' + argv.map(shellQuote).join(' ');
+  await tmux([
+    'new-session', '-d', '-s', name, '-c', process.cwd(), ...(size ? ['-x', String(size.columns), '-y', String(size.rows)] : []),
+    '--', ...withoutToolEnv(['claude', '--resume', sessionId, '--fork-session', forkRequest]),
+  ], { env });
+  await tmux(['set-option', '-t', '=' + name + ':', FORK_DIR_OPTION, lockPath], { env });
+  process.stdout.write('tmux attach -t =' + name + '\n');
+}
+
+async function openDriver(request, plan, planner) {
+  const token = randomBytes(8).toString('hex');
+  const plannerPane = process.env.TMUX_PANE;
+  const drive = JSON.stringify({ request, plannerPane, planner, token });
+  const driverPane = (await tmux([
+    'split-window', '-v', '-f', '-l', String(DRIVER_PANE_ROWS), '-d', '-t', plannerPane, '-P', '-F', '#{pane_id}',
+    '--', ...withoutToolEnv([process.execPath, fileURLToPath(import.meta.url), 'drive', drive]),
+  ])).trim();
+  const traceFile = join(plan.reviewDir, TRACE_FILE);
+  const paneLastLine = async () => lastNonBlankLine((await run(['tmux', 'capture-pane', '-p', '-t', driverPane])).stdout);
+  const deadline = Date.now() + ACKNOWLEDGE_MS;
+  while (Date.now() < deadline) {
+    const paneEnded = (await run(['tmux', 'display-message', '-p', '-t', driverPane, '#{pane_dead}'])).stdout.trim() !== '0';
+    const started = readTraceOrEmpty(traceFile).findLast((e) => e.event === 'loop.started' && e.driver?.token === token);
+    if (started) {
+      const reviewers = started.reviewers.map((r) => r.name + ' to round ' + r.lastRound + (r.model ? ', model ' + r.model : '') + (r.effort ? ', effort ' + r.effort : ''));
+      const unknown = plan.unknownLedgerNames.length > 0 ? '; the ledger names ' + plan.unknownLedgerNames.join(', ') + ', not in this loop' : '';
+      process.stdout.write('loop running in pane ' + driverPane + ': continues at round ' + started.continuesAt + '; ' + (reviewers.join('; ') || 'no reviewer') + unknown + '\n');
+      return;
+    }
+    if (paneEnded) throw new Refusal(await paneLastLine());
+    await sleep(POLL_MS);
+  }
+  process.stdout.write((await paneLastLine()) + '\n');
+}
+
+// The driver's state
+
+let traceFile = null;
+const events = [];
+const queue = [];
+let pauseRequested = false;
+const strip = { states: new Map(), notes: new Map(), notice: '', error: '' };
+// The window of each reviewer that the grid could not hold, by agent name.
+const windows = new Map();
+
+function trace(event, fields) {
+  const entry = { t: new Date().toISOString(), event, ...fields };
+  appendFileSync(traceFile, JSON.stringify(entry) + '\n');
+  events.push(entry);
+}
+
+const enqueue = (step) => {
+  queue.push(step);
+};
+
+function drawStrip() {
+  const width = (process.stdout.columns ?? 120) - 1;
+  const first = [...strip.states].map(([agent, state]) => agent + ': ' + state).join(' | ');
+  const second = strip.error || strip.notice;
+  process.stdout.write('\x1b7\x1b[1;1H\x1b[2K' + first.slice(0, width) + '\x1b[2;1H\x1b[2K' + second.slice(0, width) + '\x1b8');
+}
+
+// Clears the pane and writes the lines from row 1, so that a 3-row pane shows them.
+const report = (lines) => process.stdout.write('\x1b[2J\x1b[1;1H' + lines.join('\r\n') + '\r\n');
+
+export async function typeInto(pane, text) {
+  const buffer = 'review-loop-' + pane;
+  await tmux(['load-buffer', '-b', buffer, '-'], { input: text });
+  // The paste and its Enter are one tmux call, so a key typed through a client cannot land between them.
+  await tmux(['paste-buffer', '-p', '-d', '-b', buffer, '-t', pane, ';', 'send-keys', '-t', pane, 'Enter']);
+}
+
+const latestLoop = () => events.findLast((e) => e.event === 'loop.started');
+const currentLoopEvents = () => events.slice(lastNewLoopIndex(events));
+const sessionsOf = (agent) => events.filter((e) => e.event === 'session.launched' && e.agent === agent);
+
+async function paneOf(agent, plannerPane) {
+  if (agent === 'planner') return plannerPane;
+  const pid = sessionsOf(agent).at(-1)?.pid;
+  const listing = await tmux(['list-panes', '-a', '-F', '#{pane_id} #{pane_pid}']);
+  return listing.trim().split('\n').map((line) => line.split(' ')).find((row) => Number(row[1]) === pid)?.[0] ?? null;
+}
+
+// Launches the trace names only by their dispatch: a launch that a killed driver left open.
+const unsettledLaunches = () => {
+  const settled = new Set(events.filter((e) => e.event === 'session.launched' || e.event === 'session.exited').map((e) => e.session));
+  return events.filter((e) => e.event === 'dispatch' && e.agent !== 'planner' && !settled.has(e.session));
+};
+
+async function adoptPane({ agent, session }) {
+  const listing = await tmux(['list-panes', '-a', '-F', '#{pane_id} #{pane_pid}']);
+  for (const row of listing.trim().split('\n').map((line) => line.split(' '))) {
+    const pid = Number(row[1]);
+    if (!environOf(pid).includes(markOf(session))) continue;
+    const reviewer = latestLoop()?.reviewers.find((r) => r.name === agent);
+    trace('session.launched', {
+      agent, session, command: cmdlineOf(pid), ...(reviewer?.model && { model: reviewer.model }), ...(reviewer?.effort && { effort: reviewer.effort }),
+      pid, start: statOf(pid)?.start ?? null,
+    });
+    return true;
+  }
+  return false;
+}
+
+// Looks at the panes, then at the launcher, then at the panes again: only the last listing decides "not launched".
+async function settleLaunches() {
+  for (const launch of unsettledLaunches()) {
+    for (;;) {
+      if (pauseRequested) throw new Refusal('paused before the loop started');
+      if (await adoptPane(launch)) break;
+      const launcherRuns = allPids().some((pid) => cmdlineOf(pid).includes(markOf(launch.session)));
+      if (!launcherRuns) {
+        await adoptPane(launch);
+        break;
+      }
+      strip.notice = 'waiting for the launch of ' + launch.agent + ' (' + launch.session + ') in flight';
+      drawStrip();
+      await sleep(POLL_MS);
+    }
+  }
+}
+
+const pendingDrops = () => events.filter((e) => e.event === 'session.dropped' && !events.some((x) => x.event === 'session.exited' && x.session === e.session));
+
+async function findNestedRepository(reviewDir) {
+  const top = await run(['git', '-C', reviewDir, 'rev-parse', '--show-toplevel']);
+  if (top.code !== 0) return null;
+  const root = top.stdout.trim();
+  if ((await run(['git', '-C', join(root, '..'), 'rev-parse', '--show-toplevel'])).code !== 0) return null;
+  return { root, ledgerPath: relative(root, join(realpathSync(reviewDir), LEDGER_FILE)) };
+}
+
+const committedLedger = async (nested) => {
+  if (nested === null) return null;
+  const shown = await run(['git', '-C', nested.root, 'show', 'HEAD:' + nested.ledgerPath]);
+  return shown.code === 0 ? parseLedger(shown.stdout) : [];
+};
+
+// Layout: a grid of reviewer panes of at least MIN_REVIEWER_ROWS rows to the right of the planner, then a window for each
+// reviewer that does not fit.
+async function placeReviewer(agent, plannerPane) {
+  const listing = await tmux(['list-panes', '-t', plannerPane, '-F', '#{pane_id} #{pane_left} #{pane_top} #{pane_height}']);
+  const panes = listing.trim().split('\n').map((line) => {
+    const [id, left, top, height] = line.split(' ');
+    return { id, left: Number(left), top: Number(top), height: Number(height) };
+  });
+  const planner = panes.find((pane) => pane.id === plannerPane);
+  if (!planner) throw new TmuxError('the planner pane ' + plannerPane + ' is gone');
+  const column = panes.filter((pane) => pane.left > planner.left).sort((a, b) => a.top - b.top);
+  const count = column.length + 1;
+  const height = column.length === 0 ? planner.height : column.at(-1).top + column.at(-1).height - column[0].top;
+  if (height < (MIN_REVIEWER_ROWS + 1) * count - 1) {
+    const sessionId = (await tmux(['display-message', '-p', '-t', plannerPane, '#{session_id}'])).trim();
+    return { args: ['new-window', '-d', '-t', sessionId + ':', '-n', agent], window: agent };
+  }
+  if (column.length === 0) return { args: ['split-window', '-d', '-h', '-l', FIRST_REVIEWER_WIDTH, '-t', plannerPane] };
+  return { args: ['split-window', '-d', '-v', '-t', column.at(-1).id], resize: { panes: column.map((pane) => pane.id), rows: Math.floor((height - column.length) / count) } };
+}
+
+async function launchReviewer(step, plannerPane) {
+  const loop = latestLoop();
+  const reviewer = loop.reviewers.find((r) => r.name === step.agent);
+  const harness = harnessOf(reviewer.command[0]);
+  const session = step.agent + '-' + randomUUID().slice(0, 8);
+  const text = reviewerDispatch(harness, loop.document, step.round, step.agent);
+  const { argv, env } = launchCommand({ ...reviewer, harness }, text, session);
+  trace('dispatch', { agent: step.agent, round: step.round, session, harness, text });
+  let pane;
+  let pid;
+  try {
+    const placement = await placeReviewer(step.agent, plannerPane);
+    const created = (await tmux([
+      ...placement.args, '-c', process.cwd(), '-P', '-F', '#{pane_id} #{pane_pid}',
+      ...Object.entries(env).flatMap(([name, value]) => ['-e', name + '=' + value]),
+      '--', ...withoutToolEnv(argv),
+    ])).trim().split(' ');
+    [pane, pid] = [created[0], Number(created[1])];
+    if (placement.window) windows.set(step.agent, placement.window);
+    else windows.delete(step.agent);
+    if (placement.resize) {
+      for (const id of [...placement.resize.panes, pane]) await tmux(['resize-pane', '-t', id, '-y', String(placement.resize.rows)]).catch(() => {});
+    }
+  } catch (error) {
+    strip.error = error.message;
+    return;
+  }
+  try {
+    await tmux(['set-option', '-p', '-t', pane, 'remain-on-exit', 'on']);
+  } catch {
+    strip.notice = step.agent + ' exited at once';
+  }
+  trace('session.launched', {
+    agent: step.agent, session, command: argv, ...(reviewer.model && { model: reviewer.model }), ...(reviewer.effort && { effort: reviewer.effort }),
+    pid, start: statOf(pid)?.start ?? null,
+  });
+}
+
+// Types a dispatch into the agent's pane when its input box is empty; otherwise marks the agent on the strip.
+async function typeDispatch({ agent, round, session, harness, text, pid }, plannerPane) {
+  const pane = await paneOf(agent, plannerPane);
+  const note = (why) => strip.notes.set(agent, why);
+  if (pane === null) return note('no pane');
+  if (!holdsPane(pid)) return note('suspended');
+  const box = inputBox(harness, (await tmux(['capture-pane', '-p', '-e', '-t', pane])));
+  if (!box.found) return note('no input box');
+  if (!box.empty) return note('draft or dialog');
+  strip.notes.delete(agent);
+  trace('dispatch', { agent, round, session, harness, text });
+  await typeInto(pane, text);
+}
+
+const stateOf = (agent, left) => describeState(agent, left) + (windows.has(agent) ? ' [window ' + windows.get(agent) + ']' : '');
+
+const describeState = (agent, left) => {
+  if (left.has(agent)) return 'left';
+  const note = strip.notes.get(agent);
+  if (note) return 'waiting: ' + note;
+  const last = events.findLast((e) => e.agent === agent && ['dispatch', 'turn.completed', 'session.exited', 'session.launched'].includes(e.event));
+  const time = last ? new Date(last.t) : null;
+  if (last?.event === 'dispatch') {
+    const seconds = Math.floor((Date.now() - time.getTime()) / 1000);
+    return 'working ' + Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+  }
+  if (last?.event === 'turn.completed') return 'done ' + time.toTimeString().slice(0, 5);
+  if (last?.event === 'session.exited') return 'exited';
+  return last ? 'launched' : 'waiting';
+};
+
+function refreshStates(loop) {
+  const left = new Set(events.slice(events.lastIndexOf(loop) + 1).filter((e) => e.event === 'reviewer.left').map((e) => e.agent));
+  strip.states.clear();
+  for (const agent of [...loop.reviewers.map((r) => r.name), 'planner']) strip.states.set(agent, stateOf(agent, left));
+}
+
+// The planner's answer to a round: the response files that exist and those that its reviewers are still owed.
+function plannerAnswerFiles(round, files) {
+  const reviewers = events.findLast((e) => e.event === 'round.started' && e.round === round)?.reviewers ?? [];
+  const present = [...files].filter((file) => file.startsWith('round-' + round + '-response-')).sort();
+  const missing = reviewers.map((name) => responseFileOf(round, name)).filter((file) => !files.has(file));
+  return 'present: ' + (present.join(', ') || 'none') + '; missing: ' + (missing.join(', ') || 'none');
+}
+
+const stopReport = (reason, unanswered, document) => [
+  reason === 'paused' ? 'Paused. Type /review-loop ' + document + ' in the planner to continue.' : 'Loop ended: ' + reason + '.',
+  ...(unanswered.length > 0 ? ['Reviews without a response: ' + unanswered.join(', ') + '.'] : []),
+];
+
+// drive
+
+async function drive(json) {
+  const { request, plannerPane, planner, token } = JSON.parse(json);
+  const { document } = request;
+  const pane = process.env.TMUX_PANE;
+  process.stdout.on('error', () => {});
+  process.stdin.on('error', () => {});
+  process.stdin.setRawMode(true);
+  process.stdin.on('data', (chunk) => {
+    if (chunk.includes(3)) pauseRequested = true;
+  });
+  process.on('SIGHUP', () => {
+    pauseRequested = true;
+  });
+  await tmux(['set-option', '-p', '-t', pane, 'remain-on-exit', 'on']);
+  await tmux(['set-option', '-p', '-t', pane, 'remain-on-exit-format', '']);
+
+  const reviewDir = reviewDirOf(document, new Set(readdirSync(dirname(document))));
+  const lockPath = lockPathOf(document, reviewDir);
+  if (!(await takeLock(lockPath))) throw new Refusal('another loop runs on ' + document);
+  mkdirSync(reviewDir, { recursive: true });
+  traceFile = join(reviewDir, TRACE_FILE);
+  const bytes = existsSync(traceFile) ? readFileSync(traceFile) : Buffer.alloc(0);
+  const wholeLines = bytes.subarray(0, bytes.lastIndexOf(10) + 1);
+  if (wholeLines.length < bytes.length) truncateSync(traceFile, wholeLines.length);
+  events.push(...parseTrace(wholeLines.toString('utf8')));
+
+  const socket = (await tmux(['display-message', '-p', '-t', pane, '#{socket_path}'])).trim();
+  const previous = latestLoop();
+  if (previous && previous.driver.socket !== socket && !loopFinished(events)) {
+    const live = currentLoopEvents().some((e) => e.event === 'session.launched' && processLive(e)) || unsettledLaunches().length > 0;
+    if (live) throw new Refusal("the loop's panes run on tmux server " + previous.driver.socket + '; start it from a pane of that server');
+  }
+  report(['']);
+  process.stdout.write('\x1b[3;1H');
+  await settleLaunches();
+
+  const plan = planFromDisk(request);
+  for (const { agent, session } of plan.ended) {
+    trace('session.exited', { agent, session, byDriver: false });
+    terminate(session);
+  }
+  const plannerSession = 'planner-' + planner.pid + '-' + planner.start;
+  trace('loop.started', {
+    document: plan.document,
+    newLoop: plan.newLoop,
+    continuesAt: plan.continuesAt,
+    reviewers: plan.reviewers.map(({ harness, ...reviewer }) => reviewer),
+    planner: { session: plannerSession, pid: planner.pid, start: planner.start },
+    driver: { pid: process.pid, start: statOf(process.pid).start, pane, token, socket },
+  });
+  for (const { agent, session } of plan.drop) trace('session.dropped', { agent, session });
+  if (plan.roundStarted) trace('round.started', plan.roundStarted);
+  for (const { session } of pendingDrops()) terminate(session);
+  strip.notice = 'continues at round ' + plan.continuesAt + ': ' + plan.reviewers.map((r) => r.name + ' to round ' + r.lastRound + (r.model ? ' ' + r.model : '') + (r.effort ? ' ' + r.effort : '')).join(', ');
+  const baseNotice = strip.notice;
+  const nested = await findNestedRepository(reviewDir);
+
+  const finish = (reason, unanswered) => {
+    trace('loop.stopped', { reason, unanswered });
+    const lines = stopReport(reason, unanswered, document);
+    report(lines);
+    process.stdout.write(lines.join('\n') + '\n');
+  };
+
+  const apply = async (step, loop, files) => {
+    switch (step.kind) {
+      case 'exited':
+        trace('session.exited', { agent: step.agent, session: step.session, byDriver: false });
+        if (step.agent !== 'planner') terminate(step.session);
+        process.stdout.write('\x07');
+        break;
+      case 'complete':
+        trace('turn.completed', { agent: step.agent, round: step.round, files: step.files });
+        break;
+      case 'leave':
+        trace('reviewer.left', { agent: step.agent, round: step.round, reason: step.reason });
+        break;
+      case 'start-round':
+        trace('round.started', { round: step.round, reviewers: step.reviewers });
+        break;
+      case 'launch':
+        await launchReviewer(step, plannerPane);
+        break;
+      case 'type': {
+        const reviewer = loop.reviewers.find((r) => r.name === step.agent);
+        const harness = harnessOf(reviewer.command[0]);
+        const { pid } = sessionsOf(step.agent).findLast((e) => e.session === step.session);
+        await typeDispatch({ agent: step.agent, round: step.round, session: step.session, harness, text: reviewerDispatch(harness, loop.document, step.round, step.agent), pid }, plannerPane);
+        break;
+      }
+      case 'dispatch-planner': {
+        const drops = pendingDrops();
+        if (drops.length > 0) {
+          strip.notice = 'the planner waits for ' + drops.map((d) => d.agent + ' ' + d.session).join(', ') + ' to end';
+          break;
+        }
+        await typeDispatch({ agent: 'planner', round: step.round, session: loop.planner.session, harness: 'claude', text: plannerDispatch(loop.document, step.files), pid: loop.planner.pid }, plannerPane);
+        break;
+      }
+      case 'wait':
+        if (step.why === 'commit') strip.notice = "waiting for the planner's commit of round " + step.round;
+        else if (step.why === 'exited') strip.notice = step.agent + ' exited: waiting for the restart';
+        if (step.present) strip.notice = 'present: ' + step.present.join(', ') + (step.missing?.length ? '; missing: ' + step.missing.join(', ') : '');
+        if (step.agent === 'planner' && step.why === 'exited') strip.notice = 'the planner exited. ' + plannerAnswerFiles(step.round, files);
+        break;
+      case 'blocked':
+        strip.notice = step.why + (step.present.length > 0 ? ' (' + step.present.join(', ') + ')' : '');
+        break;
+      case 'stop':
+        finish(step.reason, step.unanswered);
+        return 'stop';
+      default:
+        throw new Error('unknown step ' + step.kind);
+    }
+    return undefined;
+  };
+
+  const pause = () => finish('paused', unansweredReviews(new Set(readdirSync(reviewDir))));
+
+  for (;;) {
+    if (pauseRequested) return pause();
+    for (const dropped of pendingDrops()) {
+      if (markedPids(dropped.session).length === 0) trace('session.exited', { agent: dropped.agent, session: dropped.session, byDriver: true });
+    }
+    const files = new Set(readdirSync(reviewDir));
+    const ledger = parseLedger(readTextOrNull(join(reviewDir, LEDGER_FILE)) ?? '');
+    const committed = await committedLedger(nested);
+    const loop = latestLoop();
+    const processes = new Map([[loop.planner.session, loop.planner]]);
+    for (const e of events) if (e.event === 'session.launched') processes.set(e.session, { pid: e.pid, start: e.start });
+    for (const e of events) if (e.event === 'loop.started') processes.set(e.planner.session, e.planner);
+    const live = (session) => processes.has(session) && processLive(processes.get(session));
+    strip.notice = baseNotice;
+    for (const step of [...queue.splice(0), ...nextSteps({ loop, ledger, committed, trace: events, files, live })]) {
+      if (pauseRequested) return pause();
+      try {
+        if ((await apply(step, loop, files)) === 'stop') return undefined;
+      } catch (error) {
+        if (!(error instanceof TmuxError)) throw error;
+        strip.error = error.message;
+      }
+    }
+    refreshStates(loop);
+    drawStrip();
+    for (let waited = 0; waited < TICK_MS && !pauseRequested; waited += POLL_MS) await sleep(POLL_MS);
+  }
+}
+
+async function main(argv) {
+  const [command, ...rest] = argv;
+  let status = 0;
+  try {
+    if (command === 'start') await start(rest);
+    else if (command === 'drive') await drive(rest[0]);
+    else throw new Refusal('usage: review-loop.mjs start <document> [flags]');
+  } catch (error) {
+    status = 1;
+    if (command === 'drive') report([error.message]);
+    else process.stderr.write(error.message + '\n');
+  }
+  process.exit(status);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));
