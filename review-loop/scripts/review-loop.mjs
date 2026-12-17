@@ -112,6 +112,10 @@ const REVIEWER_KEYS = {
   rounds: [(value) => Number.isInteger(value) && value >= 1, 'an integer of at least 1'],
 };
 
+const CONFIG_KEYS = ['reviewers', 'severityRule', 'policy'];
+const POLICIES = ['ask', 'recommended'];
+const DEFAULT_POLICY = 'recommended';
+
 export function loadConfig(path, read = readTextOrNull) {
   const text = read(path);
   if (text === null) return {};
@@ -125,8 +129,9 @@ export function loadConfig(path, read = readTextOrNull) {
     throw new Error(path + ' is not valid JSON: ' + error.message);
   }
   if (!isObject(config)) refuse('the file', 'must hold a JSON object');
-  for (const key of Object.keys(config)) if (key !== 'reviewers' && key !== 'severityRule') refuse(key, 'is an unknown key');
+  for (const key of Object.keys(config)) if (!CONFIG_KEYS.includes(key)) refuse(key, 'is an unknown key');
   if (config.severityRule !== undefined && typeof config.severityRule !== 'boolean') refuse('severityRule', 'must be true or false');
+  if (config.policy !== undefined && !POLICIES.includes(config.policy)) refuse('policy', 'must be ' + POLICIES.join(' or '));
   if (config.reviewers !== undefined && !isObject(config.reviewers)) refuse('reviewers', 'must be an object');
   for (const [name, reviewer] of Object.entries(config.reviewers ?? {})) {
     const at = 'reviewers.' + name;
@@ -140,7 +145,7 @@ export function loadConfig(path, read = readTextOrNull) {
   return config;
 }
 
-const KNOWN_FLAGS = ['--reviewers', '--rounds', '--model', '--effort'];
+const KNOWN_FLAGS = ['--reviewers', '--rounds', '--model', '--effort', '--policy'];
 
 const splitPair = (flag, value) => {
   const at = value.indexOf('=');
@@ -171,6 +176,9 @@ export function parseStartArgs(argv) {
     if (value === undefined || value.startsWith('--')) throw new Error(arg + ' needs a value');
     if (arg === '--reviewers') {
       request.reviewers = value.split(',').map((name) => name.trim());
+    } else if (arg === '--policy') {
+      if (!POLICIES.includes(value)) throw new Error('--policy takes ' + POLICIES.join(' or ') + ', not "' + value + '"');
+      request.policy = value;
     } else if (arg === '--rounds') {
       if (/^\d+$/.test(value)) {
         request.rounds.all = parseRounds(value);
@@ -322,6 +330,7 @@ export function planStart({ request, config, trace, ledger, siblings, onPath, pr
     reviewDir,
     newLoop: !continuing,
     severityRule: request.severityRule ?? (continuing ? trace[latestIndex].severityRule : config.severityRule) ?? false,
+    policy: request.policy ?? (continuing ? trace[latestIndex].policy : config.policy) ?? DEFAULT_POLICY,
     continuesAt: joinRound,
     reviewers,
     ...(roundStarted && { roundStarted }),
@@ -362,8 +371,8 @@ export function reviewerDispatch(harness, document, round, name) {
   return 'Use the feedback-give skill on ' + target + '. ' + identity;
 }
 
-export function plannerDispatch(document, files) {
-  return 'Use the feedback-get skill on `' + document + '`. Answer only these reviews: ' + files.join(', ') + '.';
+export function plannerDispatch(document, files, policy) {
+  return 'Use the feedback-get skill on `' + document + '`. Answer only these reviews: ' + files.join(', ') + '. Decision policy: ' + policy + '.';
 }
 
 // Next step
@@ -1270,6 +1279,7 @@ async function drive(json) {
     document: plan.document,
     newLoop: plan.newLoop,
     severityRule: plan.severityRule,
+    policy: plan.policy,
     continuesAt: plan.continuesAt,
     reviewers: plan.reviewers.map(({ harness, ...reviewer }) => reviewer),
     planner: { session: plannerSession, pid: planner.pid, start: planner.start },
@@ -1325,7 +1335,7 @@ async function drive(json) {
           strip.notice = 'the planner waits for ' + drops.map((d) => d.agent + ' ' + d.session).join(', ') + ' to end';
           break;
         }
-        await typeDispatch({ agent: 'planner', round: step.round, session: loop.planner.session, harness: 'claude', text: plannerDispatch(loop.document, step.files), pid: loop.planner.pid }, plannerPane);
+        await typeDispatch({ agent: 'planner', round: step.round, session: loop.planner.session, harness: 'claude', text: plannerDispatch(loop.document, step.files, loop.policy), pid: loop.planner.pid }, plannerPane);
         break;
       }
       case 'command':

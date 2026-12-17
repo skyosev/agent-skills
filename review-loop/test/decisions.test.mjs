@@ -75,6 +75,12 @@ describe('parseLedger', () => {
     assert.deepEqual([lines[2].who, lines[2].kind], ['author', 'feedback addressed']);
   });
 
+  it('reads a decision made without the user as a line of its own kind', () => {
+    const decided = '- 2026-12-16 18:15 · round 1 · author · decided without the user · codex point 2 · round-1-response-codex.md';
+    const lines = parseLedger([clean[0], clean[1], decided, clean[3]].join('\n'));
+    assert.deepEqual(lines[1], { round: 1, who: 'author', kind: 'decided without the user', files: ['round-1-response-codex.md'], line: decided });
+  });
+
   it('reads a hand-edited ledger as the clean one', () => {
     const backFilled = '- 2026-12-16 09:00 · round 1 · grok · reviewed · round-1-grok.md';
     const messy = [
@@ -154,6 +160,12 @@ describe('loadConfig', () => {
     assert.deepEqual(load({ severityRule: true }), { severityRule: true });
     assert.throws(() => load({ severityRule: 'yes' }), /severityRule/);
   });
+
+  it('reads policy as ask or recommended', () => {
+    assert.deepEqual(load({ policy: 'recommended' }), { policy: 'recommended' });
+    assert.deepEqual(load({ policy: 'ask' }), { policy: 'ask' });
+    assert.throws(() => load({ policy: 'auto' }), /policy/);
+  });
 });
 
 describe('parseStartArgs', () => {
@@ -170,6 +182,13 @@ describe('parseStartArgs', () => {
     assert.equal(parseStartArgs([DOC, '--severity-rule']).severityRule, true);
     assert.equal(parseStartArgs(['--no-severity-rule', DOC]).severityRule, false);
     assert.equal('severityRule' in parseStartArgs([DOC]), false);
+  });
+
+  it('reads the policy flag with a value', () => {
+    assert.equal(parseStartArgs([DOC, '--policy', 'ask']).policy, 'ask');
+    assert.equal('policy' in parseStartArgs([DOC]), false);
+    assert.throws(() => parseStartArgs([DOC, '--policy', 'auto']), /--policy/);
+    assert.throws(() => parseStartArgs([DOC, '--policy']), /--policy/);
   });
 
   it('refuses malformed flags', () => {
@@ -324,6 +343,27 @@ describe('planStart', () => {
     it('takes the config again for a new loop', () => {
       const finished = tr(loopOf({ severityRule: false }), { event: 'loop.stopped', reason: 'no reviewer left', unanswered: [] });
       assert.equal(plan({ trace: finished, config: { severityRule: true } }), true);
+    });
+  });
+
+  describe('the decision policy', () => {
+    const continuing = (policy) => tr(loopOf({ policy }), stopped('paused'));
+    const plan = (o) => planStart(startOf(o)).policy;
+
+    it('is recommended with no config and no flag', () => {
+      assert.equal(plan({}), 'recommended');
+    });
+
+    it('takes the config, and the flag over the config', () => {
+      assert.equal(plan({ config: { policy: 'ask' } }), 'ask');
+      assert.equal(plan({ config: { policy: 'recommended' }, request: { policy: 'ask' } }), 'ask');
+      assert.equal(plan({ config: { policy: 'ask' }, request: { policy: 'recommended' } }), 'recommended');
+    });
+
+    it('keeps the value of the loop on a restart, and lets a flag replace it', () => {
+      assert.equal(plan({ trace: continuing('ask'), config: {} }), 'ask');
+      assert.equal(plan({ trace: continuing('recommended'), config: { policy: 'ask' } }), 'recommended');
+      assert.equal(plan({ trace: continuing('ask'), request: { policy: 'recommended' } }), 'recommended');
     });
   });
 
@@ -516,9 +556,16 @@ describe('dispatch sentences', () => {
       '/feedback-give ' + BT + DOC + BT + ' Round 2. Your reviewer name is ' + BT + 'gemini' + BT + '.');
   });
 
-  it('lists the review files for the planner', () => {
-    assert.equal(plannerDispatch(DOC, ['round-2-codex.md', 'round-2-gemini.md']),
-      'Use the feedback-get skill on ' + BT + DOC + BT + '. Answer only these reviews: round-2-codex.md, round-2-gemini.md.');
+  describe('decision policy', () => {
+    it('adds the policy clause for recommended', () => {
+      assert.equal(plannerDispatch(DOC, ['round-2-codex.md'], 'recommended'),
+        'Use the feedback-get skill on ' + BT + DOC + BT + '. Answer only these reviews: round-2-codex.md. Decision policy: recommended.');
+    });
+
+    it('names the ask policy', () => {
+      assert.equal(plannerDispatch(DOC, ['round-2-codex.md', 'round-2-gemini.md'], 'ask'),
+        'Use the feedback-get skill on ' + BT + DOC + BT + '. Answer only these reviews: round-2-codex.md, round-2-gemini.md. Decision policy: ask.');
+    });
   });
 });
 

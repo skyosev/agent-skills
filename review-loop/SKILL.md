@@ -26,7 +26,7 @@ on PATH.
 Turn `$ARGUMENTS` into flags and run this once, from the conversation's working directory:
 
 ```sh
-node "$S/scripts/review-loop.mjs" start '<document>' [--reviewers a,b] [--rounds N | --rounds name=N]... [--model name=M]... [--effort name=E]... [--severity-rule | --no-severity-rule]
+node "$S/scripts/review-loop.mjs" start '<document>' [--reviewers a,b] [--rounds N | --rounds name=N]... [--model name=M]... [--effort name=E]... [--severity-rule | --no-severity-rule] [--policy ask|recommended]
 ```
 
 Pass the document as one quoted argument, relative to the working directory. Report the line the command prints, and end
@@ -39,6 +39,7 @@ the turn. Do not wait and do not poll: the driver sends you your turns.
 | `/review-loop brainstorm.md, grok` | `start brainstorm.md --reviewers grok` |
 | `codex on gpt-6.2-sol at low, 2 rounds each` | `--model codex=gpt-6.2-sol --effort codex=low --rounds 2` |
 | `/review-loop brainstorm.md, let a reviewer go when only low points are left` | `start brainstorm.md --severity-rule` |
+| `/review-loop brainstorm.md, ask me about every borderline point` | `start brainstorm.md --policy ask` |
 
 ## Config
 
@@ -50,7 +51,8 @@ the turn. Do not wait and do not poll: the driver sends you your turns.
     "codex":  { "model": "gpt-6.2-sol", "effort": "high", "rounds": 2 },
     "gemini": { "command": ["agy", "-i", "{prompt}"], "effort": "high", "rounds": 1 }
   },
-  "severityRule": false
+  "severityRule": false,
+  "policy": "recommended"
 }
 ```
 
@@ -70,6 +72,20 @@ in which its review says `low` or `none`. The planner still answers that review.
 A review with no readable line, such as one from an older `feedback-give` or one written by hand, keeps its reviewer in the
 loop: an unknown level is never read as low. When the loop ends, its report names the reviewers whose last review still
 has open points above low.
+
+## Decision policy
+
+`feedback-get` hands some points to the user: a borderline call, a point with more than one valid decision, and a point
+the planner would reject a second time. With the policy `recommended` (the default, or `"policy": "recommended"` in the
+config), the planner takes its own recommended option for each of them and goes on. It logs each such decision in the
+ledger as `decided without the user`, and its response marks the point **Decided without the user**. The planner still
+asks you about a point that reverses a settled decision and about an action no agent can take, such as a login, a
+secret, or a paid or outside service. The driver does not see the question: it shows in the planner's pane, and the
+quiet warning marks the planner while it waits for you.
+
+With `--policy ask` (or `"policy": "ask"`), the planner asks about every such point. A restart keeps the policy of its
+loop unless it gives a flag. Each planner dispatch states the policy in force, as `Decision policy: recommended.` or
+`Decision policy: ask.`.
 
 ## For the user
 

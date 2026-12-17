@@ -308,6 +308,22 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
     });
   });
 
+  describe('the decision policy', { concurrency: 6 }, () => {
+    const plannerPrompts = (p) => p.log().filter((e) => e.session === 'planner' && e.text?.startsWith('Use the feedback-get')).map((e) => e.text);
+
+    for (const [flags, policy] of [['', 'recommended'], ['--policy ask', 'ask']]) {
+      it('passes ' + policy + ' to the planner' + (flags ? ' with ' + flags : ' by default'), async (t) => {
+        const { p, s } = await setup(t);
+        s.startLoop('--reviewers codex --rounds 1 ' + flags);
+        await s.untilFinished();
+        const prompts = plannerPrompts(p);
+        assert.equal(prompts.length, 1);
+        assert.ok(prompts[0].endsWith(' Decision policy: ' + policy + '.'), prompts[0]);
+        assert.equal(p.started(p.trace()).at(-1).policy, policy);
+      });
+    }
+  });
+
   describe('never dispatches twice across a pause and a restart', { concurrency: 6 }, () => {
     const MOMENTS = [
       ['loop.started', { until: (ev) => countOf(ev, 'loop.started') > 0 }],
