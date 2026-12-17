@@ -1,0 +1,10 @@
+[1m[34m> Reply with the word ok and nothing else. This sentence is as long as a dispatch for[0m
+[1m[34m  docs/process/2026-12-17-probe loop/brainstorm.md. Tag T5-agy.[0m
+
+  ok
+
+[90m───────────────────────────────────────────────────────────────────────────────────────────
+[94m>[39m first draft line
+  second draft line
+[90m───────────────────────────────────────────────────────────────────────────────────────────
+[39m                                                  [33mauto[2m[39m · Gemini 4 Neon (Extra High) · xhigh
