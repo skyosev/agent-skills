@@ -655,7 +655,7 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
     s.startLoop('--reviewers gemini');
     const events = await p.untilTrace((ev) => countOf(ev, 'session.dropped') === 1);
     const session = events.find((e) => e.event === 'session.dropped').session;
-    await sleep(8000);
+    await waitFor(() => marked(session).length === 0, { ms: 20000, what: 'the dropped reviewer and its child to end' });
     assert.ok(!p.reviewFiles().includes('round-1-codex.md'));
     assert.deepEqual(marked(session), []);
   });

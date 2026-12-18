@@ -8,6 +8,7 @@ import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { PassThrough } from 'node:stream';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const DEFAULT_COMMANDS = {
@@ -59,11 +60,12 @@ export function parseLedger(text) {
   return lines;
 }
 
+const lastNonBlankLine = (text) => text.split('\n').map((line) => line.trimEnd()).findLast((line) => line !== '') ?? '';
+
 // Only the last nonblank line counts: a scan of the whole text would read a quoted line in the body, or an earlier line above an
 // invalid closing line, as the level of the review.
 export function openSeverity(text) {
-  const last = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).at(-1) ?? '';
-  return last.match(/^Open severity: (critical|high|medium|low|none)$/)?.[1] ?? null;
+  return lastNonBlankLine(text).trim().match(/^Open severity: (critical|high|medium|low|none)$/)?.[1] ?? null;
 }
 
 const parseObject = (line) => {
@@ -239,11 +241,20 @@ function roundOf(ledger, trace) {
 
 const loopFinished = (trace) => {
   const startedAt = trace.findLastIndex((e) => e.event === 'loop.started');
-  const stopped = trace.findLast((e) => e.event === 'loop.stopped');
+  const stopped = lastOf(trace, 'loop.stopped');
   return startedAt >= 0 && stopped !== undefined && trace.lastIndexOf(stopped) > startedAt && stopped.reason === 'no reviewer left';
 };
 
 const lastNewLoopIndex = (trace) => Math.max(0, trace.findLastIndex((e) => e.event === 'loop.started' && e.newLoop));
+
+// The trace since the latest new loop, and the round that loop began at.
+const loopTraceOf = (loop, trace) => {
+  const loopTrace = trace.slice(lastNewLoopIndex(trace));
+  return { loopTrace, firstRoundOfLoop: (loopTrace[0]?.event === 'loop.started' ? loopTrace[0] : loop).continuesAt };
+};
+
+const leftSinceLatestLoop = (trace) =>
+  new Set(trace.slice(trace.findLastIndex((e) => e.event === 'loop.started') + 1).filter((e) => e.event === 'reviewer.left').map((e) => e.agent));
 
 export function planStart({ request, config, trace, ledger, siblings, onPath, processLive }) {
   const reviewDir = reviewDirOf(request.document, siblings);
@@ -399,8 +410,7 @@ const SEVERITIES_ABOVE_LOW = ['critical', 'high', 'medium'];
 
 // The reviewers that took part in the loop and whose last review in it has open points above low.
 export function openPointsOf({ loop, ledger, trace, severity }) {
-  const loopTrace = trace.slice(lastNewLoopIndex(trace));
-  const firstRoundOfLoop = (loopTrace[0]?.event === 'loop.started' ? loopTrace[0] : loop).continuesAt;
+  const { loopTrace, firstRoundOfLoop } = loopTraceOf(loop, trace);
   const names = new Set(loopTrace.filter((e) => e.event === 'loop.started').flatMap((e) => e.reviewers.map((r) => r.name)));
   return [...names].filter((name) => {
     const rounds = ledger.filter((l) => l.kind === 'reviewed' && l.who === name && l.round >= firstRoundOfLoop).map((l) => l.round);
@@ -410,10 +420,9 @@ export function openPointsOf({ loop, ledger, trace, severity }) {
 
 export function nextSteps({ loop, ledger, committed, trace, files, live, severity }) {
   const latestIndex = trace.findLastIndex((e) => e.event === 'loop.started');
-  const loopTrace = trace.slice(lastNewLoopIndex(trace));
-  const firstRoundOfLoop = (loopTrace[0]?.event === 'loop.started' ? loopTrace[0] : loop).continuesAt;
-  const leftSince = new Set(trace.slice(latestIndex + 1).filter((e) => e.event === 'reviewer.left').map((e) => e.agent));
-  const active = loop.reviewers.filter((r) => !leftSince.has(r.name));
+  const { loopTrace, firstRoundOfLoop } = loopTraceOf(loop, trace);
+  const left = leftSinceLatestLoop(trace);
+  const active = loop.reviewers.filter((r) => !left.has(r.name));
   const { round, started } = roundOf(ledger, trace);
   const roundLines = ledger.filter((l) => l.round === round);
 
@@ -438,13 +447,13 @@ export function nextSteps({ loop, ledger, committed, trace, files, live, severit
 
   const done = new Set(trace.filter((e) => e.event === 'turn.completed').map((e) => e.agent + '|' + e.round));
   const addressedLine = (lines) => lines.some((l) => l.kind === 'feedback addressed' && l.who === 'author');
+  const addressedLineCommitted = (lineRound) => committed === null || addressedLine(committed.filter((c) => c.round === lineRound));
   const completeSteps = [];
   for (const line of ledger) {
     const isPlanner = line.kind === 'feedback addressed' && line.who === 'author';
     if (line.round < firstRoundOfLoop || (line.kind !== 'reviewed' && !isPlanner)) continue;
     const agent = isPlanner ? 'planner' : line.who;
-    const committedLine = committed === null || addressedLine(committed.filter((c) => c.round === line.round));
-    if (done.has(agent + '|' + line.round) || (isPlanner && !committedLine)) continue;
+    if (done.has(agent + '|' + line.round) || (isPlanner && !addressedLineCommitted(line.round))) continue;
     done.add(agent + '|' + line.round);
     completeSteps.push({ kind: 'complete', agent, round: line.round, files: line.files });
   }
@@ -492,7 +501,7 @@ export function nextSteps({ loop, ledger, committed, trace, files, live, severit
     const planner = loop.planner;
     if (!live(planner.session)) {
       if (exitIndex(planner.session) < 0) exitedSteps.push({ kind: 'exited', agent: 'planner', session: planner.session });
-      return { kind: 'wait', agent: 'planner', round, why: 'exited' };
+      return { kind: 'wait', agent: 'planner', round, why: 'exited', present, missing };
     }
     if (openDispatch('planner')) {
       return { kind: 'wait', agent: 'planner', round, why: 'turn', ...(present.length > 0 && { present, missing }) };
@@ -506,7 +515,7 @@ export function nextSteps({ loop, ledger, committed, trace, files, live, severit
 
   const roundSteps = () => {
     const addressed = addressedLine(roundLines);
-    if (addressed && committed !== null && !addressedLine(committed.filter((c) => c.round === round))) {
+    if (addressed && !addressedLineCommitted(round)) {
       return [{ kind: 'wait', agent: 'planner', round, why: 'commit' }];
     }
     if (round === 0 || addressed) return startNextRound();
@@ -584,6 +593,11 @@ const RULE = /─{20,}/;
 const INPUT_GLYPH = { claude: /^❯ ?/, grok: /^ │ ❯ ?/, agy: /^> ?/ };
 const FIRST_LINE_GLYPH = /^\s*[❯›>] ?/;
 
+const boxIsEmpty = (body, harness, firstLineGlyph) => body.map((l, n) => {
+  const t = withoutBorderCells(stripAnsi(textOutsideHint(l, harness)), harness);
+  return n === 0 ? t.replace(firstLineGlyph, '') : t;
+}).join('\n').trim() === '';
+
 // Claude Code, Grok Build and agy put a rule line above the input line.
 function ruleAnchoredBox(harness, ansi) {
   const lines = ansi.split('\n');
@@ -596,11 +610,7 @@ function ruleAnchoredBox(harness, ansi) {
     for (; j < lines.length && !RULE.test(stripAnsi(lines[j])); j++) body.push(lines[j]);
     const closed = j < lines.length && body.every((l) => withoutBorderCells(stripAnsi(l), harness).trim() !== '');
     if (!closed) return NO_BOX;
-    const text = body.map((l, n) => {
-      const t = withoutBorderCells(stripAnsi(textOutsideHint(l, harness)), harness);
-      return n === 0 ? t.replace(FIRST_LINE_GLYPH, '') : t;
-    }).join('\n');
-    return { found: true, empty: text.trim() === '' };
+    return { found: true, empty: boxIsEmpty(body, harness, FIRST_LINE_GLYPH) };
   }
   return NO_BOX;
 }
@@ -615,11 +625,7 @@ function codexBox(ansi) {
     for (let j = i + 1; j < lines.length && stripAnsi(lines[j]).trim() !== '' && !RULE.test(stripAnsi(lines[j])) && !/ · /.test(stripAnsi(lines[j])); j++) {
       body.push(lines[j]);
     }
-    const text = body.map((l, n) => {
-      const t = stripAnsi(textOutsideHint(l, 'codex'));
-      return n === 0 ? t.replace(/^› ?/, '') : t;
-    }).join('\n');
-    return { found: true, empty: text.trim() === '' };
+    return { found: true, empty: boxIsEmpty(body, 'codex', /^› ?/) };
   }
   return NO_BOX;
 }
@@ -660,6 +666,7 @@ class TmuxError extends Error {}
 
 const TRACE_FILE = 'trace.jsonl';
 const LEDGER_FILE = 'ledger.md';
+const readLedger = (dir) => parseLedger(readTextOrNull(join(dir, LEDGER_FILE)) ?? '');
 const SESSION_VARIABLE = 'REVIEW_LOOP_SESSION';
 const TICK_MS = 1000;
 const POLL_MS = 100;
@@ -671,12 +678,10 @@ const FORK_DIR_OPTION = '@review-loop-dir';
 const QUIET_STYLE = 'bg=colour52';
 const COMMAND_NOTICE_MS = 10000;
 
-const sleep = (ms) => new Promise((resolveSleep) => setTimeout(resolveSleep, ms));
 const sha1 = (text) => createHash('sha1').update(text).digest('hex');
 const shellQuote = (text) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(text) ? text : "'" + text.replaceAll("'", "'\\''") + "'");
 const configPath = () => join(homedir(), '.config', 'review-loop', 'config.json');
 const environmentWithoutToolEnv = () => Object.fromEntries(Object.entries(process.env).filter(([name]) => !TOOL_ENV.includes(name)));
-const lastNonBlankLine = (text) => text.split('\n').map((line) => line.trimEnd()).findLast((line) => line !== '') ?? '';
 
 // Every child process of the driver runs in a process group of its own, so neither the terminal's Ctrl-C nor the
 // hangup of a closed pane reaches a call in flight.
@@ -737,6 +742,7 @@ const allPids = () => readdirSync('/proc').filter((name) => /^\d+$/.test(name)).
 const environOf = (pid) => (readProc(pid, 'environ') ?? '').split('\0');
 const cmdlineOf = (pid) => (readProc(pid, 'cmdline') ?? '').split('\0').slice(0, -1);
 const markOf = (session) => SESSION_VARIABLE + '=' + session;
+const sessionMarks = () => new Set(allPids().flatMap(environOf).filter((entry) => entry.startsWith(SESSION_VARIABLE + '=')));
 const markedPids = (session) => allPids().filter((pid) => environOf(pid).includes(markOf(session)));
 // ponytail: SIGTERM only; add SIGKILL when a harness ignores it
 const terminate = (session) => {
@@ -785,7 +791,7 @@ function planFromDisk(request) {
     request,
     config: loadConfig(configPath()),
     trace: parseTrace(readTextOrNull(join(dir, TRACE_FILE)) ?? ''),
-    ledger: parseLedger(readTextOrNull(join(dir, LEDGER_FILE)) ?? ''),
+    ledger: readLedger(dir),
     siblings,
     onPath,
     processLive,
@@ -927,16 +933,25 @@ export async function typeInto(pane, text) {
   await tmux(['paste-buffer', '-p', '-d', '-b', buffer, '-t', pane, ';', 'send-keys', '-t', pane, 'Enter']);
 }
 
-const latestLoop = () => events.findLast((e) => e.event === 'loop.started');
+const latestLoop = () => lastOf(events, 'loop.started');
 const currentLoopEvents = () => events.slice(lastNewLoopIndex(events));
 const sessionsOf = (agent) => events.filter((e) => e.event === 'session.launched' && e.agent === agent);
+
+const listPanes = async () => (await tmux(['list-panes', '-a', '-F', '#{pane_id} #{pane_pid}'])).trim().split('\n').map((line) => {
+  const [id, pid] = line.split(' ');
+  return { id, pid: Number(pid) };
+});
 
 async function paneOf(agent, plannerPane) {
   if (agent === 'planner') return plannerPane;
   const pid = sessionsOf(agent).at(-1)?.pid;
-  const listing = await tmux(['list-panes', '-a', '-F', '#{pane_id} #{pane_pid}']);
-  return listing.trim().split('\n').map((line) => line.split(' ')).find((row) => Number(row[1]) === pid)?.[0] ?? null;
+  return (await listPanes()).find((pane) => pane.pid === pid)?.id ?? null;
 }
+
+const traceLaunched = ({ agent, session, command, pid }, reviewer) => trace('session.launched', {
+  agent, session, command, ...(reviewer?.model && { model: reviewer.model }), ...(reviewer?.effort && { effort: reviewer.effort }),
+  pid, start: statOf(pid)?.start ?? null,
+});
 
 // Launches the trace names only by their dispatch: a launch that a killed driver left open.
 const unsettledLaunches = () => {
@@ -945,15 +960,9 @@ const unsettledLaunches = () => {
 };
 
 async function adoptPane({ agent, session }) {
-  const listing = await tmux(['list-panes', '-a', '-F', '#{pane_id} #{pane_pid}']);
-  for (const row of listing.trim().split('\n').map((line) => line.split(' '))) {
-    const pid = Number(row[1]);
+  for (const { pid } of await listPanes()) {
     if (!environOf(pid).includes(markOf(session))) continue;
-    const reviewer = latestLoop()?.reviewers.find((r) => r.name === agent);
-    trace('session.launched', {
-      agent, session, command: cmdlineOf(pid), ...(reviewer?.model && { model: reviewer.model }), ...(reviewer?.effort && { effort: reviewer.effort }),
-      pid, start: statOf(pid)?.start ?? null,
-    });
+    traceLaunched({ agent, session, command: cmdlineOf(pid), pid }, latestLoop()?.reviewers.find((r) => r.name === agent));
     return true;
   }
   return false;
@@ -1017,10 +1026,10 @@ async function placeReviewer(agent, plannerPane) {
 async function launchReviewer(step, plannerPane) {
   const loop = latestLoop();
   const reviewer = loop.reviewers.find((r) => r.name === step.agent);
-  const harness = harnessOf(reviewer.command[0]);
+  const { harness } = reviewer;
   const session = step.agent + '-' + randomUUID().slice(0, 8);
   const text = reviewerDispatch(harness, loop.document, step.round, step.agent);
-  const { argv, env } = launchCommand({ ...reviewer, harness }, text, session);
+  const { argv, env } = launchCommand(reviewer, text, session);
   trace('dispatch', { agent: step.agent, round: step.round, session, harness, text });
   let pane;
   let pid;
@@ -1047,10 +1056,7 @@ async function launchReviewer(step, plannerPane) {
   } catch {
     strip.notice = step.agent + ' exited at once';
   }
-  trace('session.launched', {
-    agent: step.agent, session, command: argv, ...(reviewer.model && { model: reviewer.model }), ...(reviewer.effort && { effort: reviewer.effort }),
-    pid, start: statOf(pid)?.start ?? null,
-  });
+  traceLaunched({ agent: step.agent, session, command: argv, pid }, reviewer);
 }
 
 // Types a dispatch into the agent's pane when its input box is empty; otherwise marks the agent on the strip.
@@ -1103,7 +1109,7 @@ async function watchAgent(agent, loop, plannerPane) {
   const pane = await paneOf(agent, plannerPane);
   if (quietWatch.get(agent)?.pane !== pane) await endQuiet(agent);
   if (pane === null) return;
-  const harness = agent === 'planner' ? 'claude' : harnessOf(loop.reviewers.find((r) => r.name === agent).command[0]);
+  const harness = agent === 'planner' ? 'claude' : loop.reviewers.find((r) => r.name === agent).harness;
   const screen = await tmux(['capture-pane', '-p', '-e', '-t', pane]);
   const now = Date.now();
   const record = quietWatch.get(agent) ?? { pane, screen, changedAt: now, noBoxSince: null, savedStyle: undefined };
@@ -1129,14 +1135,14 @@ async function watchAgent(agent, loop, plannerPane) {
 // Watches each agent whose open turn the driver waits for: a quiet one gets one trace line, a bell, a mark and a tint.
 async function watchQuiet(watched, loop, plannerPane) {
   for (const agent of [...quietWatch.keys()].filter((name) => !watched.has(name))) await endQuiet(agent);
-  for (const agent of watched) {
+  await Promise.all([...watched].map(async (agent) => {
     try {
       await watchAgent(agent, loop, plannerPane);
     } catch (error) {
       if (!(error instanceof TmuxError)) throw error;
       // The pane went away between the listing and the capture: the next tick sees the session's end.
     }
-  }
+  }));
 }
 
 // A command typed in the driver's pane: `<agent> <text>`, `<agent> Escape` or `again <agent>`. It skips the input box check,
@@ -1172,8 +1178,6 @@ async function runCommand(line, loop, plannerPane) {
 
 const minutesSeconds = (seconds) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 
-const stateOf = (agent, left) => describeState(agent, left) + (windows.has(agent) ? ' [window ' + windows.get(agent) + ']' : '');
-
 const describeState = (agent, left) => {
   if (left.has(agent)) return 'left';
   const note = strip.notes.get(agent);
@@ -1191,17 +1195,21 @@ const describeState = (agent, left) => {
 };
 
 function refreshStates(loop) {
-  const left = new Set(events.slice(events.lastIndexOf(loop) + 1).filter((e) => e.event === 'reviewer.left').map((e) => e.agent));
+  const left = leftSinceLatestLoop(events);
   strip.states.clear();
-  for (const agent of [...loop.reviewers.map((r) => r.name), 'planner']) strip.states.set(agent, stateOf(agent, left));
+  for (const agent of [...loop.reviewers.map((r) => r.name), 'planner']) {
+    strip.states.set(agent, describeState(agent, left) + (windows.has(agent) ? ' [window ' + windows.get(agent) + ']' : ''));
+  }
 }
 
-// The planner's answer to a round: the response files that exist and those that its reviewers are still owed.
-function plannerAnswerFiles(round, files) {
-  const reviewers = events.findLast((e) => e.event === 'round.started' && e.round === round)?.reviewers ?? [];
-  const present = [...files].filter((file) => file.startsWith('round-' + round + '-response-')).sort();
-  const missing = reviewers.map((name) => responseFileOf(round, name)).filter((file) => !files.has(file));
-  return 'present: ' + (present.join(', ') || 'none') + '; missing: ' + (missing.join(', ') || 'none');
+const answerFilesNotice = (present, missing = []) => 'present: ' + (present.join(', ') || 'none') + (missing.length > 0 ? '; missing: ' + missing.join(', ') : '');
+
+function waitNotice({ agent, round, why, present, missing }) {
+  if (why === 'commit') return "waiting for the planner's commit of round " + round;
+  if (why === 'exited' && agent === 'planner') return 'the planner exited. ' + answerFilesNotice(present, missing);
+  if (why === 'exited') return agent + ' exited: waiting for the restart';
+  if (present) return answerFilesNotice(present, missing);
+  return null;
 }
 
 const stopReport = (reason, unanswered, openPoints, document) => [
@@ -1279,7 +1287,7 @@ async function drive(json) {
     severityRule: plan.severityRule,
     policy: plan.policy,
     continuesAt: plan.continuesAt,
-    reviewers: plan.reviewers.map(({ harness, ...reviewer }) => reviewer),
+    reviewers: plan.reviewers,
     planner: { session: plannerSession, pid: planner.pid, start: planner.start },
     driver: { pid: process.pid, start: statOf(process.pid).start, pane, token, socket },
   });
@@ -1300,7 +1308,7 @@ async function drive(json) {
 
   // The agents whose open turn the tick waits for: the quiet watch looks at these.
   const watched = new Set();
-  const apply = async (step, loop, files) => {
+  const apply = async (step, loop, runningDrops) => {
     switch (step.kind) {
       case 'exited':
         trace('session.exited', { agent: step.agent, session: step.session, byDriver: false });
@@ -1320,16 +1328,14 @@ async function drive(json) {
         await launchReviewer(step, plannerPane);
         break;
       case 'type': {
-        const reviewer = loop.reviewers.find((r) => r.name === step.agent);
-        const harness = harnessOf(reviewer.command[0]);
+        const { harness } = loop.reviewers.find((r) => r.name === step.agent);
         const { pid } = sessionsOf(step.agent).findLast((e) => e.session === step.session);
         await typeDispatch({ agent: step.agent, round: step.round, session: step.session, harness, text: reviewerDispatch(harness, loop.document, step.round, step.agent), pid }, plannerPane);
         break;
       }
       case 'dispatch-planner': {
-        const drops = pendingDrops();
-        if (drops.length > 0) {
-          strip.notice = 'the planner waits for ' + drops.map((d) => d.agent + ' ' + d.session).join(', ') + ' to end';
+        if (runningDrops.length > 0) {
+          strip.notice = 'the planner waits for ' + runningDrops.map((d) => d.agent + ' ' + d.session).join(', ') + ' to end';
           break;
         }
         await typeDispatch({ agent: 'planner', round: step.round, session: loop.planner.session, harness: 'claude', text: plannerDispatch(loop.document, step.files, loop.policy), pid: loop.planner.pid }, plannerPane);
@@ -1345,10 +1351,7 @@ async function drive(json) {
         break;
       case 'wait':
         if (step.why === 'turn' || step.why === 'commit') watched.add(step.agent);
-        if (step.why === 'commit') strip.notice = "waiting for the planner's commit of round " + step.round;
-        else if (step.why === 'exited') strip.notice = step.agent + ' exited: waiting for the restart';
-        if (step.present) strip.notice = 'present: ' + step.present.join(', ') + (step.missing?.length ? '; missing: ' + step.missing.join(', ') : '');
-        if (step.agent === 'planner' && step.why === 'exited') strip.notice = 'the planner exited. ' + plannerAnswerFiles(step.round, files);
+        strip.notice = waitNotice(step) ?? strip.notice;
         break;
       case 'blocked':
         strip.notice = step.why + (step.present.length > 0 ? ' (' + step.present.join(', ') + ')' : '');
@@ -1368,21 +1371,25 @@ async function drive(json) {
   };
 
   const pause = () => {
-    const ledger = parseLedger(readTextOrNull(join(reviewDir, LEDGER_FILE)) ?? '');
+    const ledger = readLedger(reviewDir);
     const openPoints = openPointsOf({ loop: latestLoop(), ledger, trace: events, severity: severityIn(ledger) });
     return finish('paused', unansweredReviews(new Set(readdirSync(reviewDir))), openPoints);
   };
 
   for (;;) {
     if (pauseRequested) return pause();
-    for (const dropped of pendingDrops()) {
-      if (markedPids(dropped.session).length === 0) trace('session.exited', { agent: dropped.agent, session: dropped.session, byDriver: true });
+    const unexitedDrops = pendingDrops();
+    const marks = unexitedDrops.length > 0 ? sessionMarks() : new Set();
+    const runningDrops = [];
+    for (const dropped of unexitedDrops) {
+      if (marks.has(markOf(dropped.session))) runningDrops.push(dropped);
+      else trace('session.exited', { agent: dropped.agent, session: dropped.session, byDriver: true });
     }
     const files = new Set(readdirSync(reviewDir));
-    const ledger = parseLedger(readTextOrNull(join(reviewDir, LEDGER_FILE)) ?? '');
+    const ledger = readLedger(reviewDir);
     const committed = await committedLedger(nested);
     const loop = latestLoop();
-    const processes = new Map([[loop.planner.session, loop.planner]]);
+    const processes = new Map();
     for (const e of events) if (e.event === 'session.launched') processes.set(e.session, { pid: e.pid, start: e.start });
     for (const e of events) if (e.event === 'loop.started') processes.set(e.planner.session, e.planner);
     const live = (session) => processes.has(session) && processLive(processes.get(session));
@@ -1392,7 +1399,7 @@ async function drive(json) {
     for (const step of [...queue.splice(0), ...nextSteps({ loop, ledger, committed, trace: events, files, live, severity })]) {
       if (pauseRequested) return pause();
       try {
-        if ((await apply(step, loop, files)) === 'stop') return undefined;
+        if ((await apply(step, loop, runningDrops)) === 'stop') return undefined;
       } catch (error) {
         if (!(error instanceof TmuxError)) throw error;
         strip.notes.set(step.agent ?? 'planner', 'tmux error: ' + error.message);

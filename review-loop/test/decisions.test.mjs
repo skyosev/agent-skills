@@ -737,13 +737,13 @@ describe('nextSteps', () => {
 
     it('waits for an exited planner', () => {
       for (const files of [new Set(), new Set(['round-1-response-codex.md'])]) {
+        const present = [...files];
+        const missing = ['round-1-response-codex.md', 'round-1-response-gemini.md'].filter((file) => !files.has(file));
+        const waiting = { kind: 'wait', agent: 'planner', round: 1, why: 'exited', present, missing };
         const steps = nextSteps(planner({ live: () => false, files }));
-        assert.deepEqual(steps, [
-          { kind: 'exited', agent: 'planner', session: PLANNER },
-          { kind: 'wait', agent: 'planner', round: 1, why: 'exited' },
-        ]);
+        assert.deepEqual(steps, [{ kind: 'exited', agent: 'planner', session: PLANNER }, waiting]);
         const again = nextSteps(planner({ live: () => false, files, trace: [...base, exitedEv('planner', PLANNER)] }));
-        assert.deepEqual(again, [{ kind: 'wait', agent: 'planner', round: 1, why: 'exited' }]);
+        assert.deepEqual(again, [waiting]);
       }
     });
   });
