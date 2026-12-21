@@ -4,14 +4,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   parseLedger, parseTrace, openSeverity, loadConfig, parseStartArgs, harnessOf, reviewDirOf, planStart, launchCommand,
-  TOOL_ENV, withoutToolEnv, reviewerDispatch, plannerDispatch, nextSteps, inputBox, procStat, isQuiet,
+  TOOL_ENV, withoutToolEnv, reviewerDispatch, authorDispatch, nextSteps, inputBox, procStat, isQuiet,
 } from '../scripts/review-loop.mjs';
 
 const DOC = 'docs/process/2026-12-17-probe loop/brainstorm.md';
 const T = '2026-12-17T10:00:00Z';
 const C1 = 'codex-1a2b3c4d';
 const G1 = 'gemini-5e6f7a8b';
-const PLANNER = 'planner-7-70';
+const AUTHOR = 'author-7-70';
 const BT = '\u0060';
 
 const traceOf = (...events) => events.map((e) => JSON.stringify({ t: T, ...e })).join('\n') + '\n';
@@ -28,7 +28,7 @@ const reviewer = (name, extra = {}) => ({
 const loopOf = (extra = {}) => ({
   event: 'loop.started', t: T, document: DOC, newLoop: true, continuesAt: 1,
   reviewers: [reviewer('codex'), reviewer('gemini')],
-  planner: { session: PLANNER, pid: 7, start: '70' },
+  author: { session: AUTHOR, pid: 7, start: '70' },
   driver: { pid: 8, start: '80', pane: '%1', token: 'abcd', socket: '/tmp/tmux-1/default' }, ...extra,
 });
 const launched = (agent, session) => ({ event: 'session.launched', agent, session, command: [agent], pid: 100, start: '1' });
@@ -309,7 +309,7 @@ describe('planStart', () => {
     refused({ document: 'docs/notes.md' }, 'notes.md');
     refused({ reviewers: ['claude 2'] }, 'claude 2');
     refused({ reviewers: ['a/b'] }, 'a/b');
-    refused({ reviewers: ['planner'] }, 'planner');
+    refused({ reviewers: ['author'] }, 'author');
     refused({ reviewers: ['again'] }, 'again');
     refused({ reviewers: ['response-codex'] }, 'response-codex');
     refused({ reviewers: ['codex', 'codex'] }, 'codex');
@@ -393,8 +393,8 @@ describe('planStart', () => {
       const trace = base(roundStarted(3, ['codex', 'gemini']), ...paused);
       const request = { rounds: { byName: { codex: 2 } } };
       assert.equal(planStart(startOf({ trace, request })).reviewers[0].lastRound, 4);
-      const afterPlanner = base(roundStarted(3, ['codex', 'gemini']), dispatched('planner', 3, PLANNER), ...paused);
-      assert.equal(planStart(startOf({ trace: afterPlanner, request })).reviewers[0].lastRound, 5);
+      const afterAuthor = base(roundStarted(3, ['codex', 'gemini']), dispatched('author', 3, AUTHOR), ...paused);
+      assert.equal(planStart(startOf({ trace: afterAuthor, request })).reviewers[0].lastRound, 5);
     });
 
     it('brings a reviewer that left back for its new rounds', () => {
@@ -405,7 +405,7 @@ describe('planStart', () => {
       assert.deepEqual([codex.firstRound, codex.lastRound], [3, 4]);
     });
 
-    it("drops a reviewer a restart leaves out before the planner's dispatch", () => {
+    it("drops a reviewer a restart leaves out before the author's dispatch", () => {
       const trace = base(roundStarted(2, ['codex', 'gemini']), launched('codex', C1), launched('gemini', G1), ...paused);
       const plan = planStart(startOf({ trace, request: { reviewers: ['codex'] }, processLive: () => true }));
       assert.deepEqual(plan.roundStarted, { round: 2, reviewers: ['codex'] });
@@ -413,8 +413,8 @@ describe('planStart', () => {
       assert.deepEqual(plan.ended, []);
     });
 
-    it("adds a reviewer at the next round after the planner's dispatch", () => {
-      const trace = base(roundStarted(2, ['codex', 'gemini']), launched('gemini', G1), dispatched('planner', 2, PLANNER), ...paused);
+    it("adds a reviewer at the next round after the author's dispatch", () => {
+      const trace = base(roundStarted(2, ['codex', 'gemini']), launched('gemini', G1), dispatched('author', 2, AUTHOR), ...paused);
       const plan = planStart(startOf({ trace, request: { reviewers: ['codex', 'grok'] }, processLive: () => true }));
       assert.equal(plan.roundStarted, undefined);
       assert.deepEqual(plan.drop, []);
@@ -480,8 +480,8 @@ describe('planStart', () => {
       assert.deepEqual(steps.at(-1), { kind: 'stop', reason: 'no reviewer left', unanswered: [], openPoints: [] });
     });
 
-    it("keeps the round after the planner's dispatch", () => {
-      const trace = base(roundStarted(2, ['codex', 'gemini']), dispatched('planner', 2, PLANNER), ...paused);
+    it("keeps the round after the author's dispatch", () => {
+      const trace = base(roundStarted(2, ['codex', 'gemini']), dispatched('author', 2, AUTHOR), ...paused);
       const request = { reviewers: ['codex'], rounds: { byName: { codex: 2 } } };
       const plan = planStart(startOf({ trace, request, processLive: () => true }));
       assert.deepEqual(plan.drop, []);
@@ -558,12 +558,12 @@ describe('dispatch sentences', () => {
 
   describe('decision policy', () => {
     it('adds the policy clause for recommended', () => {
-      assert.equal(plannerDispatch(DOC, ['round-2-codex.md'], 'recommended'),
+      assert.equal(authorDispatch(DOC, ['round-2-codex.md'], 'recommended'),
         'Use the feedback-get skill on ' + BT + DOC + BT + '. Answer only these reviews: round-2-codex.md. Decision policy: recommended.');
     });
 
     it('names the ask policy', () => {
-      assert.equal(plannerDispatch(DOC, ['round-2-codex.md', 'round-2-gemini.md'], 'ask'),
+      assert.equal(authorDispatch(DOC, ['round-2-codex.md', 'round-2-gemini.md'], 'ask'),
         'Use the feedback-get skill on ' + BT + DOC + BT + '. Answer only these reviews: round-2-codex.md, round-2-gemini.md. Decision policy: ask.');
     });
   });
@@ -575,11 +575,11 @@ describe('nextSteps', () => {
     done: [completed('codex', round, ['round-' + round + '-codex.md']), completed('gemini', round, ['round-' + round + '-gemini.md'])],
   });
   const addressed = (round) => [round, 'author', 'feedback addressed', ['round-' + round + '-response-codex.md', 'round-' + round + '-response-gemini.md']];
-  const plannerDone = (round) => completed('planner', round, ['round-' + round + '-response-codex.md', 'round-' + round + '-response-gemini.md']);
+  const authorDone = (round) => completed('author', round, ['round-' + round + '-response-codex.md', 'round-' + round + '-response-gemini.md']);
   const round1 = both(1);
   const finished = (extra = {}) => viewOf({
     ledger: lg(...round1.rows, addressed(1)),
-    trace: [loopOf(), roundStarted(1, ['codex', 'gemini']), ...tr(...round1.done, plannerDone(1))],
+    trace: [loopOf(), roundStarted(1, ['codex', 'gemini']), ...tr(...round1.done, authorDone(1))],
     committed: null, ...extra,
   });
   const only = (steps, kind) => steps.filter((s) => s.kind === kind);
@@ -606,13 +606,13 @@ describe('nextSteps', () => {
     ]);
   });
 
-  it("keeps the planner's turn open until its commit", () => {
+  it("keeps the author's turn open until its commit", () => {
     const trace = [loopOf(), roundStarted(1, ['codex', 'gemini']), ...tr(...round1.done)];
     const view = { ledger: lg(...round1.rows, addressed(1)), trace };
-    assert.deepEqual(nextSteps(viewOf({ ...view, committed: [] })), [{ kind: 'wait', agent: 'planner', round: 1, why: 'commit' }]);
+    assert.deepEqual(nextSteps(viewOf({ ...view, committed: [] })), [{ kind: 'wait', agent: 'author', round: 1, why: 'commit' }]);
     const steps = nextSteps(viewOf({ ...view, committed: lg(addressed(1)) }));
     assert.deepEqual(only(steps, 'complete'), [{
-      kind: 'complete', agent: 'planner', round: 1, files: ['round-1-response-codex.md', 'round-1-response-gemini.md'],
+      kind: 'complete', agent: 'author', round: 1, files: ['round-1-response-codex.md', 'round-1-response-gemini.md'],
     }]);
     assert.equal(only(nextSteps(viewOf({ ...view, committed: null })), 'complete').length, 1);
   });
@@ -682,7 +682,7 @@ describe('nextSteps', () => {
 
     it('blocks on a review file whose session ended', () => {
       const events = [launched('codex', C1), dispatched('codex', 1, C1), exitedEv('codex', C1)];
-      const steps = nextSteps(inRound(events, { files: new Set(['round-1-codex.md']), live: liveOf(PLANNER) }));
+      const steps = nextSteps(inRound(events, { files: new Set(['round-1-codex.md']), live: liveOf(AUTHOR) }));
       assert.equal(steps.length, 1);
       assert.equal(steps[0].kind, 'blocked');
       assert.deepEqual([steps[0].round, steps[0].present, steps[0].missing], [1, ['round-1-codex.md'], []]);
@@ -695,54 +695,54 @@ describe('nextSteps', () => {
     });
   });
 
-  describe("the planner's turn", () => {
+  describe("the author's turn", () => {
     const lines = lg(...round1.rows);
     const base = [loopOf(), roundStarted(1, ['codex', 'gemini']), ...tr(...round1.done)];
-    const planner = (o = {}) => viewOf({ ledger: lines, trace: base, live: liveOf(PLANNER), ...o });
+    const author = (o = {}) => viewOf({ ledger: lines, trace: base, live: liveOf(AUTHOR), ...o });
 
-    it("dispatches the planner with the round's review files only", () => {
+    it("dispatches the author with the round's review files only", () => {
       const ledger = lg(...round1.rows, [1, 'grok', 'reviewed', 'round-1-grok.md']);
-      const steps = nextSteps(planner({ ledger, files: new Set(['round-1-grok.md']) }));
-      assert.deepEqual(only(steps, 'dispatch-planner'), [{ kind: 'dispatch-planner', round: 1, files: ['round-1-codex.md', 'round-1-gemini.md'] }]);
+      const steps = nextSteps(author({ ledger, files: new Set(['round-1-grok.md']) }));
+      assert.deepEqual(only(steps, 'dispatch-author'), [{ kind: 'dispatch-author', round: 1, files: ['round-1-codex.md', 'round-1-gemini.md'] }]);
     });
 
     it('blocks on a late file of a dropped reviewer', () => {
-      const steps = nextSteps(planner({ files: new Set(['round-1-grok.md']) }));
-      assert.deepEqual(only(steps, 'dispatch-planner'), []);
+      const steps = nextSteps(author({ files: new Set(['round-1-grok.md']) }));
+      assert.deepEqual(only(steps, 'dispatch-author'), []);
       assert.deepEqual(only(steps, 'blocked').map((s) => s.present), [['round-1-grok.md']]);
     });
 
     it('blocks on a review file no reviewer of the round owns', () => {
-      const steps = nextSteps(planner({ files: new Set(['round-1-claude-2.md']) }));
+      const steps = nextSteps(author({ files: new Set(['round-1-claude-2.md']) }));
       assert.deepEqual(only(steps, 'blocked').map((s) => s.present), [['round-1-claude-2.md']]);
-      assert.deepEqual(only(steps, 'dispatch-planner'), []);
+      assert.deepEqual(only(steps, 'dispatch-author'), []);
     });
 
-    it('blocks on a planner answer that stopped part-way', () => {
-      const steps = nextSteps(planner({ files: new Set(['round-1-response-codex.md']) }));
-      assert.equal(only(steps, 'dispatch-planner').length, 0);
+    it('blocks on an author answer that stopped part-way', () => {
+      const steps = nextSteps(author({ files: new Set(['round-1-response-codex.md']) }));
+      assert.equal(only(steps, 'dispatch-author').length, 0);
       const [blocked] = only(steps, 'blocked');
       assert.deepEqual([blocked.present, blocked.missing], [['round-1-response-codex.md'], ['round-1-response-gemini.md']]);
     });
 
-    it("waits for the planner's open dispatch", () => {
-      const trace = [...base, dispatched('planner', 1, PLANNER)];
-      assert.deepEqual(nextSteps(planner({ trace })), [{ kind: 'wait', agent: 'planner', round: 1, why: 'turn' }]);
-      const withFile = nextSteps(planner({ trace, files: new Set(['round-1-response-codex.md']) }));
+    it("waits for the author's open dispatch", () => {
+      const trace = [...base, dispatched('author', 1, AUTHOR)];
+      assert.deepEqual(nextSteps(author({ trace })), [{ kind: 'wait', agent: 'author', round: 1, why: 'turn' }]);
+      const withFile = nextSteps(author({ trace, files: new Set(['round-1-response-codex.md']) }));
       assert.deepEqual(withFile, [{
-        kind: 'wait', agent: 'planner', round: 1, why: 'turn',
+        kind: 'wait', agent: 'author', round: 1, why: 'turn',
         present: ['round-1-response-codex.md'], missing: ['round-1-response-gemini.md'],
       }]);
     });
 
-    it('waits for an exited planner', () => {
+    it('waits for an exited author', () => {
       for (const files of [new Set(), new Set(['round-1-response-codex.md'])]) {
         const present = [...files];
         const missing = ['round-1-response-codex.md', 'round-1-response-gemini.md'].filter((file) => !files.has(file));
-        const waiting = { kind: 'wait', agent: 'planner', round: 1, why: 'exited', present, missing };
-        const steps = nextSteps(planner({ live: () => false, files }));
-        assert.deepEqual(steps, [{ kind: 'exited', agent: 'planner', session: PLANNER }, waiting]);
-        const again = nextSteps(planner({ live: () => false, files, trace: [...base, exitedEv('planner', PLANNER)] }));
+        const waiting = { kind: 'wait', agent: 'author', round: 1, why: 'exited', present, missing };
+        const steps = nextSteps(author({ live: () => false, files }));
+        assert.deepEqual(steps, [{ kind: 'exited', agent: 'author', session: AUTHOR }, waiting]);
+        const again = nextSteps(author({ live: () => false, files, trace: [...base, exitedEv('author', AUTHOR)] }));
         assert.deepEqual(again, [waiting]);
       }
     });

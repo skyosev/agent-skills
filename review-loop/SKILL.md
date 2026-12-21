@@ -1,6 +1,6 @@
 ---
 name: review-loop
-description: Run feedback rounds between this planner and its reviewers in tmux panes, so that the user types one command instead of one for each reviewer and round
+description: Run feedback rounds between a document's author and its reviewers in tmux panes, so that the user types one command instead of one for each reviewer and round
 argument-hint: "<document> [reviewers, rounds, models, efforts]"
 disable-model-invocation: true
 ---
@@ -12,14 +12,14 @@ A reviewer that runs `feedback-give` ignores this skill.
 Arguments: `$ARGUMENTS`. The first is the document to review: a `brainstorm.md`, a `spec.md` or a plan's `00.plan.md`.
 The rest asks for reviewers, rounds, models or efforts. An instruction in the request outranks this skill.
 
-You are the planner. A driver in a pane of its own sends each reviewer and you your turn, one round after another,
-until every reviewer has done its rounds. Each agent runs in its own interface, so the user can watch it and type into
-it.
+You are the document's author for this loop, whether or not you wrote the document. A driver in a pane of its own sends
+each reviewer and you your turn, one round after another, until every reviewer has done its rounds. Each agent runs in
+its own interface, so the user can watch it and type into it.
 
 ## Needs
 
 `S=<this skill's directory>`. Linux, because the driver reads `/proc`. `tmux` (3.8a measured) and `node` (24 measured)
-on PATH.
+on PATH. This conversation must run in a tmux pane, because the driver types your turns into that pane.
 
 ## Your one step
 
@@ -31,6 +31,9 @@ node "$S/scripts/review-loop.mjs" start '<document>' [--reviewers a,b] [--rounds
 
 Pass the document as one quoted argument, relative to the working directory. Report the line the command prints, and end
 the turn. Do not wait and do not poll: the driver sends you your turns.
+
+Outside tmux the command refuses, and prints a `tmux new-session` command on its second line. Give the user both lines.
+Put the command in a code block and do not change it. Then end the turn.
 
 | Request | Flags |
 | --- | --- |
@@ -67,7 +70,7 @@ Build. Any other program is refused. Add permission flags to the command yoursel
 
 Every review ends with `Open severity: <level>`, the highest severity among the points its reviewer still holds open.
 With the severity rule on (`--severity-rule`, or `"severityRule": true` in the config), a reviewer leaves after the
-round in which its review says `low` or `none`. The planner still answers that review. The rule is off by default, and
+round in which its review says `low` or `none`. The author still answers that review. The rule is off by default, and
 `--no-severity-rule` turns off a config value for one loop. A restart keeps the value of its loop unless it gives a
 flag. A review with no readable line, such as one from an older `feedback-give` or one written by hand, keeps its
 reviewer in the loop: an unknown level is never read as low. When the loop ends, its report names the reviewers whose
@@ -76,27 +79,35 @@ last review still has open points above low.
 ## Decision policy
 
 `feedback-get` hands some points to the user: a borderline call, a point with more than one valid decision, and a point
-the planner would reject a second time. With the policy `recommended` (the default, or `"policy": "recommended"` in the
-config), the planner takes its own recommended option for each of them and goes on. It logs each such decision in the
-ledger as `decided without the user`, and its response marks the point **Decided without the user**. The planner still
+the author would reject a second time. With the policy `recommended` (the default, or `"policy": "recommended"` in the
+config), the author takes its own recommended option for each of them and goes on. It logs each such decision in the
+ledger as `decided without the user`, and its response marks the point **Decided without the user**. The author still
 asks you about a point that reverses a settled decision and about an action no agent can take, such as a login, a
-secret, or a paid or outside service. The driver does not see the question: it shows in the planner's pane, and the
-quiet warning marks the planner while it waits for you.
+secret, or a paid or outside service. The driver does not see the question: it shows in the author's pane, and the
+quiet warning marks the author while it waits for you.
 
-With `--policy ask` (or `"policy": "ask"`), the planner asks about every such point. A restart keeps the policy of its
-loop unless it gives a flag. Each planner dispatch states the policy in force, as `Decision policy: recommended.` or
-`Decision policy: ask.`.
+With `--policy ask` (or `"policy": "ask"`), the author asks about every such point. A restart keeps the policy of its
+loop unless it gives a flag. Each dispatch to the author states the policy in force, as `Decision policy: recommended.`
+or `Decision policy: ask.`.
 
 ## For the user
 
-- Started outside tmux, the loop runs in a fork of this conversation in a new tmux session. The command prints the
-  `tmux attach` command that enters it. Keep working in the fork, not in the original: the two conversations part from
-  that point.
+- The loop runs only when this conversation is in a tmux pane. Outside tmux the start refuses and prints one command:
+  `tmux new-session -c <folder> claude --resume <id> '/review-loop <request>'`. Quit this conversation, then run that
+  command in a terminal. It opens the same conversation in a new tmux session and gives it your request again.
+- Quit before you run the command. Two Claude Code processes must not write to one conversation, and nothing stops
+  you from running the command too early.
 - Ctrl-C in the driver's pane pauses the loop after its current step.
 - `/review-loop <document>` again continues a paused loop. The options it gives replace those of the start. A reviewer
-  it leaves out before the planner's dispatch of the round is dropped.
-- Every pane stays open after the loop, each paused driver's pane included. Close them yourself.
-- A reviewer that the planner's window cannot hold at 10 rows runs in a window of its own. The status strip names it.
+  it leaves out before the author's dispatch of the round is dropped.
+- When the last round ends and reviewers still run, the driver rings its bell and asks in its pane whether to close
+  them. `y` ends each of them and closes its pane. `n`, Enter or Escape keeps them. A new start does not wait for the
+  answer. A pause keeps every pane, so that a restart finds its reviewers. The author's pane and the driver's pane stay
+  open: close them yourself.
+- A reviewer that the author's window cannot hold at 10 rows runs in a window of its own. The status strip names it.
+- The driver writes `trace.log` in the review subfolder: one line for each event, at local time. It names the tmux
+  session of the loop and gives the time of each turn, from its dispatch to its ledger line. `trace.jsonl` beside it
+  holds the same events for the driver. Do not edit it: the driver reads it back to continue a loop.
 
 ## Quiet agents
 
@@ -110,7 +121,7 @@ the loop, as Ctrl-C does.
 
 ## Commands in the driver's pane
 
-Type a command after the `>` prompt on the strip's third line. The agent is `planner` or a reviewer. The driver runs
+Type a command after the `>` prompt on the strip's third line. The agent is `author` or a reviewer. The driver runs
 the command between two of its own steps and records it in the trace.
 
 | Command | Effect |
@@ -120,6 +131,6 @@ the command between two of its own steps and records it in the trace.
 | `again gemini` | Types the open dispatch to `gemini` once more, for a dispatch that a dialog swallowed. |
 
 A command skips the check for an empty input box, so it can land in a draft. The driver refuses a command for an agent
-that is unknown, has no live session or does not hold its pane (a suspended planner), and says why on the strip.
+that is unknown, has no live session or does not hold its pane (a suspended author), and says why on the strip.
 `again` needs an open dispatch. Ctrl-C still pauses the loop while the command line holds text. What you type straight
 into an agent's pane is not recorded.

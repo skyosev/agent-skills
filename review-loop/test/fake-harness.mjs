@@ -8,8 +8,8 @@ import { reviewDirOf } from '../scripts/review-loop.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const harness = process.env.FAKE_HARNESS;
-const session = process.env.REVIEW_LOOP_SESSION ?? 'planner';
-const agent = session === 'planner' ? 'planner' : session.replace(/-[0-9a-f]{8}$/, '');
+const session = process.env.REVIEW_LOOP_SESSION ?? 'author';
+const agent = session === 'author' ? 'author' : session.replace(/-[0-9a-f]{8}$/, '');
 const delayMs = Number(process.env.FAKE_DELAY_MS ?? 300);
 const commitDelayMs = Number(process.env.FAKE_COMMIT_DELAY_MS ?? 0);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -133,7 +133,7 @@ function runHarness() {
       const response = review.replace(/^round-(\d+)-/, 'round-$1-response-');
       writeFileSync(join(dir, response), '# Round ' + round + ' response\n\n**Accepted.**\n');
       responses.push(response);
-      if (process.env.FAKE_PLANNER_EXIT_AFTER_FIRST === '1') process.exit(0);
+      if (process.env.FAKE_AUTHOR_EXIT_AFTER_FIRST === '1') process.exit(0);
     }
     ledgerAppend(dir, document, 'round ' + round + ' · author · feedback addressed · ' + responses.join(', '));
     await sleep(commitDelayMs);
@@ -159,7 +159,7 @@ function runHarness() {
   const rest = [];
   for (let i = 0; i < args.length; i++) {
     if (['--resume', '--model', '--effort', '-m', '-c'].includes(args[i])) i++;
-    else if (!['--fork-session', '-i'].includes(args[i])) rest.push(args[i]);
+    else if (args[i] !== '-i') rest.push(args[i]);
   }
   log({ session, pid: process.pid, argv: args });
 
