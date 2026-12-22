@@ -94,6 +94,7 @@ The lean task produces `class TokenBucket { constructor(capacity: number, refill
 - Every code task has a Seams block, and so has every other task with a contract with another task.
 - Every dependency a test fakes, stubs or mocks reaches the code through a declared seam.
 - Every test step lists its test names, each with given → expect.
+- Every input that a line of Review Focus names has its own given → expect, or its own check, in the task that the line names.
 - Code appears only as signatures, declarations, values of the source document, or critical-code blocks, each with a concrete `why` and holding only the lines where that failure would happen.
 - Run, verify and commit steps that already named their command carry no block.
 - Every step that changes no code, except a commit step, has its exact content and a check.
