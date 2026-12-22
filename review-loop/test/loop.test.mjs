@@ -1064,7 +1064,7 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
       assert.equal(quietOf(events, 'claude').length, 1);
       assert.equal(s.tmux('display-message', '-p', '-t', s.driverPane(), '#{window_bell_flag}'), '1', 'the driver pane rang the bell');
       assert.equal(styleOf(s, pane), 'bg=colour52');
-      await waitFor(() => driverOf(s).includes('claude: QUIET'), { what: 'the mark on the strip', detail: () => s.screens() });
+      await waitFor(() => driverOf(s).includes('claude 1/1: QUIET'), { what: 'the mark on the strip', detail: () => s.screens() });
       const client = attachClient(p, s);
       await waitFor(() => client.rendered().includes(TINT_CODE), { what: 'the tint in an attached client', detail: () => client.rendered() });
       await sleep(2500);
@@ -1111,6 +1111,27 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
       });
     }
 
+    it('shows the round of each reviewer', { timeout: 90000 }, async (t) => {
+      const { s } = await setup(t, { projectEnv: { FAKE_DELAY_MS: '3000' } });
+      s.startLoop('--reviewers codex,gemini --rounds 2 --rounds codex=1');
+      const stripIn = (round, row1) => waitFor(() => {
+        const rows = s.driverPane() ? driverOf(s).split('\n') : [];
+        return row1.test(rows[0]) && rows;
+      }, { what: 'the strip of round ' + round, detail: () => s.screens() });
+      const first = await stripIn(1, /^codex 1\/1: \w.* \| gemini 1\/2: \w.* \| author: \w/);
+      assert.equal(first[1], '', 'row 2 is empty while the reviewers work');
+      const second = await stripIn(2, /^codex: left \| gemini 2\/2: \w.* \| author: \w/);
+      assert.equal(second[1], '', 'row 2 is empty while the reviewers work');
+    });
+
+    it('shows a reviewer that joins at the next round with that round', { timeout: 90000 }, async (t) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_COMMIT_DELAY_MS: '20000' } });
+      s.startLoop('--reviewers codex --rounds 2');
+      await p.untilTrace((ev) => countOf(ev, 'dispatch', (e) => e.agent === 'author') > 0, { what: 'the author\'s turn' });
+      await s.pauseAndRestart('--reviewers codex,gemini --rounds gemini=2');
+      await waitFor(() => /^codex 1\/2: \w.* \| gemini 2\/3: \w.* \| author: \w.*\nwaiting for the author's commit of round 1\n/.test(driverOf(s)), { what: 'the strip with the joining reviewer', detail: () => s.screens() });
+    });
+
     it('types a command into an agent\'s pane and records it', { timeout: 90000 }, async (t) => {
       const { p, s } = await setup(t, { projectEnv: { FAKE_DELAY_MS: '20000' } });
       s.startLoop('--reviewers codex --rounds 1');
@@ -1147,7 +1168,7 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
         s.tmux('send-keys', '-t', s.driverPane(), 'Enter');
         await sleep(60);
         const rows = driverOf(s).split('\n');
-        assert.match(rows[0], /codex: .*author: /, 'row 1 keeps the strip');
+        assert.match(rows[0], /codex 1\/1: .*author: /, 'row 1 keeps the strip');
         assert.doesNotMatch(rows[1], /^>|codex x/, 'row 2 holds no command');
         assert.match(rows[2], /^>/, 'row 3 is the prompt');
         await sleep(240);

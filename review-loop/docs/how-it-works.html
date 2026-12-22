@@ -170,8 +170,8 @@ pre.log .l { display:block; white-space:pre-wrap; padding-left:21ch; text-indent
 <span class="g">●</span> run_command  git -C docs/process log -p -- brainstorm.md
 <span class="y">? Allow command: git -C docs/process log -p -- brainstorm.md
   (y) once   (a) always   (n) no</span></div>
-<div class="pane driver"><span class="callout">4</span>codex: working 2:14 | gemini: QUIET 1:05 | author: done 14:31
-continues at round 1: codex to round 3, gemini to round 3
+<div class="pane driver"><span class="callout">4</span>codex 2/3: working 2:14 | gemini 2/3: QUIET 1:05 | author: done 14:31
+
 &gt; <span class="u">▌</span></div>
 </div>
 <div class="status"><span>[main] 0:claude*</span><span>14:33 20-Dec</span></div>
@@ -182,7 +182,7 @@ continues at round 1: codex to round 3, gemini to round 3
   <li><b class="n">1</b>The author: the Claude Code conversation where you typed <code>/review-loop</code>. It answers the reviews and changes the document, whether or not it wrote the document. The driver types the author's turns into this pane.</li>
   <li><b class="n">2</b>A reviewer pane. The first reviewer takes 45% of the width. Each next reviewer splits the column, and the driver gives all of them the same height. A reviewer that the column cannot hold at 10 rows opens in a tmux window of its own, and the strip adds <code>[window &lt;name&gt;]</code> to its state.</li>
   <li><b class="n">3</b>A <b>quiet</b> reviewer: it may need you (here, a permission dialog). The driver tints its pane red, rings the bell and writes one <code>quiet</code> line to the trace. See <a href="#quiet">Quiet agents</a>.</li>
-  <li><b class="n">4</b>The driver's strip. Line 1: the state of each agent (<code>launched</code>, <code>working m:ss</code>, <code>done hh:mm</code>, <code>QUIET m:ss</code>, <code>waiting: …</code>, <code>left</code>, <code>exited</code>). Line 2: what the loop does now, or why it waits. Line 3: a prompt for <a href="#control">your commands</a>.</li>
+  <li><b class="n">4</b>The driver's strip. Line 1: the round of each reviewer and its last round (<code>codex 2/3</code>), then the state of each agent (<code>launched</code>, <code>working m:ss</code>, <code>done hh:mm</code>, <code>QUIET m:ss</code>, <code>waiting: …</code>, <code>left</code>, <code>exited</code>). The rounds are numbered as in the review files, so a second loop on the same document starts after the last round of the first. A reviewer that left shows no round. Line 2: why the loop waits, or the answer to your last command. It is empty when there is nothing to say. Line 3: a prompt for <a href="#control">your commands</a>.</li>
 </ul>
 
 <h2 id="round">One round</h2>

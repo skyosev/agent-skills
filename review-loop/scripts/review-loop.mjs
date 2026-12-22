@@ -907,7 +907,7 @@ const queue = [];
 let pauseRequested = false;
 // notes hold the state that one agent's last step left (a waiting reason or a tmux error); notice is the latest notice of the tick.
 // command is the latest answer to a typed command and stays for COMMAND_NOTICE_MS; quiet holds the seconds that each quiet agent's screen has been still.
-const strip = { states: new Map(), notes: new Map(), notice: '', command: null, quiet: new Map() };
+const strip = { agents: [], notes: new Map(), notice: '', command: null, quiet: new Map() };
 // The quiet watch of each agent whose open turn the driver waits for.
 const quietWatch = new Map();
 // The window of each reviewer that the grid could not hold, by agent name.
@@ -924,7 +924,7 @@ function trace(event, fields) {
 
 function drawStrip() {
   const width = (process.stdout.columns ?? 120) - 1;
-  const first = [...strip.states].map(([agent, state]) => agent + ': ' + state).join(' | ');
+  const first = strip.agents.join(' | ');
   const second = strip.command !== null && Date.now() < strip.command.until ? strip.command.text : strip.notice;
   process.stdout.write('\x1b7\x1b[1;1H\x1b[2K' + first.slice(0, width) + '\x1b[2;1H\x1b[2K' + second.slice(0, width) + '\x1b8');
 }
@@ -1202,12 +1202,16 @@ const describeState = (agent, left) => {
   return last ? 'launched' : 'waiting';
 };
 
-function refreshStates(loop) {
+function refreshAgents(loop) {
   const left = leftSinceLatestLoop(events);
-  strip.states.clear();
-  for (const agent of [...loop.reviewers.map((r) => r.name), 'author']) {
-    strip.states.set(agent, describeState(agent, left) + (windows.has(agent) ? ' [window ' + windows.get(agent) + ']' : ''));
-  }
+  const roundInProgress = lastOf(events, 'round.started')?.round ?? 0;
+  const describe = (agent, rounds = '') => agent + rounds + ': ' + describeState(agent, left) + (windows.has(agent) ? ' [window ' + windows.get(agent) + ']' : '');
+  const reviewers = loop.reviewers.map(({ name, firstRound, lastRound }) => {
+    // A reviewer can join at the round after the one in progress.
+    const round = Math.max(firstRound, roundInProgress);
+    return describe(name, left.has(name) ? '' : ' ' + round + '/' + lastRound);
+  });
+  strip.agents = [...reviewers, describe('author')];
 }
 
 const answerFilesNotice = (present, missing = []) => 'present: ' + (present.join(', ') || 'none') + (missing.length > 0 ? '; missing: ' + missing.join(', ') : '');
@@ -1304,8 +1308,6 @@ async function drive(json) {
   for (const { agent, session } of plan.drop) trace('session.dropped', { agent, session });
   if (plan.roundStarted) trace('round.started', plan.roundStarted);
   for (const { session } of pendingDrops()) terminate(session);
-  strip.notice = 'continues at round ' + plan.continuesAt + ': ' + plan.reviewers.map((r) => r.name + ' to round ' + r.lastRound + (r.model ? ' ' + r.model : '') + (r.effort ? ' ' + r.effort : '')).join(', ');
-  const baseNotice = strip.notice;
   const nested = await findNestedRepository(reviewDir);
 
   const finish = async (reason, unanswered, openPoints) => {
@@ -1443,7 +1445,7 @@ async function drive(json) {
     for (const e of events) if (e.event === 'loop.started') processes.set(e.author.session, e.author);
     const live = (session) => processes.has(session) && processLive(processes.get(session));
     const severity = severityIn(ledger);
-    strip.notice = baseNotice;
+    strip.notice = '';
     watched.clear();
     for (const step of [...queue.splice(0), ...nextSteps({ loop, ledger, committed, trace: events, files, live, severity })]) {
       if (pauseRequested) return pause();
@@ -1455,7 +1457,7 @@ async function drive(json) {
       }
     }
     await watchQuiet(watched, loop, authorPane);
-    refreshStates(loop);
+    refreshAgents(loop);
     drawStrip();
     for (let waited = 0; waited < TICK_MS && !pauseRequested; waited += POLL_MS) await sleep(POLL_MS);
   }
