@@ -1,8 +1,11 @@
 // Stands in for one harness session (claude, codex, agy or grok) with no model, so the loop runs in a private tmux
 // server. The test's wrapper scripts set FAKE_HARNESS and run this file with the real program's argv.
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { reviewDirOf } from '../scripts/review-loop.mjs';
 
@@ -15,6 +18,107 @@ const commitDelayMs = Number(process.env.FAKE_COMMIT_DELAY_MS ?? 0);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const log = (entry) => appendFileSync(process.env.FAKE_LOG, JSON.stringify({ t: new Date().toISOString(), pane: process.env.TMUX_PANE ?? '', tmux: process.env.TMUX ?? '', ...entry }) + '\n');
 const shellQuote = (text) => "'" + text.replaceAll("'", "'\\''") + "'";
+
+// The prompt history and the token counts of this session, in the files and the format of the real program.
+// FAKE_TOKENS_<agent>=none writes neither; =prompts writes the prompt history alone.
+const conversation = randomUUID();
+const used = [];
+
+const turnTokens = (round) => ({ newInput: 132000 * round, cachedInput: 2000000 * round, output: 15000 * round });
+const appendJson = (file, ...entries) => {
+  mkdirSync(dirname(file), { recursive: true });
+  appendFileSync(file, entries.map((entry) => JSON.stringify(entry) + '\n').join(''));
+};
+const varint = (number) => (number < 128 ? [number] : [(number % 128) + 128, ...varint(Math.floor(number / 128))]);
+// A protobuf message leaves out a number that is 0.
+const protobuf = (fields) => Buffer.concat(fields.map(([number, value]) => {
+  if (value === 0) return Buffer.alloc(0);
+  if (typeof value === 'number') return Buffer.from([...varint(number * 8), ...varint(value)]);
+  return Buffer.concat([Buffer.from([...varint(number * 8 + 2), ...varint(value.length)]), value]);
+}));
+const FIXED_32 = Buffer.from([7 * 8 + 5, 0, 0, 128, 63]);
+
+const PROMPT_FILES = {
+  claude: (text) => appendJson(join(homedir(), '.claude', 'history.jsonl'), { display: text, pastedContents: {}, timestamp: Date.now(), sessionId: conversation }),
+  codex: (text) => appendJson(join(homedir(), '.codex', 'history.jsonl'), { session_id: conversation, ts: Math.floor(Date.now() / 1000), text }),
+  grok: (text) => appendJson(join(homedir(), '.grok', 'sessions', '%2Frepo', 'prompt_history.jsonl'), { timestamp: new Date().toISOString(), session_id: conversation, prompt: text, is_bash: false }),
+  agy: (text) => withAgyDatabase((db) => {
+    const seconds = Math.floor(Date.now() / 1000);
+    const step = [[1, 14], [5, protobuf([[1, protobuf([[1, seconds]])]])], [19, protobuf([[2, Buffer.from(text)]])]];
+    db.prepare('INSERT INTO steps (step_type, step_payload) VALUES (14, ?)').run(protobuf(step));
+  }),
+};
+
+function withAgyDatabase(use) {
+  const folder = join(homedir(), '.gemini', 'antigravity-cli', 'conversations');
+  mkdirSync(folder, { recursive: true });
+  const db = new DatabaseSync(join(folder, conversation + '.db'));
+  db.exec('CREATE TABLE IF NOT EXISTS steps (idx INTEGER PRIMARY KEY, step_type INTEGER, step_payload BLOB); CREATE TABLE IF NOT EXISTS gen_metadata (idx INTEGER PRIMARY KEY, data BLOB)');
+  use(db);
+  db.close();
+}
+
+// A turn is a request of the main agent and a small one of a helper, which reads nothing from the cache.
+const TOKEN_FILES = {
+  claude(main, helper) {
+    const folder = join(homedir(), '.claude', 'projects', '-repo');
+    const line = (tokens) => ({
+      type: 'assistant',
+      message: { id: randomUUID(), usage: { input_tokens: 2, cache_creation_input_tokens: tokens.newInput - 2, cache_read_input_tokens: tokens.cachedInput, output_tokens: tokens.output } },
+    });
+    const [first, second] = [line(main), line(helper)];
+    // Each content block of a message gets a line, and each line repeats the usage of the message.
+    appendJson(join(folder, conversation + '.jsonl'), { type: 'user', message: { content: 'x' } }, first, first);
+    appendJson(join(folder, conversation, 'subagents', 'agent-1.jsonl'), second, second);
+  },
+  codex(main, helper) {
+    const startedAt = new Date().toLocaleString('sv-SE').replace(' ', 'T').replaceAll(':', '-');
+    const folder = join(homedir(), '.codex', 'sessions', '2026', '12', '17');
+    mkdirSync(folder, { recursive: true });
+    const append = (id, tokens) => {
+      const existing = readdirSync(folder).find((name) => name.endsWith(id + '.jsonl'));
+      const file = join(folder, existing ?? 'rollout-' + startedAt + '-' + id + '.jsonl');
+      if (!existing) appendJson(file, { type: 'session_meta', payload: { session_id: conversation, id } });
+      const total = { input_tokens: tokens.newInput + tokens.cachedInput, cached_input_tokens: tokens.cachedInput, output_tokens: tokens.output };
+      appendJson(file, { type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: total } } }, { type: 'event_msg', payload: { type: 'token_count', info: null } });
+    };
+    const totalOf = (list) => list.reduce((a, b) => ({ newInput: a.newInput + b.newInput, cachedInput: a.cachedInput + b.cachedInput, output: a.output + b.output }));
+    append(conversation, totalOf(used.map((turn) => turn.main)));
+    append('0' + conversation.slice(1, -1) + '0', totalOf(used.map((turn) => turn.helper)));
+  },
+  grok() {
+    const session = { inputTokens: 0, cachedReadTokens: 0, cacheCreationTokens: 0, outputTokens: 0 };
+    for (const { main, helper } of used) {
+      for (const tokens of [main, helper]) {
+        session.inputTokens += tokens.newInput + tokens.cachedInput;
+        session.cachedReadTokens += tokens.cachedInput;
+        session.outputTokens += tokens.output;
+      }
+    }
+    const folder = join(homedir(), '.grok', 'agent-host', 'sessions', conversation);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'usage.json'), JSON.stringify({ sessionId: conversation, session }));
+  },
+  agy: (main, helper) => withAgyDatabase((db) => {
+    for (const tokens of [main, helper]) {
+      const usage = protobuf([[2, tokens.newInput], [3, tokens.output], [5, tokens.cachedInput]]);
+      const request = Buffer.concat([FIXED_32, protobuf([[4, usage]])]);
+      db.prepare('INSERT INTO gen_metadata (data) VALUES (?)').run(protobuf([[1, request]]));
+    }
+  }),
+};
+
+function recordTokens(text, round) {
+  const mode = process.env['FAKE_TOKENS_' + agent];
+  if (mode === 'none') return;
+  PROMPT_FILES[harness](text);
+  if (mode === 'prompts') return;
+  const turn = turnTokens(round);
+  const helper = { newInput: 1000, cachedInput: 0, output: 1000 };
+  const main = { ...turn, newInput: turn.newInput - helper.newInput, output: turn.output - helper.output };
+  used.push({ main, helper });
+  TOKEN_FILES[harness](main, helper);
+}
 
 // A detached child that writes a review later, the way a harness's background command does.
 if (process.argv[2] === '--background') {
@@ -96,6 +200,7 @@ function runHarness() {
 
   const answerFeedbackGive = async (text) => {
     const [, document, round, name] = /\x60([^\x60]+)\x60\.? Round (\d+)\. Your reviewer name is \x60([^\x60]+)\x60\./.exec(text);
+    recordTokens(text, Number(round));
     if (process.env['FAKE_BACKGROUND_' + agent] === '1') {
       const job = { document, round, name, slow: process.env['FAKE_SLOW_CHILD_' + agent] === '1' };
       spawn(process.execPath, [fileURLToPath(import.meta.url), '--background', JSON.stringify(job)], { detached: true, stdio: 'ignore' }).unref();

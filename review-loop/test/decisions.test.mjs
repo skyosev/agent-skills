@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   parseLedger, parseTrace, openSeverity, loadConfig, parseStartArgs, harnessOf, reviewDirOf, planStart, launchCommand,
-  TOOL_ENV, withoutToolEnv, reviewerDispatch, authorDispatch, nextSteps, inputBox, procStat, isQuiet,
+  TOOL_ENV, withoutToolEnv, reviewerDispatch, authorDispatch, nextSteps, usageOf, inputBox, procStat, isQuiet,
 } from '../scripts/review-loop.mjs';
 
 const DOC = 'docs/process/2026-12-17-probe loop/brainstorm.md';
@@ -901,6 +901,66 @@ describe('nextSteps', () => {
         assert.deepEqual(only(steps, 'stop').map((s) => s.openPoints), [[]]);
       });
     });
+  });
+});
+
+describe('usageOf', () => {
+  const tokens = (newInput, cachedInput, output) => ({ newInput, cachedInput, output });
+  const sent = (round) => ({ ...dispatched('codex', round, C1), text: 'round ' + round });
+  const usage = (round, totals) => ({ event: 'usage', agent: 'codex', round, totals });
+  // held maps each conversation to the rounds whose dispatch it took, totals to its running total.
+  const codexUsage = ({ trace, round, held, totals }) => usageOf({
+    trace: tr(...trace), agent: 'codex', round,
+    conversationsWith: (harness, texts) => Object.keys(held).filter((id) => held[id].some((r) => texts.includes('round ' + r))),
+    totalOf: (harness, id) => totals[id],
+  });
+
+  it("is a conversation's running total in its first round", () => {
+    const first = codexUsage({ trace: [sent(1)], round: 1, held: { a: [1] }, totals: { a: tokens(10, 200, 3) } });
+    assert.deepEqual(first, { tokens: tokens(10, 200, 3), totals: { a: tokens(10, 200, 3) } });
+  });
+
+  it('takes off the total logged for the round before', () => {
+    const second = codexUsage({
+      trace: [sent(1), usage(1, { a: tokens(10, 200, 3) }), sent(2)], round: 2, held: { a: [1, 2] }, totals: { a: tokens(15, 260, 4) },
+    });
+    assert.deepEqual(second, { tokens: tokens(5, 60, 1), totals: { a: tokens(15, 260, 4) } });
+  });
+
+  it('counts both conversations of a reviewer restarted within a round', () => {
+    const { tokens: both } = codexUsage({
+      trace: [sent(1), sent(1)], round: 1, held: { a: [1], b: [1] }, totals: { a: tokens(10, 200, 3), b: tokens(1, 20, 1) },
+    });
+    assert.deepEqual(both, tokens(11, 220, 4));
+  });
+
+  it('counts a conversation that is new in a later round from zero', () => {
+    const { tokens: second } = codexUsage({
+      trace: [sent(1), usage(1, { a: tokens(10, 200, 3) }), sent(2)], round: 2, held: { a: [1], b: [2] },
+      totals: { a: tokens(10, 200, 3), b: tokens(7, 70, 2) },
+    });
+    assert.deepEqual(second, tokens(7, 70, 2));
+  });
+
+  it('is unknown when no conversation took the dispatch', () => {
+    assert.deepEqual(codexUsage({ trace: [sent(1)], round: 1, held: {}, totals: {} }), { tokens: null, totals: {} });
+  });
+
+  it('is unknown in the round after an unknown one, and known again in the next', () => {
+    const held = { a: [1, 2, 3] };
+    const afterUnknown = codexUsage({ trace: [sent(1), usage(1, {}), sent(2)], round: 2, held, totals: { a: tokens(15, 260, 4) } });
+    assert.deepEqual(afterUnknown, { tokens: null, totals: { a: tokens(15, 260, 4) } });
+    const { tokens: third } = codexUsage({
+      trace: [sent(1), usage(1, {}), sent(2), usage(2, afterUnknown.totals), sent(3)], round: 3, held, totals: { a: tokens(16, 300, 6) },
+    });
+    assert.deepEqual(third, tokens(1, 40, 2));
+  });
+
+  it('is unknown when the round before has no usage event', () => {
+    const { tokens: third } = codexUsage({
+      trace: [sent(1), usage(1, { a: tokens(10, 200, 3) }), sent(2), sent(3)], round: 3, held: { a: [1, 2, 3] }, totals: { a: tokens(16, 300, 6) },
+    });
+    assert.equal(third, null);
   });
 });
 

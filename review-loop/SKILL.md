@@ -18,8 +18,8 @@ its own interface, so the user can watch it and type into it.
 
 ## Needs
 
-`S=<this skill's directory>`. Linux, because the driver reads `/proc`. `tmux` (3.8a measured) and `node` (24 measured)
-on PATH. This conversation must run in a tmux pane, because the driver types your turns into that pane.
+`S=<this skill's directory>`. Linux, because the driver reads `/proc`. `tmux` (3.8a measured) and `node` (24 measured,
+22.13 at least) on PATH. This conversation must run in a tmux pane, because the driver types your turns into that pane.
 
 ## Your one step
 
@@ -120,8 +120,10 @@ or `Decision policy: ask.`.
   driver still waits for your answer, its pane closes after the answer.
 - A reviewer that the author's window cannot hold at 10 rows runs in a window of its own. The status strip names it.
 - The driver writes `trace.log` in the review subfolder: one line for each event, at local time. It names the tmux
-  session of the loop and gives the time of each turn, from its dispatch to its ledger line. `trace.jsonl` beside it
-  holds the same events for the driver. Do not edit it: the driver reads it back to continue a loop.
+  session of the loop and gives the time of each turn, from its dispatch to its ledger line. When the author finishes a
+  round, one line for each reviewer gives the tokens it used in that round: new input, cached input and output. The line
+  says `unknown` when the driver cannot read the counts that the reviewer's program keeps. `trace.jsonl` beside it holds
+  the same events for the driver. Do not edit it: the driver reads it back to continue a loop.
 
 ## Quiet agents
 

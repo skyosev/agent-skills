@@ -2,11 +2,12 @@
 // The pure decisions come first. Below them, the runtime reads /proc, runs tmux and git, and writes the trace.
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { accessSync, appendFileSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, truncateSync } from 'node:fs';
+import { accessSync, appendFileSync, constants, existsSync, globSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync, truncateSync } from 'node:fs';
 import net from 'node:net';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
+import { DatabaseSync } from 'node:sqlite';
 import { PassThrough } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -90,6 +91,10 @@ const loopSummaryOf = (started) => {
   return 'continues at round ' + started.continuesAt + '; ' + (reviewers.join('; ') || 'no reviewer') + (started.severityRule ? '; severity rule on' : '') + '; decision policy ' + started.policy;
 };
 
+const inThousandsOrMillions = (count) => (count < 1e6 ? Math.round(count / 1e3) + 'k' : (count / 1e6).toFixed(1) + 'M');
+const tokensInWords = ({ newInput, cachedInput, output }) =>
+  inThousandsOrMillions(newInput) + ' new input, ' + inThousandsOrMillions(cachedInput) + ' cached input, ' + inThousandsOrMillions(output) + ' output';
+
 // A trace event as a sentence of trace.log. A duration runs from one of the earlier events.
 function eventInWords(e, earlier) {
   const since = (start) => minutesSeconds(Math.floor((Date.parse(e.t) - Date.parse(start.t)) / 1000));
@@ -107,6 +112,8 @@ function eventInWords(e, earlier) {
       const sent = earlier.findLast((d) => d.event === 'dispatch' && !d.again && d.agent === e.agent && d.round === e.round);
       return e.agent + ' finished round ' + e.round + (sent ? ' in ' + since(sent) : '') + ': ' + e.files.join(', ');
     }
+    case 'usage':
+      return e.agent + ' used in round ' + e.round + ': ' + (e.tokens ? tokensInWords(e.tokens) : 'unknown');
     case 'quiet':
       return e.agent + ' is quiet, its screen still for ' + e.seconds + ' s: it may need you';
     case 'sent':
@@ -581,6 +588,29 @@ export function nextSteps({ loop, ledger, committed, trace, files, live, severit
   return [...exitedSteps, ...completeSteps, ...rest];
 }
 
+// Token use
+
+const NO_TOKENS = { newInput: 0, cachedInput: 0, output: 0 };
+const combine = (a, b, operation) => Object.fromEntries(Object.keys(NO_TOKENS).map((kind) => [kind, operation(a[kind], b[kind])]));
+const sumTokens = (list) => list.reduce((a, b) => combine(a, b, (x, y) => x + y), NO_TOKENS);
+const subtractTokens = (a, b) => combine(a, b, (x, y) => x - y);
+
+// What a reviewer used in a round: the running total of each conversation that took the round's dispatch, less its total at
+// the end of the reviewer's round before. tokens is null when no conversation took it, or when a total before is unknown.
+export function usageOf({ trace, agent, round, conversationsWith, totalOf }) {
+  const dispatches = trace.filter((e) => e.event === 'dispatch' && e.agent === agent);
+  const [{ harness, t: since }] = dispatches;
+  const conversationsOf = (sent) => conversationsWith(harness, sent.map((e) => e.text), since);
+  const earlier = dispatches.filter((e) => e.round < round);
+  const usedEarlier = conversationsOf(earlier);
+  const roundBefore = trace.find((e) => e.event === 'usage' && e.agent === agent && e.round === earlier.at(-1)?.round);
+  const conversations = conversationsOf(dispatches.filter((e) => e.round === round));
+  const totals = Object.fromEntries(conversations.map((id) => [id, totalOf(harness, id)]));
+  const totalsBefore = conversations.map((id) => roundBefore?.totals[id] ?? (usedEarlier.includes(id) ? null : NO_TOKENS));
+  const known = conversations.length > 0 && !totalsBefore.includes(null);
+  return { tokens: known ? subtractTokens(sumTokens(Object.values(totals)), sumTokens(totalsBefore)) : null, totals };
+}
+
 // Input box
 
 const stripAnsi = (s) => s.replace(/\x1b\[[0-9;:]*m/g, '');
@@ -898,6 +928,133 @@ async function openDriver(request, plan, author) {
   process.stdout.write((await paneLastLine()) + '\n');
 }
 
+// Token counts, read from the files that each harness keeps for itself. No harness promises their format, so a reader takes
+// it as measured and throws, or finds no number, where it changed.
+
+const inHome = (...parts) => join(homedir(), ...parts);
+const jsonLines = (file) => readFileSync(file, 'utf8').split('\n').map(parseObject).filter(Boolean);
+const databaseRows = (file, query) => {
+  const database = new DatabaseSync(file, { readOnly: true });
+  try {
+    return database.prepare(query).all();
+  } finally {
+    database.close();
+  }
+};
+
+function protobufVarint(bytes, start) {
+  let value = 0;
+  let scale = 1;
+  let at = start;
+  for (; bytes[at] >= 128; at++) {
+    value += (bytes[at] - 128) * scale;
+    scale *= 128;
+  }
+  return [value + bytes[at] * scale, at + 1];
+}
+
+const PROTOBUF_NUMBER = 0;
+const PROTOBUF_BYTES = 2;
+const PROTOBUF_FIXED_LENGTHS = { 1: 8, 5: 4 };
+
+// The first value at a path of field numbers: a number, or the bytes of a text or a message. A field that is 0 is absent.
+function protobufField(bytes, [wanted, ...rest]) {
+  for (let at = 0; at < bytes.length; ) {
+    const [key, afterKey] = protobufVarint(bytes, at);
+    const wireType = key % 8;
+    let value;
+    if (wireType === PROTOBUF_NUMBER) {
+      [value, at] = protobufVarint(bytes, afterKey);
+    } else {
+      let start = afterKey;
+      let length = PROTOBUF_FIXED_LENGTHS[wireType];
+      if (wireType === PROTOBUF_BYTES) [length, start] = protobufVarint(bytes, afterKey);
+      at = start + length;
+      value = bytes.subarray(start, at);
+    }
+    if (Math.floor(key / 8) === wanted) return rest.length > 0 ? protobufField(value, rest) : value;
+  }
+  return undefined;
+}
+
+const AGY_CONVERSATIONS = ['.gemini', 'antigravity-cli', 'conversations'];
+const AGY_PROMPT_STEP = 14;
+
+// prompts lists what the user or the driver sent, with its conversation. usage lists records that add up to the running
+// total of a conversation. cachedInput is what the harness read from its cache; newInput includes what it wrote to it.
+const TOKEN_READERS = {
+  claude: {
+    prompts: () => jsonLines(inHome('.claude', 'history.jsonl')).map((p) => ({ conversation: p.sessionId, text: p.display, seconds: p.timestamp / 1000 })),
+    usage(id) {
+      const projects = inHome('.claude', 'projects');
+      const messages = globSync('*/' + id + '{.jsonl,/subagents/**/*.jsonl}', { cwd: projects })
+        .flatMap((file) => jsonLines(join(projects, file))).filter((line) => line.type === 'assistant').map((line) => line.message);
+      // A message can fill several lines, and each repeats the usage of the whole message.
+      const usageByMessage = new Map(messages.map((message) => [message.id, message.usage]));
+      return [...usageByMessage.values()].map((u) => ({
+        newInput: u.input_tokens + u.cache_creation_input_tokens, cachedInput: u.cache_read_input_tokens, output: u.output_tokens,
+      }));
+    },
+  },
+  codex: {
+    prompts: () => jsonLines(inHome('.codex', 'history.jsonl')).map((p) => ({ conversation: p.session_id, text: p.text, seconds: p.ts })),
+    // A sub-session, such as an approval review, has a file of its own that names the conversation and starts after it.
+    usage(id) {
+      const sessions = inHome('.codex', 'sessions');
+      const files = readdirSync(sessions, { recursive: true }).filter((file) => file.endsWith('.jsonl'));
+      const startOf = (file) => basename(file).slice(0, 'rollout-2026-12-22T08-25-09'.length);
+      const start = startOf(files.find((file) => file.endsWith(id + '.jsonl')));
+      return files.filter((file) => startOf(file) >= start)
+        .map((file) => jsonLines(join(sessions, file))).filter(([meta]) => meta.payload.session_id === id)
+        .map((lines) => lines.findLast((line) => line.payload?.type === 'token_count' && line.payload.info).payload.info.total_token_usage)
+        .map((u) => ({ newInput: u.input_tokens - u.cached_input_tokens, cachedInput: u.cached_input_tokens, output: u.output_tokens }));
+    },
+  },
+  grok: {
+    prompts() {
+      const sessions = inHome('.grok', 'sessions');
+      return globSync('*/prompt_history.jsonl', { cwd: sessions }).flatMap((file) => jsonLines(join(sessions, file)))
+        .map((p) => ({ conversation: p.session_id, text: p.prompt, seconds: Date.parse(p.timestamp) / 1000 }));
+    },
+    usage(id) {
+      const { session: u } = JSON.parse(readFileSync(inHome('.grok', 'agent-host', 'sessions', id, 'usage.json'), 'utf8'));
+      return [{ newInput: u.inputTokens - u.cachedReadTokens, cachedInput: u.cachedReadTokens, output: u.outputTokens }];
+    },
+  },
+  agy: {
+    // The prompt history of agy leaves out the first prompt of a session, so this reads the databases written since then.
+    prompts(sinceSeconds) {
+      const folder = inHome(...AGY_CONVERSATIONS);
+      return readdirSync(folder).filter((file) => file.endsWith('.db') && statSync(join(folder, file)).mtimeMs / 1000 >= sinceSeconds)
+        .flatMap((file) => databaseRows(join(folder, file), 'SELECT step_payload FROM steps WHERE step_type = ' + AGY_PROMPT_STEP).map((row) => ({
+          conversation: basename(file, '.db'),
+          text: String(Buffer.from(protobufField(row.step_payload, [19, 2]) ?? [])),
+          seconds: protobufField(row.step_payload, [5, 1, 1]),
+        })));
+    },
+    usage(id) {
+      return databaseRows(inHome(...AGY_CONVERSATIONS, id + '.db'), 'SELECT data FROM gen_metadata').map(({ data }) => {
+        const count = (field) => protobufField(data, [1, 4, field]) ?? 0;
+        return { newInput: count(2), cachedInput: count(5), output: count(3) };
+      });
+    },
+  },
+};
+
+const conversationsWith = (harness, texts, since) => {
+  // Codex keeps the time of a prompt in whole seconds.
+  const sinceSeconds = Math.floor(Date.parse(since) / 1000);
+  const prompts = TOKEN_READERS[harness].prompts(sinceSeconds);
+  return [...new Set(prompts.filter((p) => texts.includes(p.text) && p.seconds >= sinceSeconds).map((p) => p.conversation))];
+};
+
+const totalOf = (harness, id) => {
+  const total = sumTokens(TOKEN_READERS[harness].usage(id));
+  // A review has output, so a total without any comes from a format the reader does not know.
+  if (!Object.values(total).every(Number.isInteger) || total.output === 0) throw new Error('no token counts for ' + harness + ' ' + id);
+  return total;
+};
+
 // The driver's state
 
 let traceFile = null;
@@ -946,6 +1103,20 @@ export async function typeInto(pane, text) {
 const latestLoop = () => lastOf(events, 'loop.started');
 const currentLoopEvents = () => events.slice(lastNewLoopIndex(events));
 const sessionsOf = (agent) => events.filter((e) => e.event === 'session.launched' && e.agent === agent);
+
+function traceUsage(round) {
+  const loopTrace = currentLoopEvents();
+  const reviewers = loopTrace.filter((e) => e.event === 'dispatch' && e.round === round && e.agent !== 'author').map((e) => e.agent);
+  for (const agent of new Set(reviewers)) {
+    let usage;
+    try {
+      usage = usageOf({ trace: loopTrace, agent, round, conversationsWith, totalOf });
+    } catch {
+      usage = { tokens: null, totals: {} };
+    }
+    trace('usage', { agent, round, ...usage });
+  }
+}
 
 const listPanes = async () => (await tmux(['list-panes', '-a', '-F', '#{pane_id} #{pane_pid}'])).trim().split('\n').map((line) => {
   const [id, pid] = line.split(' ');
@@ -1375,6 +1546,8 @@ async function drive(json) {
         break;
       case 'complete':
         trace('turn.completed', { agent: step.agent, round: step.round, files: step.files });
+        // A harness writes the last counts of a turn after the reviewer's ledger line. The author's turn gives it the time.
+        if (step.agent === 'author') traceUsage(step.round);
         break;
       case 'leave':
         trace('reviewer.left', { agent: step.agent, round: step.round, reason: step.reason, openSeverity: step.openSeverity });

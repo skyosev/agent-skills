@@ -260,6 +260,10 @@ const assertEachOnce = (prompts, keys) => {
   for (const key of keys) assert.equal(prompts[key], 1, key + ' got ' + prompts[key] + ' prompts');
 };
 const TWO_ROUND_KEYS = ['codex|1', 'codex|2', 'gemini|1', 'gemini|2', 'author|1', 'author|2'];
+// What the fake uses in a round, whatever its program.
+const fakeTokens = (round) => ({ newInput: 132000 * round, cachedInput: 2000000 * round, output: 15000 * round });
+const usageIn = (events) => events.filter((e) => e.event === 'usage').map((e) => [e.agent, e.round, e.tokens]);
+const TWO_ROUND_USAGE = [['codex', 1, fakeTokens(1)], ['gemini', 1, fakeTokens(1)], ['codex', 2, fakeTokens(2)], ['gemini', 2, fakeTokens(2)]];
 const launchedOf = (events, agent) => events.filter((e) => e.event === 'session.launched' && e.agent === agent);
 const paneOfPid = (s, pid) => s.tmux('list-panes', '-a', '-F', '#{pane_id} #{pane_pid}').split('\n').map((line) => line.split(' ')).find((row) => Number(row[1]) === pid)?.[0];
 
@@ -361,6 +365,55 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
     }
   });
 
+  describe('the tokens of a round', { concurrency: 6 }, () => {
+    it('are logged for each reviewer when the author finishes the round', { timeout: 120000 }, async (t) => {
+      const { p, s } = await setup(t);
+      s.startLoop('--reviewers codex,gemini,grok,claude --rounds 2');
+      await s.untilFinished();
+      const lines = p.traceLog().map((line) => line.replace(/^\S+ \S+ {2}/, ''));
+      const linesAfter = (start) => lines.slice(lines.findIndex((line) => line.startsWith(start)) + 1).slice(0, 5);
+      assert.deepEqual(linesAfter('author finished round 1'), [
+        'codex used in round 1: 132k new input, 2.0M cached input, 15k output',
+        'gemini used in round 1: 132k new input, 2.0M cached input, 15k output',
+        'grok used in round 1: 132k new input, 2.0M cached input, 15k output',
+        'claude used in round 1: 132k new input, 2.0M cached input, 15k output',
+        'round 2 started: codex, gemini, grok, claude',
+      ]);
+      assert.deepEqual(linesAfter('author finished round 2'), [
+        'codex used in round 2: 264k new input, 4.0M cached input, 30k output',
+        'gemini used in round 2: 264k new input, 4.0M cached input, 30k output',
+        'grok used in round 2: 264k new input, 4.0M cached input, 30k output',
+        'claude used in round 2: 264k new input, 4.0M cached input, 30k output',
+        'codex left after round 2: its rounds are done',
+      ]);
+    });
+
+    it('are unknown when a program keeps no record, and the loop goes on', async (t) => {
+      const { p, s } = await setup(t, { projectEnv: { FAKE_TOKENS_codex: 'prompts', FAKE_TOKENS_gemini: 'none' } });
+      s.startLoop(TWO_ROUNDS);
+      await s.untilFinished();
+      assert.deepEqual(usageIn(p.trace()), TWO_ROUND_USAGE.map(([agent, round]) => [agent, round, null]));
+      const lines = p.traceLog();
+      for (const agent of ['codex', 'gemini']) assert.ok(lines.some((line) => line.endsWith('  ' + agent + ' used in round 1: unknown')), lines.join('\n'));
+    });
+
+    it('leave out an older conversation that took the same dispatch', async (t) => {
+      const { p, s } = await setup(t);
+      const text = 'Use the feedback-give skill on `' + p.ws.document + '`. Round 1. Your reviewer name is `codex`.';
+      const sessions = join(p.home, '.codex', 'sessions', '2026', '12', '16');
+      mkdirSync(sessions, { recursive: true });
+      writeFileSync(join(p.home, '.codex', 'history.jsonl'), JSON.stringify({ session_id: 'older', ts: Math.floor(Date.now() / 1000) - 3600, text }) + '\n');
+      const total = { input_tokens: 900, cached_input_tokens: 500, output_tokens: 7 };
+      writeFileSync(join(sessions, 'rollout-2026-12-16T10-00-00-older.jsonl'), [
+        { type: 'session_meta', payload: { session_id: 'older', id: 'older' } },
+        { type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: total } } },
+      ].map((line) => JSON.stringify(line)).join('\n') + '\n');
+      s.startLoop('--reviewers codex --rounds 1');
+      await s.untilFinished();
+      assert.deepEqual(usageIn(p.trace()), [['codex', 1, fakeTokens(1)]]);
+    });
+  });
+
   describe('never dispatches twice across a pause and a restart', { concurrency: 6 }, () => {
     const MOMENTS = [
       ['loop.started', { until: (ev) => countOf(ev, 'loop.started') > 0 }],
@@ -393,6 +446,7 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
         if (p.stopped(events).at(-1).reason === 'paused') s.startLoop();
         await s.untilFinished();
         assertEachOnce(p.prompts(), TWO_ROUND_KEYS);
+        assert.deepEqual(usageIn(p.trace()), TWO_ROUND_USAGE);
       });
     }
   });
