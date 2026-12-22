@@ -46,9 +46,11 @@ const viewOf = (o = {}) => ({
 const severities = (levels) => (name, round) => levels[name + ':' + round] ?? null;
 
 const DEFAULT_PROGRAMS = ['codex', 'agy', 'grok', 'claude'];
-const startOf = (o = {}) => ({
-  config: {}, trace: [], ledger: [], files: new Set(), siblings: new Set(['brainstorm.md']),
-  onPath: (p) => DEFAULT_PROGRAMS.includes(p), processLive: () => false, ...o,
+const allOnPath = (p) => DEFAULT_PROGRAMS.includes(p);
+// config is the content of the user's file.
+const startOf = ({ config = {}, onPath = allOnPath, ...o } = {}) => ({
+  config: loadConfig('/c/config.json', onPath, () => JSON.stringify(config)),
+  trace: [], ledger: [], files: new Set(), siblings: new Set(['brainstorm.md']), onPath, processLive: () => false, ...o,
   request: { document: DOC, rounds: { byName: {} }, model: {}, effort: {}, ...o.request },
 });
 const names = (plan) => plan.reviewers.map((r) => r.name);
@@ -127,14 +129,33 @@ describe('parseTrace', () => {
 
 describe('loadConfig', () => {
   const readOf = (text) => (p) => (p === '/c/config.json' ? text : null);
-  const load = (value) => loadConfig('/c/config.json', readOf(typeof value === 'string' ? value : JSON.stringify(value)));
+  const load = (value) => loadConfig('/c/config.json', allOnPath, readOf(typeof value === 'string' ? value : JSON.stringify(value)));
+  const defaults = JSON.parse(readFileSync(new URL('../config.default.json', import.meta.url), 'utf8'));
 
-  it('gives {} for a missing file', () => {
-    assert.deepEqual(loadConfig('/c/config.json', () => null), {});
+  it('gives the default config for a missing file', () => {
+    assert.deepEqual(loadConfig('/c/config.json', allOnPath, () => null), defaults);
   });
 
-  it('reads the spec example', () => {
-    assert.deepEqual(load(SPEC_CONFIG), SPEC_CONFIG);
+  it('changes only the keys the file gives', () => {
+    const { codex, gemini, ...others } = defaults.reviewers;
+    assert.deepEqual(load(SPEC_CONFIG), {
+      ...defaults,
+      reviewers: {
+        codex: { ...codex, model: 'gpt-6.2-sol', effort: 'high', rounds: 2 },
+        gemini: { ...gemini, effort: 'high', rounds: 1 },
+        ...others,
+      },
+    });
+  });
+
+  it('takes a reviewer out with null', () => {
+    assert.deepEqual(Object.keys(load({ reviewers: { claude: null } }).reviewers), ['codex', 'gemini', 'grok']);
+  });
+
+  it('takes null for a reviewer only', () => {
+    assert.throws(() => load({ reviewers: null }), /reviewers/);
+    assert.throws(() => load({ reviewers: { codex: { command: null } } }), /reviewers\.codex\.command/);
+    assert.throws(() => load({ policy: null }), /policy/);
   });
 
   it('refuses a misspelled key, naming file and key', () => {
@@ -144,6 +165,7 @@ describe('loadConfig', () => {
 
   it('refuses zero rounds and a wrong type', () => {
     assert.throws(() => load({ reviewers: { codex: { rounds: 0 } } }), /reviewers\.codex\.rounds/);
+    assert.throws(() => load({ rounds: 0 }), /: rounds must be an integer/);
     assert.throws(() => load({ reviewers: { codex: { model: 3 } } }), /reviewers\.codex\.model/);
   });
 
@@ -157,13 +179,13 @@ describe('loadConfig', () => {
   });
 
   it('reads severityRule as true or false', () => {
-    assert.deepEqual(load({ severityRule: true }), { severityRule: true });
+    assert.equal(load({ severityRule: true }).severityRule, true);
     assert.throws(() => load({ severityRule: 'yes' }), /severityRule/);
   });
 
   it('reads policy as ask or recommended', () => {
-    assert.deepEqual(load({ policy: 'recommended' }), { policy: 'recommended' });
-    assert.deepEqual(load({ policy: 'ask' }), { policy: 'ask' });
+    assert.equal(load({ policy: 'recommended' }).policy, 'recommended');
+    assert.equal(load({ policy: 'ask' }).policy, 'ask');
     assert.throws(() => load({ policy: 'auto' }), /policy/);
   });
 });
@@ -254,9 +276,10 @@ describe('planStart', () => {
     assert.equal(plan.reviewDir, 'docs/process/2026-12-17-probe loop/review-brainstorm');
   });
 
-  it("takes the config's reviewers, models, efforts and rounds", () => {
+  it("takes the config's models, efforts and rounds, and keeps the other default reviewers", () => {
     const plan = planStart(startOf({ config: SPEC_CONFIG }));
-    const [codex, gemini] = plan.reviewers;
+    const [codex, gemini, ...others] = plan.reviewers;
+    assert.deepEqual(others, [reviewer('grok'), reviewer('claude')]);
     assert.deepEqual([codex.model, codex.effort, codex.lastRound], ['gpt-6.2-sol', 'high', 2]);
     assert.deepEqual([gemini.effort, gemini.lastRound], ['high', 1]);
     assert.equal('model' in gemini, false);
@@ -264,10 +287,26 @@ describe('planStart', () => {
 
   it('lets the request change one reviewer', () => {
     const plan = planStart(startOf({ config: SPEC_CONFIG, request: { rounds: { byName: { gemini: 2 } } } }));
-    assert.deepEqual(plan.reviewers.map((r) => r.lastRound), [2, 2]);
+    assert.deepEqual(plan.reviewers.map((r) => r.lastRound), [2, 2, 3, 3]);
     assert.equal(plan.reviewers[0].model, 'gpt-6.2-sol');
     const all = planStart(startOf({ config: SPEC_CONFIG, request: { rounds: { all: 5, byName: {} } } }));
-    assert.deepEqual(all.reviewers.map((r) => r.lastRound), [5, 5]);
+    assert.deepEqual(all.reviewers.map((r) => r.lastRound), [5, 5, 5, 5]);
+  });
+
+  it("gives the config's rounds to each reviewer without its own", () => {
+    const config = { rounds: 2, reviewers: { gemini: { rounds: 1 } } };
+    assert.deepEqual(planStart(startOf({ config })).reviewers.map((r) => r.lastRound), [2, 1, 2, 2]);
+  });
+
+  it('runs a reviewer that the config adds', () => {
+    const plan = planStart(startOf({ config: { reviewers: { second: { command: ['codex', '{prompt}'] } } } }));
+    assert.deepEqual(names(plan), ['codex', 'gemini', 'grok', 'claude', 'second']);
+    assert.deepEqual([plan.reviewers[4].harness, plan.reviewers[4].lastRound], ['codex', 3]);
+  });
+
+  it('runs a named reviewer that the config takes out', () => {
+    const plan = planStart(startOf({ config: { reviewers: { grok: null } }, request: { reviewers: ['grok'] } }));
+    assert.deepEqual(plan.reviewers, [reviewer('grok')]);
   });
 
   it('takes the model and effort of the request over those of the config', () => {
@@ -288,7 +327,7 @@ describe('planStart', () => {
 
   it('refuses a named or configured reviewer whose program is missing, and skips a missing default', () => {
     assert.throws(() => planStart(startOf({ request: { reviewers: ['grok'] }, onPath: () => false })), /grok/);
-    assert.throws(() => planStart(startOf({ config: SPEC_CONFIG, onPath: (p) => p === 'codex' })), /agy/);
+    assert.throws(() => planStart(startOf({ config: { reviewers: { gemini: { rounds: 1 } } }, onPath: (p) => p === 'codex' })), /"gemini", agy, is not on PATH/);
     assert.deepEqual(names(planStart(startOf({ onPath: (p) => p === 'claude' }))), ['claude']);
   });
 
@@ -298,7 +337,7 @@ describe('planStart', () => {
 
   it('reads its tables by own keys only', () => {
     assert.throws(() => planStart(startOf({ request: { reviewers: ['constructor'] } })), /reviewer "constructor" has no command/);
-    assert.throws(() => loadConfig('/c/config.json', () => '{"reviewers":{"codex":{"constructor":"x"}}}'), /reviewers\.codex\.constructor is an unknown key/);
+    assert.throws(() => loadConfig('/c/config.json', allOnPath, () => '{"reviewers":{"codex":{"constructor":"x"}}}'), /reviewers\.codex\.constructor is an unknown key/);
     assert.equal(harnessOf('constructor'), null);
     assert.throws(() => reviewDirOf('docs/constructor', new Set()), /constructor is not a document/);
   });

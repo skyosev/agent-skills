@@ -11,14 +11,7 @@ import { PassThrough } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-const DEFAULT_COMMANDS = {
-  codex: ['codex', '{prompt}'],
-  gemini: ['agy', '-i', '{prompt}'],
-  grok: ['grok', '{prompt}'],
-  claude: ['claude', '{prompt}'],
-};
-const DEFAULT_PROGRAMS = Object.values(DEFAULT_COMMANDS).map((command) => command[0]);
-const DEFAULT_ROUNDS = 3;
+const DEFAULT_CONFIG = JSON.parse(readFileSync(new URL('../config.default.json', import.meta.url), 'utf8'));
 const NAME_PATTERN = /^[a-z][a-z0-9-]*$/;
 const RESERVED_NAMES = ['author', 'again'];
 const PROMPT_PLACEHOLDER = '{prompt}';
@@ -157,13 +150,13 @@ const REVIEWER_KEYS = {
   rounds: [(value) => Number.isInteger(value) && value >= 1, 'an integer of at least 1'],
 };
 
-const CONFIG_KEYS = ['reviewers', 'severityRule', 'policy'];
+const CONFIG_KEYS = ['rounds', 'reviewers', 'severityRule', 'policy'];
 const POLICIES = ['ask', 'recommended'];
-const DEFAULT_POLICY = 'recommended';
 
-export function loadConfig(path, read = readTextOrNull) {
-  const text = read(path);
-  if (text === null) return {};
+// The default config with the user's file merged in: the options of a new loop whose request gives none.
+// A default reviewer whose program is missing is left out, unless the user's file names it.
+export function loadConfig(path, onPath, read = readTextOrNull) {
+  const text = read(path) ?? '{}';
   const refuse = (key, problem) => {
     throw new Error(path + ': ' + key + ' ' + problem);
   };
@@ -175,19 +168,30 @@ export function loadConfig(path, read = readTextOrNull) {
   }
   if (!isObject(config)) refuse('the file', 'must hold a JSON object');
   for (const key of Object.keys(config)) if (!CONFIG_KEYS.includes(key)) refuse(key, 'is an unknown key');
+  const [isRounds, roundsProblem] = REVIEWER_KEYS.rounds;
+  if (config.rounds !== undefined && !isRounds(config.rounds)) refuse('rounds', 'must be ' + roundsProblem);
   if (config.severityRule !== undefined && typeof config.severityRule !== 'boolean') refuse('severityRule', 'must be true or false');
   if (config.policy !== undefined && !POLICIES.includes(config.policy)) refuse('policy', 'must be ' + POLICIES.join(' or '));
   if (config.reviewers !== undefined && !isObject(config.reviewers)) refuse('reviewers', 'must be an object');
-  for (const [name, reviewer] of Object.entries(config.reviewers ?? {})) {
+  const changes = config.reviewers ?? {};
+  const reviewers = Object.fromEntries(
+    Object.entries(DEFAULT_CONFIG.reviewers).filter(([name, { command }]) => Object.hasOwn(changes, name) || onPath(command[0])),
+  );
+  for (const [name, reviewer] of Object.entries(changes)) {
+    if (reviewer === null) {
+      delete reviewers[name];
+      continue;
+    }
     const at = 'reviewers.' + name;
-    if (!isObject(reviewer)) refuse(at, 'must be an object');
+    if (!isObject(reviewer)) refuse(at, 'must be an object, or null to take the reviewer out');
     for (const [key, value] of Object.entries(reviewer)) {
       const rule = own(REVIEWER_KEYS, key);
       if (!rule) refuse(at + '.' + key, 'is an unknown key');
       if (!rule[0](value)) refuse(at + '.' + key, 'must be ' + rule[1]);
     }
+    reviewers[name] = { ...own(reviewers, name), ...reviewer };
   }
-  return config;
+  return { ...DEFAULT_CONFIG, ...config, reviewers };
 }
 
 const KNOWN_FLAGS = ['--reviewers', '--rounds', '--model', '--effort', '--policy'];
@@ -321,24 +325,20 @@ export function planStart({ request, config, trace, ledger, siblings, onPath, pr
   const named = request.reviewers !== undefined;
   const broughtBack = Object.keys(request.rounds.byName).filter((name) => departed.has(name));
   let names;
-  let skipMissingPrograms = false;
   if (named) {
     names = request.reviewers;
   } else if (continuing) {
     names = [...active.map((r) => r.name), ...broughtBack];
-  } else if (Object.keys(config.reviewers ?? {}).length > 0) {
-    names = Object.keys(config.reviewers);
   } else {
-    names = Object.keys(DEFAULT_COMMANDS);
-    skipMissingPrograms = true;
+    names = Object.keys(config.reviewers);
   }
   checkReviewerNames(names);
-  if (skipMissingPrograms) names = names.filter((name) => onPath(DEFAULT_COMMANDS[name][0]));
 
   const reviewers = names.map((name) => {
     const prior = continuing ? priorEntry(name) : undefined;
-    const fromConfig = own(config.reviewers ?? {}, name) ?? {};
-    const command = prior?.command ?? fromConfig.command ?? own(DEFAULT_COMMANDS, name);
+    // A request can name a default reviewer that the config leaves out.
+    const fromConfig = own(config.reviewers, name) ?? own(DEFAULT_CONFIG.reviewers, name) ?? {};
+    const command = prior?.command ?? fromConfig.command;
     if (!command) throw new Error('reviewer "' + name + '" has no command: add reviewers.' + name + '.command to the config');
     const harness = harnessOf(command[0]);
     if (!harness) throw new Error('the program of reviewer "' + name + '", ' + command[0] + ', is no known harness (claude, codex, agy, grok)');
@@ -349,7 +349,7 @@ export function planStart({ request, config, trace, ledger, siblings, onPath, pr
     const kept = active.find((r) => r.name === name);
     const requestedRounds = own(request.rounds.byName, name) ?? request.rounds.all;
     const firstRound = kept ? kept.firstRound : joinRound;
-    let lastRound = joinRound + (requestedRounds ?? fromConfig.rounds ?? DEFAULT_ROUNDS) - 1;
+    let lastRound = joinRound + (requestedRounds ?? fromConfig.rounds ?? config.rounds) - 1;
     if (kept && requestedRounds === undefined) ({ lastRound } = kept);
     return { name, command, harness, ...(model && { model }), ...(effort && { effort }), firstRound, lastRound };
   });
@@ -365,7 +365,8 @@ export function planStart({ request, config, trace, ledger, siblings, onPath, pr
     }
   }
   if (reviewers.length === 0 && (!continuing || named)) {
-    throw new Error('no reviewer to run: name one with --reviewers, list one in the config, or install one of ' + DEFAULT_PROGRAMS.join(', '));
+    const defaultPrograms = Object.values(DEFAULT_CONFIG.reviewers).map(({ command }) => command[0]);
+    throw new Error('no reviewer to run: name one with --reviewers, list one in the config, or install one of ' + defaultPrograms.join(', '));
   }
 
   const hasEvent = (event, session) => trace.some((e) => e.event === event && e.session === session);
@@ -383,8 +384,8 @@ export function planStart({ request, config, trace, ledger, siblings, onPath, pr
     document: request.document,
     reviewDir,
     newLoop: !continuing,
-    severityRule: request.severityRule ?? (continuing ? trace[latestIndex].severityRule : config.severityRule) ?? false,
-    policy: request.policy ?? (continuing ? trace[latestIndex].policy : config.policy) ?? DEFAULT_POLICY,
+    severityRule: request.severityRule ?? (continuing ? trace[latestIndex].severityRule : config.severityRule),
+    policy: request.policy ?? (continuing ? trace[latestIndex].policy : config.policy),
     continuesAt: joinRound,
     reviewers,
     ...(roundStarted && { roundStarted }),
@@ -830,7 +831,7 @@ function planFromDisk(request) {
   const dir = reviewDirOf(request.document, siblings);
   return planStart({
     request,
-    config: loadConfig(configPath()),
+    config: loadConfig(configPath(), onPath),
     trace: parseTrace(readTextOrNull(join(dir, TRACE_FILE)) ?? ''),
     ledger: readLedger(dir),
     siblings,
@@ -1466,7 +1467,8 @@ async function main(argv) {
   try {
     if (command === 'start') await start(rest);
     else if (command === 'drive') await drive(rest[0]);
-    else throw new Refusal('usage: review-loop.mjs start <document> [flags]');
+    else if (command === 'config') process.stdout.write(JSON.stringify(loadConfig(configPath(), onPath), null, 2) + '\n');
+    else throw new Refusal('usage: review-loop.mjs start <document> [flags] | review-loop.mjs config');
   } catch (error) {
     status = 1;
     if (command === 'drive') report([error.message]);

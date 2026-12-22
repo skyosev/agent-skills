@@ -1,0 +1,11 @@
+{
+  "rounds": 3,
+  "reviewers": {
+    "codex": { "command": ["codex", "{prompt}"] },
+    "gemini": { "command": ["agy", "-i", "{prompt}"] },
+    "grok": { "command": ["grok", "{prompt}"] },
+    "claude": { "command": ["claude", "{prompt}"] }
+  },
+  "severityRule": false,
+  "policy": "recommended"
+}

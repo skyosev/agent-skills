@@ -263,6 +263,22 @@ const TWO_ROUND_KEYS = ['codex|1', 'codex|2', 'gemini|1', 'gemini|2', 'author|1'
 const launchedOf = (events, agent) => events.filter((e) => e.event === 'session.launched' && e.agent === agent);
 const paneOfPid = (s, pid) => s.tmux('list-panes', '-a', '-F', '#{pane_id} #{pane_pid}').split('\n').map((line) => line.split(' ')).find((row) => Number(row[1]) === pid)?.[0];
 
+const writeUserConfig = (p, config) => {
+  const dir = join(p.home, '.config', 'review-loop');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'config.json'), JSON.stringify(config));
+};
+
+it("prints the defaults with the user's config merged in", (t) => {
+  const p = project(t);
+  writeUserConfig(p, { reviewers: { grok: { effort: 'medium' }, claude: null } });
+  const result = spawnSync(process.execPath, [SCRIPT, 'config'], { encoding: 'utf8', env: p.serverEnv });
+  assert.equal(result.status, 0, result.stderr);
+  const { reviewers } = JSON.parse(result.stdout);
+  assert.deepEqual(Object.keys(reviewers), ['codex', 'gemini', 'grok']);
+  assert.deepEqual(reviewers.grok, { command: ['grok', '{prompt}'], effort: 'medium' });
+});
+
 it('runs when the skill directory is a symlink', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'review-loop-link-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -616,8 +632,7 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
 
   it('keeps the roster on a plain restart', async (t) => {
     const project1 = project(t);
-    mkdirSync(join(project1.home, '.config', 'review-loop'), { recursive: true });
-    writeFileSync(join(project1.home, '.config', 'review-loop', 'config.json'), JSON.stringify({ reviewers: { codex: {}, gemini: { command: ['agy', '-i', '{prompt}'] } } }));
+    writeUserConfig(project1, { reviewers: { gemini: { rounds: 2 } } });
     const s = await server(project1);
     s.startLoop('--reviewers codex --rounds 1');
     await project1.untilTrace((ev) => countOf(ev, 'loop.started') > 0);
