@@ -97,3 +97,4 @@ The lean task produces `class TokenBucket { constructor(capacity: number, refill
 - Code appears only as signatures, declarations, values of the source document, or critical-code blocks, each with a concrete `why` and holding only the lines where that failure would happen.
 - Run, verify and commit steps that already named their command carry no block.
 - Every step that changes no code, except a commit step, has its exact content and a check.
+- Each step works exactly as it is written, for an implementer who has only the index and this task file and opens a new shell for each command block. A command block sets every variable that it uses. Each file, folder and process that a step needs is made by a command or a step that the plan gives. Where a tool or a test framework allows only one order or one nesting of two constructs, the plan states it.
