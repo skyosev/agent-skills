@@ -415,12 +415,16 @@ const MODEL_FLAGS = {
 export function launchCommand(reviewer, prompt, session) {
   const [program, ...args] = reviewer.command.map((part) => (part === PROMPT_PLACEHOLDER ? prompt : part));
   const env = { REVIEW_LOOP_SESSION: session };
-  if (reviewer.harness === 'grok' && (reviewer.model || reviewer.effort)) {
+  if (reviewer.harness === 'grok') {
     env.GROK_CONFIG = JSON.stringify({
-      models: {
-        ...(reviewer.model && { default: reviewer.model }),
-        ...(reviewer.effort && { default_reasoning_effort: reviewer.effort }),
-      },
+      // An open sidebar moves the input box away from the left edge, where inputBox looks for it.
+      features: { sidebar: false },
+      ...((reviewer.model || reviewer.effort) && {
+        models: {
+          ...(reviewer.model && { default: reviewer.model }),
+          ...(reviewer.effort && { default_reasoning_effort: reviewer.effort }),
+        },
+      }),
     });
   }
   return { argv: [program, ...MODEL_FLAGS[reviewer.harness](reviewer), ...args], env };
@@ -663,7 +667,7 @@ const withoutBorderCells = (text, harness) => (harness === 'grok' ? text.replace
 
 const NO_BOX = { found: false, empty: false };
 const RULE = /─{20,}/;
-const INPUT_GLYPH = { claude: /^❯ ?/, grok: /^ │ ❯ ?/, agy: /^> ?/ };
+const INPUT_GLYPH = { claude: /^❯ ?/, grok: /^ {1,2}│ ❯ ?/, agy: /^> ?/ };
 const FIRST_LINE_GLYPH = /^\s*[❯›>] ?/;
 
 const boxIsEmpty = (body, harness, firstLineGlyph) => body.map((l, n) => {

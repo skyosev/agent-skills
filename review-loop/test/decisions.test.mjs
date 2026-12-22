@@ -557,14 +557,14 @@ describe('launchCommand', () => {
     assert.deepEqual(grok.argv, ['grok', prompt]);
     assert.deepEqual(grok.env, {
       REVIEW_LOOP_SESSION: 'S1',
-      GROK_CONFIG: '{"models":{"default":"M","default_reasoning_effort":"E"}}',
+      GROK_CONFIG: '{"features":{"sidebar":false},"models":{"default":"M","default_reasoning_effort":"E"}}',
     });
     for (const name of ['claude', 'codex', 'gemini']) assert.equal(run(withOpts(name)).env.REVIEW_LOOP_SESSION, 'S1');
   });
 
-  it('passes nothing when model and effort are unset', () => {
+  it('passes no model or effort when they are unset', () => {
     assert.deepEqual(run(reviewer('codex')), { argv: ['codex', prompt], env: { REVIEW_LOOP_SESSION: 'S1' } });
-    assert.deepEqual(run(reviewer('grok')).env, { REVIEW_LOOP_SESSION: 'S1' });
+    assert.deepEqual(run(reviewer('grok')).env, { REVIEW_LOOP_SESSION: 'S1', GROK_CONFIG: '{"features":{"sidebar":false}}' });
   });
 
   it('keeps a prompt one argument', () => {
@@ -990,7 +990,7 @@ describe('inputBox', () => {
   it('lists a verdict for every capture', () => {
     const files = readdirSync(dir).filter((f) => f.endsWith('.ansi.txt')).sort();
     assert.deepEqual(Object.keys(verdicts()).sort(), files);
-    assert.equal(files.length, 64);
+    assert.equal(files.length, 65);
   });
 
   it('gives each capture the verdict expected.txt lists', async (t) => {

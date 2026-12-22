@@ -5,6 +5,7 @@
 empty-box-agy.ansi.txt                              EMPTY          empty box (P1 idle state)
 empty-box-codex.ansi.txt                            EMPTY          empty box (P1 idle state)
 empty-box-grok.ansi.txt                             EMPTY          empty box (P1 idle state)
+empty-box-grok-wide-margin.ansi.txt                 EMPTY          empty box with the two-space margin of a tall pane
 empty-box-planner-placeholder.ansi.txt              EMPTY          empty box with its new-session hint
 empty-box-planner.ansi.txt                          EMPTY          empty box (P1 idle state)
 light-draft-lagy-slash.ansi.txt                     NO INPUT LINE  draft: slash, new session
