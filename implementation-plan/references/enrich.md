@@ -19,7 +19,7 @@ A **code task** has at least one code step (§3 of the skill). Under the Interfa
 - **who implements it** in production, and **who consumes it**;
 - **what the tests substitute** for it.
 
-A dependency is **effectful** when it touches time, network, filesystem, database, randomness, environment or a process, directly or through another module that does. Declare each effectful dependency of the task's code in the Seams block. The signature in the Interfaces block already takes it (§3 of the skill); when it does not, correct the Interfaces block.
+A dependency is **effectful** when it touches time, network, filesystem, database, randomness, environment or a process, directly or through another module that does. Declare each effectful dependency of the task's code in the Seams block. The signature in the Interfaces block already takes it (§3 of the skill). When it does not, correct the Interfaces block, except for a signature that the source document fixes.
 
 Pure, deterministic code is called directly, never injected. A code task without a contract and without an effectful dependency gets `> **Seams:** none — pure` and the reason. A task without code and without a contract has no block.
 

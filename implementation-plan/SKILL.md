@@ -128,7 +128,7 @@ A step is done when the implementer can write exactly one reasonable thing from 
 
 - **A test step:** the test file and the behaviors its tests prove, with the source document's exact values. §5 turns them into test names with given → expect.
 - **A code step:** the exact signature, the file it lives in, and the values the source document pins. The body is the implementer's; §5 adds the decisions the signature and tests leave open, and the critical code.
-- **A signature:** write an effectful dependency (time, network, files, a database, randomness, environment, a process) into a new signature from the start. When existing code calls the signature, or the source document fixes it, either keep every existing call working (a default parameter, functional options, an unexported variant), or list each caller and test that the task updates.
+- **A signature:** write an effectful dependency (time, network, files, a database, randomness, environment, a process) into a new signature from the start. When existing code calls the signature, either keep every existing call working (a default parameter, functional options, an unexported variant), or list each caller and test that the task updates. When the source document fixes the signature, keep it as it is: when it lacks such a dependency, add a Question for Reviewer.
 - **Any other step:** the exact value, wording or ordering that the implementer would otherwise guess, with its reason, and the check.
 - **A verification step:** the command, and the output that means it passed.
 - **A reference to another task:** that task's Interfaces block.
