@@ -1475,4 +1475,6 @@ async function main(argv) {
   process.exit(status);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));
+// Node gives import.meta.url with symlinks resolved, and argv[1] as typed: compare the real paths.
+const isMain = process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) await main(process.argv.slice(2));

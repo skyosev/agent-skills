@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -262,6 +262,16 @@ const assertEachOnce = (prompts, keys) => {
 const TWO_ROUND_KEYS = ['codex|1', 'codex|2', 'gemini|1', 'gemini|2', 'author|1', 'author|2'];
 const launchedOf = (events, agent) => events.filter((e) => e.event === 'session.launched' && e.agent === agent);
 const paneOfPid = (s, pid) => s.tmux('list-panes', '-a', '-F', '#{pane_id} #{pane_pid}').split('\n').map((line) => line.split(' ')).find((row) => Number(row[1]) === pid)?.[0];
+
+it('runs when the skill directory is a symlink', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'review-loop-link-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const link = join(dir, 'review-loop');
+  symlinkSync(join(here, '..'), link);
+  const result = spawnSync(process.execPath, [join(link, 'scripts', 'review-loop.mjs')], { encoding: 'utf8' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /^usage: /);
+});
 
 describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', concurrency: 6 }, () => {
   it('runs two rounds of two reviewers with no typed command', async (t) => {
