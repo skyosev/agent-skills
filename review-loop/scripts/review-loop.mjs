@@ -717,7 +717,7 @@ const POLL_MS = 100;
 const ACKNOWLEDGE_MS = 5000;
 const DRIVER_PANE_ROWS = 3;
 const MIN_REVIEWER_ROWS = 10;
-const FIRST_REVIEWER_WIDTH = '45%';
+const FIRST_REVIEWER_WIDTH = '60%';
 const QUIET_STYLE = 'bg=colour52';
 const COMMAND_NOTICE_MS = 10000;
 

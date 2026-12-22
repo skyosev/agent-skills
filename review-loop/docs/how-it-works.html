@@ -56,7 +56,7 @@ details[open] > summary { margin-bottom:8px; }
 
 /* the terminal mock: a terminal stays dark in both themes */
 .term { background:#0f1114; border-radius:8px; padding:6px; border:1px solid #000; font:11.5px/1.42 var(--mono); color:#c9c6be; overflow:hidden; }
-.win { display:grid; grid-template-columns:55fr 45fr; grid-template-rows:auto auto auto; gap:1px; background:#3b3e44; }
+.win { display:grid; grid-template-columns:40fr 60fr; grid-template-rows:auto auto auto; gap:1px; background:#3b3e44; }
 .pane { background:#0f1114; padding:5px 8px; position:relative; white-space:pre; overflow:hidden; }
 .pane.author { grid-row:1 / span 2; min-height:330px; }
 .pane.rev { min-height:164px; }
@@ -142,19 +142,23 @@ pre.log .l { display:block; white-space:pre-wrap; padding-left:21ch; text-indent
 <figure>
 <div class="term" role="img" aria-label="A tmux window: the author pane on the left, codex and gemini panes on the right, gemini tinted red, and the driver's three-row strip at the bottom">
 <div class="win">
-<div class="pane author"><span class="callout">1</span><span class="u">&gt; /review-loop docs/process/2026-12-20-export/brainstorm.md</span>
-<span class="g">●</span> Bash(node "$S/scripts/review-loop.mjs" start 'docs/process/…/brainstorm.md')
-  <span class="t">⎿ loop running in pane %7: continues at round 1; codex to round 3;
-    gemini to round 3; decision policy recommended</span>
+<div class="pane author"><span class="callout">1</span><span class="u">&gt; /review-loop docs/process/…/brainstorm.md</span>
+<span class="g">●</span> Bash(node "$S/scripts/review-loop.mjs" start
+    'docs/process/…/brainstorm.md')
+  <span class="t">⎿ loop running in pane %7: continues at round 1;
+    codex to round 3; gemini to round 3; decision
+    policy recommended</span>
 <span class="g">●</span> The driver runs in pane %7. It sends me my turns.
 
-<span class="u">&gt; Use the feedback-get skill on `docs/process/…/brainstorm.md`. Answer
-  only these reviews: round-1-codex.md, round-1-gemini.md. Decision
-  policy: recommended.</span>
+<span class="u">&gt; Use the feedback-get skill on
+  `docs/process/…/brainstorm.md`. Answer only these
+  reviews: round-1-codex.md, round-1-gemini.md.
+  Decision policy: recommended.</span>
 <span class="g">●</span> Skill(feedback-get)
 <span class="g">●</span> Write(review-brainstorm/round-1-response-codex.md)
 <span class="g">●</span> Write(review-brainstorm/round-1-response-gemini.md)
-<span class="g">●</span> Bash(git -C docs/process commit -m "export: round 1 responses")
+<span class="g">●</span> Bash(git -C docs/process commit
+    -m "export: round 1 responses")
 <span class="g">●</span> Round 1 answered: 7 points accepted, 2 rejected.
 
 <span class="dim">────────────────────────────────────────────────────────</span>
@@ -180,7 +184,7 @@ pre.log .l { display:block; white-space:pre-wrap; padding-left:21ch; text-indent
 </figure>
 <ul class="legend-list">
   <li><b class="n">1</b>The author: the Claude Code conversation where you typed <code>/review-loop</code>. It answers the reviews and changes the document, whether or not it wrote the document. The driver types the author's turns into this pane.</li>
-  <li><b class="n">2</b>A reviewer pane. The first reviewer takes 45% of the width. Each next reviewer splits the column, and the driver gives all of them the same height. A reviewer that the column cannot hold at 10 rows opens in a tmux window of its own, and the strip adds <code>[window &lt;name&gt;]</code> to its state.</li>
+  <li><b class="n">2</b>A reviewer pane. The first reviewer takes 60% of the width. Each next reviewer splits the column, and the driver gives all of them the same height. A reviewer that the column cannot hold at 10 rows opens in a tmux window of its own, and the strip adds <code>[window &lt;name&gt;]</code> to its state.</li>
   <li><b class="n">3</b>A <b>quiet</b> reviewer: it may need you (here, a permission dialog). The driver tints its pane red, rings the bell and writes one <code>quiet</code> line to the trace. See <a href="#quiet">Quiet agents</a>.</li>
   <li><b class="n">4</b>The driver's strip. Line 1: the round of each reviewer and its last round (<code>codex 2/3</code>), then the state of each agent (<code>launched</code>, <code>working m:ss</code>, <code>done hh:mm</code>, <code>QUIET m:ss</code>, <code>waiting: …</code>, <code>left</code>, <code>exited</code>). The rounds are numbered as in the review files, so a second loop on the same document starts after the last round of the first. A reviewer that left shows no round. Line 2: why the loop waits, or the answer to your last command. It is empty when there is nothing to say. Line 3: a prompt for <a href="#control">your commands</a>.</li>
 </ul>
@@ -280,7 +284,7 @@ Close them and their panes? y closes them, n or Enter keeps them.</code></pre>
 <table>
 <tr><th>tmux command</th><th>What the driver uses it for</th></tr>
 <tr><td><code>split-window -v -f -l 3</code></td><td>The driver's own pane: 3 rows, the full width of the window, at the bottom.</td></tr>
-<tr><td><code>split-window -h -l 45%</code><br><code>split-window -v</code>, <code>resize-pane</code></td><td>The reviewer column right of the author, with equal heights.</td></tr>
+<tr><td><code>split-window -h -l 60%</code><br><code>split-window -v</code>, <code>resize-pane</code></td><td>The reviewer column right of the author, with equal heights.</td></tr>
 <tr><td><code>new-window -n &lt;reviewer&gt;</code></td><td>A reviewer that the column cannot hold at 10 rows.</td></tr>
 <tr><td><code>load-buffer</code>, then <code>paste-buffer -p</code> <code>;</code> <code>send-keys Enter</code></td><td>Typing a dispatch or a command. The paste and its Enter are one tmux call, so a key you type cannot land between them. <code>-p</code> sends it as a bracketed paste, so the agent takes it as pasted text, not as keys you typed.</td></tr>
 <tr><td><code>capture-pane -p -e</code></td><td>Reading an agent's screen with its colours: is the input box empty, and has the screen changed? The colours tell a grey hint from real text.</td></tr>
