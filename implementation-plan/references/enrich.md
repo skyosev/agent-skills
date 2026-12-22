@@ -12,7 +12,7 @@ A seam is an abstraction that lets one side of a boundary change without editing
 
 A **code task** has at least one code step (§3 of the skill). Under the Interfaces block of each code task, and of any other task with a contract with another task, add a `> **Seams:**` block. It holds two kinds of entry.
 
-**Contracts with other tasks.** List the exact declaration of every type and signature this task consumes from, or provides to, another task. They are declared, not injected: a task calls another task's pure function directly.
+**Contracts with other tasks.** List the exact declaration of every type and signature this task consumes from, or provides to, another task, or the exact path, heading or wording that the other task relies on. They are declared, not injected: a task calls another task's pure function directly.
 
 **Injected dependencies.** For each one, give:
 - the **exact declaration**, copied verbatim or written by you;
@@ -96,4 +96,4 @@ The lean task produces `class TokenBucket { constructor(capacity: number, refill
 - Every test step lists its test names, each with given → expect.
 - Code appears only as signatures, declarations, values of the source document, or critical-code blocks, each with a concrete `why` and holding only the lines where that failure would happen.
 - Run, verify and commit steps that already named their command carry no block.
-- Every step that changes no code has its exact content and a check.
+- Every step that changes no code, except a commit step, has its exact content and a check.

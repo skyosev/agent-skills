@@ -21,7 +21,7 @@ for f in "$D"/round-*.md; do
 done | sort -V
 ```
 
-The commands print the last start or stop of the loop, the reason of a stop, and the round where the loop began. Then they print each review in the folder that has no response, and the last line of each review of this loop.
+The commands print the last start or stop of the loop, the reason of a stop, and the round where the loop began. Then they print each review in the folder that has no response, and the last line of each review of this loop. The `head -n "$(wc -l …)"` leaves out a last line that was cut off while it was written, as the driver does.
 
 | Printed | The loop | You |
 |---|---|---|

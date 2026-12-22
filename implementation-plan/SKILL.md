@@ -25,7 +25,7 @@ Reading is done when you can name, for each requirement of the source document, 
 
 - **Folder:** the session folder that holds the source document, when it is a document in one, such as a `spec.md`, a `brainstorm.md` or an `issue.md`. For any other source document, a new session folder, placed by the Artifact folder section of `grill-plan/SKILL.md` and named `<Y-m-d>-<name>`: today's date, then kebab-case words that say what the plan delivers (a ticket id first, when the source document has one). Plan files already in the folder are the earlier version of this plan: revise them in place.
 - **The next unit of a source document that already has a plan:** add its tasks to that plan, because a topic has one folder. Update the Goal line. In the task list, mark each task that you find implemented as `done`, with its commits, and leave its steps as they are. Add to the header: "Tasks marked `done` are finished: start at the first task without the mark." Each new task names the commit that its own line numbers refer to. A plan that had one task now gets its `00.plan.md`, and the header moves there.
-- **New tasks behind a gate:** the first new task starts with the check of the gate, with the same "stop". Leave this step out only when the opening result stands under the step of the gate and no file of that unit changed after the checked commit. A failed result is also a Question for Reviewer. The answer decides on the repair; only the check opens the gate. §3 defines the gate and its "stop".
+- **New tasks behind a gate:** the first new task starts with the check of the gate, with the same "stop". Leave this step out only when the opening result stands under the step of the gate and no file of the unit before the gate changed after the checked commit. A failed result is also a Question for Reviewer. The answer decides on the repair; only the check opens the gate. §3 defines the gate and its "stop".
 - **Task files:** `NN.<what-the-task-delivers>.md` — a two-digit number, a dot, then kebab-case words that say what the task delivers, e.g. `01.hub-cp-extract-takes-page-ranges.md`.
 - **Index:** with more than one task, `00.plan.md` holds the plan header and the list of tasks. With one task, the task file is the index: `01.<name>.md` holds the header, then the task as `## Task 1: …` without the "Part of the plan" line.
 - **Backlog:** follow-up work that this plan defers, but that is worth doing or at least investigating later, goes into `BACKLOG.md` in the folder above the session folder (create it when missing) under `## From <plan title> (<Y-m-d>)`, one `###` item each: what, why it waits, and what would start it. The items live only there; the plan links to the section. An idea the plan rejects for good belongs in the reason of the decision that rejects it.
@@ -43,7 +43,7 @@ Inside a task, each step is one action with a checkable result. Decide the kind 
 
 A task with both kinds follows both rules.
 
-**A gate between two units is a step.** The last task before the gate ends with the check, the result that opens the gate, an instruction to write the result and the checked commit under the step, and "stop" for any other result.
+**When the source document sets a gate between two units, the gate is a step.** The last task before the gate ends with the check, the result that opens the gate, an instruction to write the result and the checked commit under the step, and "stop" for any other result.
 
 ### Plan header
 
@@ -147,11 +147,11 @@ Run this checklist on your own plan with the source document open, and fix what 
 6. **Task count:** a task too small for a reviewer to judge on its own merges into the task it serves. When you merge, renumber the files and update the index.
 7. **Backlog:** every follow-up the plan defers, and every "later" in it, has its item in the plan's section of `BACKLOG.md`, in the form of the items already there.
 
-The check is done when every item holds for every task. A correction that you make later, in §5 or after a review, runs the items that it touches again.
+The check is done when every item holds for every task that is not marked `done`. A correction that you make later, in §5 or after a review, runs the items that it touches again.
 
 ## 5. Enrich
 
-When the checklist holds, read [`references/enrich.md`](references/enrich.md) and apply it to every task. Detail goes only into a structure that passed §4. When the enrichment shows that a name, a signature, a task boundary or the order of your own plan is wrong, correct it in place.
+When the checklist holds, read [`references/enrich.md`](references/enrich.md) and apply it to every task that is not marked `done`. Detail goes only into a structure that passed §4. When the enrichment shows that a name, a signature, a task boundary or the order of your own plan is wrong, correct it in place.
 
 ## 6. Closing step
 
@@ -178,7 +178,9 @@ Then ask the user to pick the next step, with the recommended one first and mark
 - When the loop starts, end your turn with this sentence: "When the loop has ended, type `next`. I then run the closing step of <absolute path of this SKILL.md> on <absolute path of the index>."
 - When the start refuses, print its message unchanged, then the command to type in Claude Code inside tmux: `/review-loop <path of the index>`.
 
-**Implement.** Ask the user each open Question for Reviewer first. Apply each answer to every step, interface and check that it touches, and add **Ruling:** with its reason under the question. Then load the execution skill with the Skill tool: the one you named, or the other one when the user asks for it. Give it the index, the sentence of the header about its scripts, and the first task that is not marked `done`. Without these skills, work through the task files in order from that task, and run each check.
+**Implement.** Ask the user each open Question for Reviewer first. Apply each answer to every step, interface and check that it touches, and add **Ruling:** with its reason under the question. Then load the execution skill with the Skill tool: the one you named, or the other one when the user asks for it. Give it the index, the sentence about its scripts when the header has one, and the first task that is not marked `done`. Without these skills, work through the task files in order from that task, and run each check.
+
+These are the two execution skills, and the plans that each one fits:
 
 - `superpowers:subagent-driven-development`: a fresh implementer and a fresh reviewer for each task. Fits tasks that depend on each other's interfaces, or a costly mistake.
 - `superpowers:executing-plans`: you implement every task, then one review of the whole branch. Fits one or two tightly scoped tasks.
