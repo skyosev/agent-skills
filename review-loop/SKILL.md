@@ -116,7 +116,8 @@ or `Decision policy: ask.`.
 - When the last round ends and reviewers still run, the driver rings its bell and asks in its pane whether to close
   them. `y` ends each of them and closes its pane. `n`, Enter or Escape keeps them. A new start does not wait for the
   answer. A pause keeps every pane, so that a restart finds its reviewers. The author's pane and the driver's pane stay
-  open: close them yourself.
+  open: close them yourself. The next loop on the same document closes the driver's pane of the earlier one. If that
+  driver still waits for your answer, its pane closes after the answer.
 - A reviewer that the author's window cannot hold at 10 rows runs in a window of its own. The status strip names it.
 - The driver writes `trace.log` in the review subfolder: one line for each event, at local time. It names the tmux
   session of the loop and gives the time of each turn, from its dispatch to its ledger line. `trace.jsonl` beside it

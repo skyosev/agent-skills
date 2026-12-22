@@ -952,6 +952,17 @@ const listPanes = async () => (await tmux(['list-panes', '-a', '-F', '#{pane_id}
   return { id, pid: Number(pid) };
 });
 
+// tmux gives the rows of a closed pane to the pane below it, which is the newer driver's.
+const closeDriverPanes = (panes, newerPane) =>
+  tmux([...panes.flatMap((pane) => ['kill-pane', '-t', pane, ';']), 'resize-pane', '-t', newerPane, '-y', String(DRIVER_PANE_ROWS)]).catch(() => {});
+
+// A pane id can name another pane once the tmux server has restarted, so the token in its command tells a driver's pane.
+async function panesOfEndedDrivers() {
+  const tokens = events.filter((e) => e.event === 'loop.started').map((e) => e.driver.token);
+  const deadPanes = (await tmux(['list-panes', '-a', '-f', '#{pane_dead}', '-F', '#{pane_id} #{pane_start_command}'])).split('\n');
+  return deadPanes.filter((line) => tokens.some((token) => line.includes(token))).map((line) => line.split(' ')[0]);
+}
+
 async function paneOf(agent, authorPane) {
   if (agent === 'author') return authorPane;
   const pid = sessionsOf(agent).at(-1)?.pid;
@@ -1305,6 +1316,7 @@ async function drive(json) {
     author: { session: authorSession, pid: author.pid, start: author.start },
     driver: { pid: process.pid, start: statOf(process.pid).start, pane, token, socket, session },
   });
+  await closeDriverPanes(await panesOfEndedDrivers(), pane);
   for (const { agent, session } of plan.drop) trace('session.dropped', { agent, session });
   if (plan.roundStarted) trace('round.started', plan.roundStarted);
   for (const { session } of pendingDrops()) terminate(session);
@@ -1407,7 +1419,10 @@ async function drive(json) {
         // A new loop may start while the question waits: it launches reviewers of its own and never reads these.
         lock.close();
         await closeReviewersIfAsked();
-        report(lines);
+        const newest = lastOf(readTraceOrEmpty(traceFile), 'loop.started')?.driver;
+        const newerDriverHere = newest && newest.token !== token && newest.socket === socket;
+        if (newerDriverHere) await closeDriverPanes([pane], newest.pane);
+        else report(lines);
         return 'stop';
       }
       default:

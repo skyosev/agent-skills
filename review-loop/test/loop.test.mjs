@@ -487,8 +487,8 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
     const [launched] = launchedOf(events, 'codex');
     const panePids = s.tmux('list-panes', '-a', '-F', '#{pane_pid}').split('\n').map(Number);
     assert.ok(panePids.includes(launched.pid), 'the pid is the pane process, not a child of the harness');
-    assert.equal(s.tmux('list-panes', '-a', '-F', '#{pane_id}').split('\n').length, panesBefore + 1, 'one codex pane at most, beside the driver pane of the restart');
     await s.untilFinished();
+    assert.equal(s.tmux('list-panes', '-a', '-F', '#{pane_id}').split('\n').length, panesBefore, 'one codex pane at most, and the driver pane of the restart in place of the killed driver\'s');
     assertEachOnce(p.prompts(), ['codex|1', 'author|1']);
     assert.equal(launchedOf(p.trace(), 'codex').length, 1);
   });
@@ -595,6 +595,45 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
         assert.deepEqual(ended, closes ? ['codex', 'gemini'] : []);
       });
     }
+  });
+
+  describe('leaves one driver pane when a new loop starts', { concurrency: 6 }, () => {
+    const paneIds = (s) => s.tmux('list-panes', '-a', '-F', '#{pane_id}').split('\n');
+    const heightOf = (s, pane) => s.tmux('display-message', '-p', '-t', pane, '#{pane_height}');
+
+    it('closes the pane of an ended driver and keeps the pane of an exited reviewer', async (t) => {
+      const { p, s } = await setup(t);
+      s.startLoop('--reviewers codex --rounds 1');
+      const events = await s.untilFinished();
+      await s.answer('n', events);
+      const endedDriver = s.driverPane(events);
+      const reviewer = launchedOf(events, 'codex')[0];
+      const reviewerPane = paneOfPid(s, reviewer.pid);
+      process.kill(reviewer.pid, 'SIGKILL');
+      const isDead = (pane) => s.tmux('display-message', '-p', '-t', pane, '#{pane_dead}') === '1';
+      await waitFor(() => isDead(endedDriver) && isDead(reviewerPane), { what: 'the driver and the reviewer to end' });
+      s.startLoop('--reviewers codex --rounds 1');
+      await p.untilTrace((ev) => countOf(ev, 'loop.started') === 2, { what: 'the second loop.started' });
+      await waitFor(() => !paneIds(s).includes(endedDriver), { what: 'the ended driver\'s pane to close', ms: 5000, detail: () => s.screens() });
+      assert.ok(paneIds(s).includes(reviewerPane), 'the exited reviewer\'s pane stays');
+      assert.equal(heightOf(s, s.driverPane()), '3');
+    });
+
+    it('lets a driver that waits for an answer close its own pane after it', async (t) => {
+      const { p, s } = await setup(t);
+      s.startLoop('--reviewers codex --rounds 1');
+      const events = await s.untilFinished();
+      await s.question(events);
+      const waitingDriver = s.driverPane(events);
+      const reviewer = launchedOf(events, 'codex')[0];
+      s.startLoop('--reviewers codex --rounds 1');
+      await s.untilFinished(2);
+      assert.match(s.capture(waitingDriver), /Close them and their panes\?/, 'the question stays');
+      s.tmux('send-keys', '-t', waitingDriver, 'y');
+      await waitFor(() => !paneIds(s).includes(waitingDriver), { what: 'the answered driver\'s pane to close', ms: 5000, detail: () => s.screens() });
+      assert.ok(!pidAlive(reviewer.pid), 'the answer still ends the reviewer');
+      assert.equal(heightOf(s, s.driverPane()), '3', 'the new driver\'s pane stays as it was');
+    });
   });
 
   it('names the reviewers with open points in the report of a pause', async (t) => {

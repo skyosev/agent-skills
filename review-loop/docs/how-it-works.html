@@ -273,7 +273,7 @@ tmux new-session -c /home/you/project claude --resume 3f9a1c2e-… '/review-loop
 <pre><code>No review rounds left, but 2 reviewers still run: codex, gemini.
 Close them and their panes? y closes them, n or Enter keeps them.</code></pre>
 <p><code>y</code> ends each reviewer and closes its pane. <code>n</code>, Enter or Escape keeps them, so you can still ask a reviewer about its review. The driver releases the lock before it asks, so you can start a new loop on the same document without answering. A new loop launches reviewers of its own and never uses the old ones. A pause never asks: it keeps every pane, so that a restart finds its reviewers.</p>
-<p>The driver's final report then stays on its pane, for example <code>Loop ended: no reviewer left.</code> and a line that names the reviewers whose last review still has open points above <code>low</code>. The author's pane and the driver's pane stay open: close them yourself.</p>
+<p>The driver's final report then stays on its pane, for example <code>Loop ended: no reviewer left.</code> and a line that names the reviewers whose last review still has open points above <code>low</code>. The author's pane and the driver's pane stay open: close them yourself. The next loop on the same document closes the driver's pane of the earlier one. If that driver still waits for your answer, its pane closes after the answer.</p>
 
 <h2 id="tmux">What tmux does</h2>
 <p>tmux is the only way the driver reaches the agents. Every interaction is one of these tmux commands:</p>
@@ -286,7 +286,7 @@ Close them and their panes? y closes them, n or Enter keeps them.</code></pre>
 <tr><td><code>capture-pane -p -e</code></td><td>Reading an agent's screen with its colours: is the input box empty, and has the screen changed? The colours tell a grey hint from real text.</td></tr>
 <tr><td><code>set-option -p window-style bg=colour52</code></td><td>The red tint of a quiet pane.</td></tr>
 <tr><td><code>set-option -p remain-on-exit on</code></td><td>A pane stays when its program ends, so you can read the last screen of an agent that exited, and the driver's final report.</td></tr>
-<tr><td><code>list-panes -a</code>, <code>kill-pane</code></td><td>Finding an agent's pane from its process id; closing a reviewer's pane after <code>y</code>.</td></tr>
+<tr><td><code>list-panes -a</code>, <code>kill-pane</code></td><td>Finding an agent's pane from its process id; closing a reviewer's pane after <code>y</code>, and the driver's pane of an earlier loop.</td></tr>
 </table>
 <p>tmux does not tell the driver when a turn is done: the ledger does. And the driver never ends a tmux session, because the author can live in it. To end a reviewer, it sends SIGTERM to each process whose environment holds <code>REVIEW_LOOP_SESSION=&lt;session&gt;</code>, a mark set on every reviewer at launch.</p>
 
