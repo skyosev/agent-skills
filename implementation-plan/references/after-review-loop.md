@@ -35,7 +35,7 @@ For each `no response:` line, answer that review with `feedback-get` on the arti
 
 ## 3. Recommend
 
-First ask the user each open question that needs their decision. When the user must read more than the question itself, end your turn with that text and the question below it, with numbered options. The reviewers gave their views on it already, so another loop would not close it. In a plan, apply the answer to every step, interface and check that it touches, and add **Ruling:** with its reason under the question. In a `brainstorm.md`, the answer becomes a decision with its reason, every line that it touches follows it, and the question goes.
+First ask the user each open question that needs their decision. The reviewers gave their views on it already, so another loop would not close it. In a plan, apply the answer to every step, interface and check that it touches, and add **Ruling:** with its reason under the question. In a `brainstorm.md`, the answer becomes a decision with its reason, every line that it touches follows it, and the question goes. When the user must read more than the question itself, end your turn with that text and the question below it, with numbered options.
 
 Then skip the *review* conditions of the closing step. Two exceptions still give *review*:
 
