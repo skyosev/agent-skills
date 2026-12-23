@@ -142,6 +142,8 @@ Read `review-loop/SKILL.md`, in the `review-loop` directory beside this skill's 
 
 #### Write a plan
 
+This pick is an order to dispatch the planner, also when the user types it in words, such as "write a plan, unit 1 only". It does not ask you to write a plan yourself. So a note of Claude Code that names a file for a requested plan, such as `plan-for-review.md`, does not apply here.
+
 Dispatch one fresh sub-agent that can write files, with this brief and nothing else. A fork does not qualify: it has seen the interview, and fills a gap of the brainstorm without reporting it.
 
 ```text
