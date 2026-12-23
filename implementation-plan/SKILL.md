@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Implementation Plan
 
-Arguments: `$ARGUMENTS`. The request names the source document and may add instructions; an instruction in the request outranks this skill. When it names no source document, ask for one and suggest the newest `spec.md` or `brainstorm.md` in a session folder (the Artifact folder section of `grill-plan/SKILL.md`, beside this skill's directory, says where those folders are).
+Arguments: `$ARGUMENTS`. The request names the source document and may add instructions; an instruction in the request outranks this skill. When it names no source document, ask for one and suggest the newest `spec.md` or `brainstorm.md` in a session folder (the Artifact folder section of `brainstorm/SKILL.md`, beside this skill's directory, says where those folders are).
 
 The **source document** is what you plan from: a `brainstorm.md`, a `spec.md` or an `issue.md`.
 
@@ -23,7 +23,7 @@ Reading is done when you can name, for each requirement of the source document, 
 
 ## 2. Where the plan goes
 
-- **Folder:** the session folder that holds the source document, when it is a document in one, such as a `spec.md`, a `brainstorm.md` or an `issue.md`. For any other source document, a new session folder, placed by the Artifact folder section of `grill-plan/SKILL.md` and named `<Y-m-d>-<name>`: today's date, then kebab-case words that say what the plan delivers (a ticket id first, when the source document has one). Plan files already in the folder are the earlier version of this plan: revise them in place.
+- **Folder:** the session folder that holds the source document, when it is a document in one, such as a `spec.md`, a `brainstorm.md` or an `issue.md`. For any other source document, a new session folder, placed by the Artifact folder section of `brainstorm/SKILL.md` and named `<Y-m-d>-<name>`: today's date, then kebab-case words that say what the plan delivers (a ticket id first, when the source document has one). Plan files already in the folder are the earlier version of this plan: revise them in place.
 - **The next unit of a source document that already has a plan:** add its tasks to that plan, because a topic has one folder. Update the Goal line. In the task list, mark each task that you find implemented as `done`, with its commits, and leave its steps as they are. Add to the header: "Tasks marked `done` are finished: start at the first task without the mark." Each new task names the commit that its own line numbers refer to. A plan that had one task now gets its `00.plan.md`, and the header moves there.
 - **New tasks behind a gate:** the first new task starts with the check of the gate, with the same "stop". Leave this step out only when the opening result stands under the step of the gate and no file of the unit before the gate changed after the checked commit. A failed result is also a Question for Reviewer. The answer decides on the repair; only the check opens the gate. §3 defines the gate and its "stop".
 - **Task files:** `NN.<what-the-task-delivers>.md` — a two-digit number, a dot, then kebab-case words that say what the task delivers, e.g. `01.hub-cp-extract-takes-page-ranges.md`.
