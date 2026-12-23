@@ -35,12 +35,14 @@ For each `no response:` line, answer that review with `feedback-get` on the arti
 
 ## 3. Recommend
 
-Skip the *review* conditions of the closing step. Two exceptions still give *review*:
+First ask the user each open question that needs their decision. The reviewers gave their views on it already, so another loop would not close it. Apply the answer to everything in the artifact that it touches. In a plan, add **Ruling:** with its reason under the question. In a `brainstorm.md`, the answer becomes a decision with its reason, and the question goes.
+
+Then skip the *review* conditions of the closing step. Two exceptions still give *review*:
 
 - an open question remains in the artifact;
 - the last review of a reviewer says `Open severity: high` or `critical`.
 
-The last review of a reviewer is its line with the highest round. A review that somebody added by hand in these rounds counts too: its open points are as real as those of the loop. A last level of `medium`, or a last line that is not a level, is named in the closing message and changes nothing. *Review* always stays an option.
+The last review of a reviewer is its line with the highest round. A review that somebody added by hand in these rounds counts too: its open points are as real as those of the loop. Any other last level, or a last line that is not a level, changes nothing. *Review* always stays an option.
 
 The closing message starts like this sample. The rest comes from the closing step.
 
@@ -49,4 +51,8 @@ Review finished: docs/process/2026-03-02-invoice-export/brainstorm.md
 3 rounds · 4 reviewers · every review answered · last review of grok: medium
 ```
 
-This holds only on the return from that loop. A later revision of the artifact uses every condition of the closing step again, because no reviewer saw it.
+Count the rounds and the reviewers of this loop only. Name each reviewer whose last line is not `Open severity: none`, with its level or with `no level`. When there is no such reviewer, write `last review of all: none`.
+
+A change that you make in answer to the last round, or to a question above, belongs to the loop. Name it in the closing message when it changes more than wording.
+
+This section holds only on the return from that loop. A revision of the artifact after your closing message uses every condition of the closing step again, because no reviewer saw it.
