@@ -24,7 +24,7 @@ Reading is done when you can name, for each requirement of the source document, 
 ## 2. Where the plan goes
 
 - **Folder:** the session folder that holds the source document, when it is a document in one, such as a `spec.md`, a `brainstorm.md` or an `issue.md`. For any other source document, a new session folder, placed by the Artifact folder section of `brainstorm/SKILL.md` and named `<Y-m-d>-<name>`: today's date, then kebab-case words that say what the plan delivers (a ticket id first, when the source document has one). Plan files already in the folder are the earlier version of this plan: revise them in place.
-- **The next unit of a source document that already has a plan:** add its tasks to that plan, because a topic has one folder. Update the Goal line. In the task list, mark each task that you find implemented as `done`, with its commits, and leave its steps as they are. Add to the header: "Tasks marked `done` are finished: start at the first task without the mark." Each new task names the commit that its own line numbers refer to. A plan that had one task now gets its `00.plan.md`, and the header moves there.
+- **The next unit of a source document that already has a plan:** add its tasks to that plan, because a topic has one folder. Update the header: the title and the Goal line cover the new unit, and each Global Constraint, Plan Decision and line of Review Focus that holds only for the earlier unit says so. The section in `BACKLOG.md` follows the title. Then add those of the new unit, with up to five lines of Review Focus. In the task list, mark each task that you find implemented as `done`, with its commits, and leave its steps as they are. Add to the header: "Tasks marked `done` are finished: start at the first task without the mark." Each new task names the commit that its own line numbers refer to. A plan that had one task now gets its `00.plan.md`: the header and `## Questions for Reviewer` move there, and the task file then starts with `# Task 1: …` and the "Part of the plan" line.
 - **New tasks behind a gate:** the first new task starts with the check of the gate, with the same "stop". Leave this step out only when the opening result stands under the step of the gate and no file of the unit before the gate changed after the checked commit. A failed result is also a Question for Reviewer. The answer decides on the repair; only the check opens the gate. §3 defines the gate and its "stop".
 - **Task files:** `NN.<what-the-task-delivers>.md` — a two-digit number, a dot, then kebab-case words that say what the task delivers, e.g. `01.hub-cp-extract-takes-page-ranges.md`.
 - **Index:** with more than one task, `00.plan.md` holds the plan header and the list of tasks. With one task, the task file is the index: `01.<name>.md` holds the header, then the task as `## Task 1: …` without the "Part of the plan" line.
@@ -39,7 +39,7 @@ Write as few tasks as the work allows: each task costs its own implementer, revi
 Inside a task, each step is one action with a checkable result. Decide the kind of each step on its own. A **code step** changes a file that the project compiles, runs or tests; a Markdown or config file is not code, even when it quotes a regex.
 
 - **Code steps are test-first:** write the failing tests, run them and watch them fail, implement, run them and watch them pass, commit.
-- **Any other step** gets its exact content, and a check that can be run, with the result that means it passed. When the project has a checker for the file, such as a linter or a consistency script, change the checker first and watch it fail.
+- **Any other step**, except a commit step, gets its exact content, and a check that can be run, with the result that means it passed. When the project has a checker for the file, such as a linter or a consistency script, change the checker first and watch it fail.
 
 A task with both kinds follows both rules.
 
@@ -128,9 +128,9 @@ A step is done when the implementer can write exactly one reasonable thing from 
 
 - **A test step:** the test file and the behaviors its tests prove, with the source document's exact values. §5 turns them into test names with given → expect.
 - **A code step:** the exact signature, the file it lives in, and the values the source document pins. The body is the implementer's; §5 adds the decisions the signature and tests leave open, and the critical code.
-- **A signature:** write an effectful dependency (time, network, files, a database, randomness, environment, a process) into a new signature from the start. When existing code calls the signature, either keep every existing call working (a default parameter, functional options, an unexported variant), or list each caller and test that the task updates. When the source document fixes the signature, keep it as it is: when it lacks such a dependency, add a Question for Reviewer.
+- **A signature:** write an effectful dependency (time, network, files, a database, randomness, environment, a process) into a new signature from the start. When existing code calls the signature, either keep every existing call working (a default parameter, functional options, an unexported variant), or list each caller and test that the task updates. When the source document fixes the signature, keep it as it is. When neither the signature nor the constructor of its type takes such a dependency, add a Question for Reviewer. Until its ruling, the plan tests only what the fixed signature lets a test reach.
 - **Any other step:** the exact value, wording or ordering that the implementer would otherwise guess, with its reason, and the check.
-- **A verification step:** the command, and the output that means it passed.
+- **A verification step:** the command, and the output that means it passed. A check that needs a helper program gets a step that describes the program in one sentence: what it calls, how often, and what it prints. The plan does not paste the program.
 - **A reference to another task:** that task's Interfaces block.
 
 More than that is a **transcript** of the code; less is a **placeholder**.
@@ -171,7 +171,7 @@ Recommend *review* when one of these holds:
 
 Otherwise recommend *implement*. When the user returns from a review loop, first read [`references/after-review-loop.md`](references/after-review-loop.md): it says which of these conditions still count.
 
-Then ask the user to pick the next step, with the recommended one first and marked: with AskUserQuestion when you have it, else in your reply. The pick is the confirmation, so start it yourself, also when you recommended another one.
+Then ask the user to pick the next step: *review*, *implement* or *stop here*. Put the recommended one first and mark it. Ask with AskUserQuestion when you have it, else in your reply. The pick is the confirmation, so start it yourself, also when you recommended another one.
 
 **Review the plan.** Read `review-loop/SKILL.md`, in the `review-loop` directory beside this skill's own: the Skill tool cannot load it, because only a user can invoke it. Run its one step on the index, without options. You are the author of that loop. Open questions may stay open for the reviewers.
 

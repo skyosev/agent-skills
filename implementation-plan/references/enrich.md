@@ -25,7 +25,7 @@ Pure, deterministic code is called directly, never injected. A code task without
 
 ## What an enrichment block contains
 
-A step gets a block when its implementer could write more than one reasonable thing from it. Pick the recipe that matches the step. Each item is a short line of prose or an exact value.
+A step gets a block when its implementer could write more than one reasonable thing from it. The block stands directly beneath its step, indented with the text of the step. Pick the recipe that matches the step. Each item is a short line of prose or an exact value.
 
 | Step kind | Enrichment contains |
 |---|---|

@@ -1,6 +1,6 @@
 # After a review loop
 
-Read this when the user comes back from a `review-loop` that a closing step started on an artifact, such as a plan's index or a `brainstorm.md`. Any message can be the return. Read the closing step in the skill file again too: a long loop can compact the conversation.
+Read this when the user comes back from a `review-loop` that a closing step started on an artifact, such as a plan's index or a `brainstorm.md`. Any message of the user can be the return. A turn that the driver types is not the return: it names `feedback-get` and the reviews to answer. Read the closing step in the skill file again too: a long loop can compact the conversation.
 
 ## 1. Read the state of the loop
 
@@ -45,7 +45,7 @@ The last review of a reviewer is its line with the highest round. A review that 
 The closing message starts like this sample. The rest comes from the closing step.
 
 ```text
-Review finished: docs/process/2026-12-21-merge-planning-skills/brainstorm.md
+Review finished: docs/process/2026-03-02-invoice-export/brainstorm.md
 3 rounds · 4 reviewers · every review answered · last review of grok: medium
 ```
 
