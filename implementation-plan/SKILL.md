@@ -170,29 +170,6 @@ Report, in a few lines:
 
 - the plan folder, and each plan file with "written", "changed" or "unchanged". On the return from a review loop, each file is "changed" or "unchanged" since that loop began;
 - the tasks, one line each;
-- the open Questions for Reviewer: those without a **Ruling:** under them;
-- the next step that you recommend, with its reason, and the execution skill that *implement* would start, with one reason from the plan.
+- the open Questions for Reviewer: those without a **Ruling:** under them.
 
-Recommend *review* when one of these holds:
-
-- a Question for Reviewer is open;
-- the plan has more than one task: plans break at the interfaces between tasks;
-- the agent that wrote the plan also wrote the source document: nobody has read either one fresh.
-
-Otherwise recommend *implement*. When the user returns from a review loop, first read [`references/after-review-loop.md`](references/after-review-loop.md): it says which of these conditions still count.
-
-Then end your turn with this report and, below it, the question which step comes next, with numbered options: *review*, *implement* and *stop here*. Put the recommended one first and mark it. AskUserQuestion does not fit here: of a longer text before the call, the user may see only a short summary. The pick is the confirmation, so start it yourself, also when you recommended another one.
-
-**Review the plan.** Read `review-loop/SKILL.md`, in the `review-loop` directory beside this skill's own: the Skill tool cannot load it, because only a user can invoke it. Run its one step on the index, without options. You are the author of that loop. Open questions may stay open for the reviewers.
-
-- When the loop starts, end your turn with this sentence: "When the loop has ended, type `next`. I then run the closing step of <absolute path of this SKILL.md> on <absolute path of the index>."
-- When the start refuses, print its message unchanged, then the command to type in Claude Code inside tmux: `/review-loop <path of the index>`. When the message holds a `tmux new-session` command, that command opens this conversation again. So add: "When the loop has ended, type `next` in this conversation, which the `tmux` command opens again. I then run the closing step of <absolute path of this SKILL.md> on <absolute path of the index>."
-
-**Implement.** Ask the user each open Question for Reviewer first. When the user must read more than the question itself, end your turn with that text and the question below it, with numbered options. Apply each answer to every step, interface and check that it touches, and add **Ruling:** with its reason under the question. Then load the execution skill with the Skill tool: the one you named, or the other one when the user asks for it. Give it the index, the sentence about its scripts when the header has one, and the first task that is not marked `done`. Without these skills, work through the task files in order from that task, and run each check.
-
-These are the two execution skills, and the plans that each one fits:
-
-- `superpowers:subagent-driven-development`: a fresh implementer and a fresh reviewer for each task. Fits tasks that depend on each other's interfaces, or a costly mistake.
-- `superpowers:executing-plans`: you implement every task, then one review of the whole branch. Fits one or two tightly scoped tasks.
-
-**Stop here.** Print `/review-loop <path of the index>` (in Claude Code inside tmux), and a prompt for a new session: `Implement the plan <absolute path of the index> with <execution skill>.` When a question is open, the prompt starts with this sentence: `First ask me each Question for Reviewer in <absolute path of the index> that has no Ruling, apply my answer to every step, interface and check that it touches, and add **Ruling:** with its reason under the question.`
+Unless the request asks for this report instead of the closing step, read [`references/closing-step.md`](references/closing-step.md) before you end your turn. It says which next step you recommend, what the user can pick, and how you start the pick.

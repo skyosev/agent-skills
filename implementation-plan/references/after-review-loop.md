@@ -1,6 +1,6 @@
 # After a review loop
 
-Read this when the user comes back from a `review-loop` that a closing step started on an artifact, such as a plan's index or a `brainstorm.md`. Any message of the user can be the return. A turn that the driver types is not the return: it names `feedback-get` and the reviews to answer. The user's answer to a question that you asked in `feedback-get` is not the return either: finish that round with it first. Read the closing step in the skill file again too: a long loop can compact the conversation.
+Read this when the user comes back from a `review-loop` that a closing step started on an artifact, such as a plan's index or a `brainstorm.md`. Any message of the user can be the return. A turn that the driver types is not the return: it names `feedback-get` and the reviews to answer. The user's answer to a question that you asked in `feedback-get` is not the return either: finish that round with it first. Read the closing step in the skill file again too, for a plan together with [`closing-step.md`](closing-step.md): a long loop can compact the conversation.
 
 ## 1. Read the state of the loop
 

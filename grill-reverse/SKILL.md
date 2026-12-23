@@ -28,7 +28,7 @@ Write down, for your own use and never for the artifact:
 
 ## 3 Interview
 
-Run `brainstorm` workflow steps 1–5a and its principles: read its SKILL.md in the `brainstorm` directory beside this one (it is user-invoked only, so the Skill tool cannot load it). The diff shows what was built, not what was needed, so aim the questions at intent:
+Run `brainstorm` workflow steps 1–5a: read its SKILL.md in the `brainstorm` directory beside this one (it is user-invoked only, so the Skill tool cannot load it). The diff shows what was built, not what was needed, so aim the questions at intent:
 
 - Is this behavior change required, or a side effect of the approach?
 - This edge case is handled (or not handled) — is that the requirement?

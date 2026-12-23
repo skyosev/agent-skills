@@ -9,20 +9,7 @@ disable-model-invocation: true
 
 Start by understanding the current project context. Then, relentlessly interview the user about every aspect of the plan until you reach a shared understanding. Walk down each branch of the design tree, resolving dependencies between decisions one-by-one. For each question, provide your recommended answer.
 
-The output is a **brainstorm session document**, not an implementation plan. However, details must be concrete enough to avoid ambiguity. 
-Weak assumptions and underestimated risks are unacceptable—call them out or resolve them.
-
-## What belongs in problem description vs. implementation plan
- 
-| Problem Description (this skill)                            | Implementation plan (separate step)            |
-| ----------------------------------------------------------- | ---------------------------------------------- |
-| _What_ the system must do and _why_                         | _How_ to build it (file changes, task order)   |
-| References to existing material (types, signatures, documents) | Actual changes (code diffs, final wording)   |
-| Pseudo-code or data-flow sketches clarifying behavior       | Step-by-step implementation instructions       |
-| Constraints, invariants, edge cases                         | Detailed test plans with exact assertions      |
-| High-level acceptance criteria                              | CI commands, deployment steps                  |
-
-One exception: after the pick *implement now* (step 7), `brainstorm.md` also lists the file changes, because no plan will hold them.
+The output is a **brainstorm session document**, not an implementation plan. It says what the system must do and why, concrete enough to avoid ambiguity: exact values, samples of the output, and a short sketch of the data flow or the algorithm where words leave doubt. File changes and their order belong to the plan. One exception: after the pick *implement now* (step 7), `brainstorm.md` also lists the file changes, because no plan will hold them.
 
 ## Workflow
 
@@ -42,24 +29,22 @@ Assess if the request mixes multiple high-level concepts. If yes, split into uni
 - **Independent units**: can be implemented and verified separately (prefer this split)
 - **Sequential units**: require an earlier prerequisite slice
 
-Outcome of this step MUST be:
-
-- A named list of units
-- A recommended ordering
+When there is more than one unit, the outcome of this step is a named list of the units and a recommended order.
 
 Rules:
 
 - Prefer the smallest slice that provides user-visible or measurable value.
-- Do not "boil the ocean".
+- Stay on the theme that the user chose. Take in an adjacent concept only when it is required to clarify, make feasible, or verify the proposed ideas.
 
 ### 3 Challenge and validate ideas or proposals
 
 - Does the potential solution solve the right problem, for the right user?
 - Are terms unambiguous (add glossary if needed)?
-- Are there contradictions or missing states (edge cases, error states)?
+- Are there contradictions or missing states (edge cases, error states)? Say bluntly what is unclear or inconsistent.
 - Is the request actually a prerequisite problem (e.g., missing abstraction, missing data model)?
-- Are constraints real or assumed? Flag weak assumptions explicitly.
-- Are the proposed features or requirements justified by user value, or are they "nice to have" features that should be deferred?
+- Are constraints real or assumed? When something "should probably work", verify it or flag it as a risk: an underestimated risk poisons the plan that builds on it.
+- Are the proposed features or requirements justified by user value? Remove a "nice to have" from the design.
+- Does the design bring in an architectural antipattern: a leaky abstraction, cargo cult refactoring, lava layering or premature optimization?
 - Sharpen fuzzy language. When the user uses vague or overloaded terms, propose a precise canonical term. "You're saying 'account' — do you mean the Customer or the User? Those are different things."
 
 ### 4 Ground in what exists
@@ -91,6 +76,8 @@ Write `brainstorm.md` in the session folder (see Artifact folder), by the templa
 
 When you revise an existing `brainstorm.md`, delete its `### Changes` section: the user approved it for the old text.
 
+Then compare each rule that you wrote or changed with this conversation, also the rules for edge cases and error states. A rule that contradicts what the user chose, or what a message told the user, is an error: correct the file. A rule that the user did not choose and that no message told them is one that you decided alone: list it in the closing message under `Decided without you:`. The step is done when every rule is chosen, told or on that list.
+
 ### 7 Closing step
 
 Read your `brainstorm.md` again as it now stands and choose the recommendation. End your turn with the closing message and, below it, the question which step comes next, with numbered options: *implement now*, *review the brainstorm*, *write a plan* and *stop here*. Put the recommended one first and mark it. AskUserQuestion does not fit here, because the user must read the message first. The pick is the confirmation, so start it yourself, also when you recommended another one.
@@ -117,9 +104,13 @@ Brainstorm written: <path of brainstorm.md>
 
 Recommended: <implement now | review the brainstorm | write a plan>.
 Why: <what in the brainstorm decided it, in one sentence>
+Decided without you:
+- <the rule, with its value>
 Changes:
 1. <file>: <the change, with the values that its check uses>
 ```
+
+`Decided without you:` holds the list of step 6. Leave the block out when the list is empty, when this conversation does not hold the interview, and on the return from a review loop, because the user has seen it already.
 
 `Changes:` stands there only when you recommend *implement now*, because the user is then about to approve the list. On the return from a review loop, `after-review-loop.md` gives the first two lines.
 
@@ -135,10 +126,7 @@ Read <absolute path of brainstorm.md>. Implement its Changes by its Decisions. S
 
 #### Review the brainstorm
 
-Read `review-loop/SKILL.md`, in the `review-loop` directory beside this skill's own: the Skill tool cannot load it, because only a user can invoke it. Run its one step on `brainstorm.md`, without options. You are the author of that loop.
-
-- When the loop starts, end your turn with this sentence: "When the loop has ended, type `next`. I then run the closing step of <absolute path of this SKILL.md> on <absolute path of brainstorm.md>."
-- When the start refuses, print its message unchanged, then the command to type in Claude Code inside tmux: `/review-loop <path of brainstorm.md>`. When the message holds a `tmux new-session` command, that command opens this conversation again. So add: "When the loop has ended, type `next` in this conversation, which the `tmux` command opens again. I then run the closing step of <absolute path of this SKILL.md> on <absolute path of brainstorm.md>."
+Read `references/start-review-loop.md` of `implementation-plan`, the directory beside this skill's own, and follow it on `brainstorm.md`.
 
 #### Write a plan
 
@@ -170,20 +158,6 @@ Print the command for each other step, so that a new session can go on:
 - `/review-loop <path of brainstorm.md>` (in Claude Code inside tmux)
 - `/implementation-plan <path of brainstorm.md>` (in Codex: `$implementation-plan <path of brainstorm.md>`)
 - `Read <absolute path of brainstorm.md>. Derive the file changes from its Decisions, show me the list with each open question and each risk, and wait for my approval. Then implement them, stop at a gate that its Units set until the check of the gate passes, and check the result against its Acceptance.`
-
-## Principles
-
-- **Be blunt**: explicitly state what is unclear or inconsistent.
-- **Assume nothing**: if a term has multiple interpretations, define it or ask.
-- **No weak assumptions**: if something "should probably work", verify it or flag it as a risk. Underestimated risks
-  poison downstream plans.
-- **YAGNI ruthlessly**: Remove unnecessary features from all designs. No gold plating or bike-shedding,
-- **Watch for architectural antipatterns**: leaky abstractions, cargo cult refactoring, lava layering or premature optimization. 
-- **Focus**: Keep the conversation and artifacts anchored to the chosen initial theme. Do not expand scope or
-  switch to adjacent concepts unless they are required to clarify, make feasible, or verify the proposed ideas.
-- **No empty sections.** Include only sections with content. Omit a heading, list, or subsection entirely when it
-  would contain zero items — do not include empty lists, placeholder subsections, or negative statements like
-  "none", "N/A", or "no open questions".
 
 ## Artifact folder
 
@@ -262,5 +236,4 @@ Describe behavior as observable outcomes.
 
 Always write `Decisions` and `Acceptance`: the planner and *implement now* read them. `Risks` holds only assumptions that nobody measured.
 
-**IMPORTANT** ensure that the artifact you produced is present in the correct directory. No need to display it in the
-output.
+Include only sections with content. Leave out a heading, list or subsection that would hold nothing, and write no "none", "N/A" or "no open questions" in its place.
