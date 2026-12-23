@@ -155,7 +155,7 @@ When the checklist holds, read [`references/enrich.md`](references/enrich.md) an
 
 ## 6. Closing step
 
-Report, in a few lines:
+Write this report as text in your reply, in a few lines, before the call that asks for the next step. A question tool shows only its question and options, so the user sees nothing of a report that you only planned:
 
 - the plan folder, and each plan file with "written", "changed" or "unchanged". On the return from a review loop, each file is "changed" or "unchanged" since that loop began;
 - the tasks, one line each;

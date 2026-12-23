@@ -92,7 +92,9 @@ When you revise an existing `brainstorm.md`, delete its `### Changes` section: t
 
 ### 7 Closing step
 
-Read your `brainstorm.md` again as it now stands, choose the recommendation, print the closing message, and ask the user to pick the next step: *implement now*, *review the brainstorm*, *write a plan* or *stop here*. Put the recommended one first and mark it. Ask as in step 5a. The pick is the confirmation, so start it yourself, also when you recommended another one.
+Read your `brainstorm.md` again as it now stands and choose the recommendation. Write the closing message as text in your reply, and then ask the user to pick the next step: *implement now*, *review the brainstorm*, *write a plan* or *stop here*. Put the recommended one first and mark it. Ask as in step 5a. The pick is the confirmation, so start it yourself, also when you recommended another one.
+
+This order holds for every question of this step: what the user must read first is text in your reply, before the call that asks. A question tool shows only its question and options, so the user sees nothing of a message that you only planned.
 
 When the user returns from a review loop, first read `references/after-review-loop.md` of `implementation-plan`, the directory beside this skill's own. It says how the loop ended, what you answer first, and what you then recommend.
 
