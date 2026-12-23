@@ -19,7 +19,7 @@ A **code task** has at least one code step (§3 of the skill). Under the Interfa
 - **who implements it** in production, and **who consumes it**;
 - **what the tests substitute** for it.
 
-A dependency is **effectful** when it touches time, network, filesystem, database, randomness, environment or a process, directly or through another module that does. Declare each effectful dependency of the task's code in the Seams block. The signature in the Interfaces block already takes it (§3 of the skill). When it does not, correct the Interfaces block, except for a signature that the source document fixes.
+Declare each effectful dependency (§3 of the skill) of the task's code in the Seams block. The signature in the Interfaces block already takes it. When it does not, correct the Interfaces block, except for a signature that the source document fixes.
 
 Pure, deterministic code is called directly, never injected. A code task without a contract and without an effectful dependency gets `> **Seams:** none — pure` and the reason. A task without code and without a contract has no block.
 
@@ -34,13 +34,12 @@ A step gets a block when its implementer could write more than one reasonable th
 | **Implement step** | Only the **decisions** the signature and the test outline leave open, each with its reason (e.g. "two passes, so that pane order can't change the output"). Behavior the tests already pin is referenced ("pinned by Step 1"), not restated. No open decisions means no block. |
 | **Modify existing file** | Where the change goes (symbol name), what behavior changes, and what must stay as it is. |
 | **Run / verify step** | A block only when the lean step lacks the command or the expected result. Then add just that. |
-| **Any other step** (it changes no code) | The exact value, wording or ordering that the implementer would otherwise guess, each with its reason, and a check that can be run, with the result that means it passed. A line that only restates the step adds nothing. |
+| **Any other step** (it changes no code) | No block. The step itself holds its exact content and its check. |
 | **Commit step** | No block. |
 
-## Two sections you add to the plan
+## The section you add to the plan
 
-- `## Enrichment Decisions` stands at the end of the task file that it concerns. It holds anything the source document does not settle that you had to choose (a glyph set the source document didn't list, how truncation is counted, what happens on overlap). It also logs each value that you took from general knowledge. One line each: the decision, its reason, and which tests or checks pin it. What more than one task relies on is in `## Plan Decisions` of the index. `## Global Constraints` holds only what the source document says.
-- `## Questions for Reviewer` stands at the end of the index, and each item names its task. It holds names of the source document or of existing code that you think are wrong, contradictions between the source document and the existing code, and gaps you couldn't settle.
+`## Enrichment Decisions` stands at the end of the task file that it concerns. It holds anything the source document does not settle that you had to choose (a glyph set the source document didn't list, how truncation is counted, what happens on overlap). It also logs each value that you took from general knowledge. One line each: the decision, its reason, and which tests or checks pin it. What more than one task relies on is in `## Plan Decisions` of the index. `## Global Constraints` holds only what the source document says.
 
 ## The line between shape and code
 
@@ -98,4 +97,8 @@ The lean task produces `class TokenBucket { constructor(capacity: number, refill
 - Code appears only as signatures, declarations, values of the source document, or critical-code blocks, each with a concrete `why` and holding only the lines where that failure would happen.
 - Run, verify and commit steps that already named their command carry no block.
 - Every step that changes no code, except a commit step, has its exact content and a check.
-- Each step works exactly as it is written, for an implementer who has the repository, the index and this task file, and opens a new shell for each command block. A command block sets every variable that it uses, except one that the environment already holds, such as a token: the step names that one. Each file, folder and process that a step needs is in the repository, is named in the step as a condition, or is made by an earlier command or step. Where a step leaves the order or the nesting of two constructs open, and the tool or the test framework accepts only one, the plan states it.
+- Each step works exactly as it is written, for an implementer who has the repository, the index and this task file, and opens a new shell for each command block.
+- A command block sets every variable that it uses, except one that the environment already holds, such as a token: the step names that one.
+- Each file, folder and process that a step needs is in the repository, is named in the step as a condition, or is made by an earlier command or step.
+- A helper program that a check needs has a step that describes it in one sentence: what it calls, how often, and what it prints. The plan does not paste the program.
+- Where a step leaves the order or the nesting of two constructs open, and the tool or the test framework accepts only one, the plan states it.

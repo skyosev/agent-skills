@@ -1,6 +1,6 @@
 ---
 name: implementation-plan
-description: Turn a source document (a brainstorm.md, a spec.md or an issue.md) into a plan of as few task files as the work allows, in its session folder, with seams, test outlines and critical code; then have it reviewed or implemented. Reports omit empty sections — no placeholder headings, empty tables, or negative statements like "no issues found".
+description: Turn a source document (a brainstorm.md, a spec.md or an issue.md) into a plan of as few task files as the work allows, in its session folder, with seams, test outlines and critical code; then have it reviewed or implemented.
 argument-hint: "<source document> [instructions]"
 disable-model-invocation: true
 ---
@@ -19,17 +19,22 @@ Write the plan for an engineer who has seen neither this codebase nor the source
 - The code the source document touches, in every repository it touches: the types and signatures, the tests and their conventions, the lint limits, the test command.
 - The current commit of each repository. Line numbers in the plan refer to it.
 
-Reading is done when you can name, for each requirement of the source document, the file and symbol it changes. One plan covers every unit of the source document, in the order of its `Units`. When the request asks for some units only, plan those, and say so in the Goal line. When a source document without `Units` covers independent subsystems that each ship value alone, suggest one plan per subsystem before you write anything. When the request says to ask nothing, write one plan and put the suggestion in Questions for Reviewer. `## Questions for Reviewer` is a section at the end of the index (§2).
+Reading is done when you can name, for each requirement of the source document, the file and symbol it changes.
+
+### Which units the plan covers
+
+One plan covers every unit of the source document, in the order of its `Units`. When the request asks for some units only, plan those, and say so in the Goal line.
+
+When a source document without `Units` covers independent subsystems that each ship value alone, suggest one plan per subsystem before you write anything. When the request says to ask nothing, write one plan and put the suggestion in `## Questions for Reviewer` (§3).
 
 ## 2. Where the plan goes
 
 A request to run this skill is a request for the files of this section. It is also the go-ahead to write them. Only when you suggest more than one plan to the user (§1), wait for the answer first. A note of Claude Code can name another file for a requested plan, such as `plan-for-review.md`. That file is for a short outline in the chat. It does not take the place of these files, so do not write it.
 
 - **Folder:** the session folder that holds the source document, when it is a document in one, such as a `spec.md`, a `brainstorm.md` or an `issue.md`. For any other source document, a new session folder, placed by the Artifact folder section of `brainstorm/SKILL.md` and named `<Y-m-d>-<name>`: today's date, then kebab-case words that say what the plan delivers (a ticket id first, when the source document has one). Plan files already in the folder are the earlier version of this plan: revise them in place.
-- **The next unit of a source document that already has a plan:** add its tasks to that plan, because a topic has one folder. Update the header: the title and the Goal line cover the new unit, and each Global Constraint, Plan Decision and line of Review Focus that holds only for the earlier unit says so. Then add those of the new unit, with up to five lines of Review Focus. The section in `BACKLOG.md` and the link to it follow the title. In the task list, mark each task that you find implemented as `done`, with its commits, and leave its steps as they are. Add to the header: "Tasks marked `done` are finished: start at the first task without the mark." Each new task names the commit that its own line numbers refer to. A plan that had one task now gets its `00.plan.md`: the header and `## Questions for Reviewer` move there, and the task file then starts with `# Task 1: …` and the "Part of the plan" line.
-- **New tasks behind a gate:** the first new task starts with the check of the gate, with the same "stop". Leave this step out only when the opening result stands under the step of the gate and no file of the unit before the gate changed after the checked commit. A failed result is also a Question for Reviewer. The answer decides on the repair; only the check opens the gate. §3 defines the gate and its "stop".
+- **The next unit of a source document that already has a plan:** its tasks go into that plan. Read [`references/next-unit.md`](references/next-unit.md) before you write them.
 - **Task files:** `NN.<what-the-task-delivers>.md` — a two-digit number, a dot, then kebab-case words that say what the task delivers, e.g. `01.hub-cp-extract-takes-page-ranges.md`.
-- **Index:** with more than one task, `00.plan.md` holds the plan header and the list of tasks. With one task, the task file is the index: `01.<name>.md` holds the header, then the task as `## Task 1: …` without the "Part of the plan" line.
+- **Index:** with more than one task, `00.plan.md` holds the plan header and the list of tasks. With one task, the task file is the index: `01.<name>.md` holds the header, then the task as `## Task 1: …` without the "Part of the plan" line, and `## Questions for Reviewer` last.
 - **Backlog:** follow-up work that this plan defers, but that is worth doing or at least investigating later, goes into `BACKLOG.md` in the folder above the session folder (create it when missing) under `## From <plan title> (<Y-m-d>)`, one `###` item each: what, why it waits, and what would start it. The items live only there; the plan links to the section. An idea the plan rejects for good belongs in the reason of the decision that rejects it.
 
 ## 3. Write the plan
@@ -41,7 +46,7 @@ Write as few tasks as the work allows: each task costs its own implementer, revi
 Inside a task, each step is one action with a checkable result. Decide the kind of each step on its own. A **code step** changes a file that the project compiles, runs or tests; a Markdown or config file is not code, even when it quotes a regex.
 
 - **Code steps are test-first:** write the failing tests, run them and watch them fail, implement, run them and watch them pass, commit.
-- **Any other step**, except a commit step, gets its exact content, and a check that can be run, with the result that means it passed. When the project has a checker for the file, such as a linter or a consistency script, change the checker first and watch it fail.
+- **Any other step**, except a commit step, gets its exact content and a check. When the project has a checker for the file, such as a linter or a consistency script, change the checker first and watch it fail.
 
 A task with both kinds follows both rules.
 
@@ -49,7 +54,7 @@ A task with both kinds follows both rules.
 
 ### Plan header
 
-The index starts with:
+The index holds:
 
 ```markdown
 # [Feature Name] — Implementation Plan
@@ -85,6 +90,10 @@ The index starts with:
 ## After this plan
 
 [Link to the plan's section in `BACKLOG.md`.]
+
+## Questions for Reviewer
+
+[Names of the source document or of existing code that you think are wrong, contradictions between the source document and the existing code, and gaps you couldn't settle. Each item names its task.]
 ```
 
 Keep the index short: the header and a map of the tasks, with each task's detail in its own file. Name the unit of a task only when the source document has more than one.
@@ -124,15 +133,17 @@ Keep the index short: the header and a map of the tasks, with each task's detail
 - [ ] **Step 5: Commit**
 ````
 
+In the index and in every task file, include only sections with content: a heading, list or block that would hold nothing is left out. A plan without deferred work has no "After this plan" section and adds nothing to the backlog.
+
 ### What a step contains
 
 A step is done when the implementer can write exactly one reasonable thing from it: **unambiguous**, not complete.
 
 - **A test step:** the test file and the behaviors its tests prove, with the source document's exact values. §5 turns them into test names with given → expect.
 - **A code step:** the exact signature, the file it lives in, and the values the source document pins. The body is the implementer's; §5 adds the decisions the signature and tests leave open, and the critical code.
-- **A signature:** write an effectful dependency (time, network, files, a database, randomness, environment, a process) into a new signature from the start. When existing code calls the signature, either keep every existing call working (a default parameter, functional options, an unexported variant), or list each caller and test that the task updates. When the source document fixes the signature, keep it as it is. When neither the signature nor the constructor of its type takes such a dependency, add a Question for Reviewer. Until its ruling, the plan tests only what the fixed signature lets a test reach.
-- **Any other step**, except a commit step: the exact value, wording or ordering that the implementer would otherwise guess, with its reason, and the check.
-- **A verification step:** the command, and the output that means it passed. A check that needs a helper program gets a step that describes the program in one sentence: what it calls, how often, and what it prints. The plan does not paste the program.
+- **A signature:** write an effectful dependency into a new signature from the start. A dependency is **effectful** when it touches time, network, files, a database, randomness, environment or a process, directly or through another module that does. When existing code calls the signature, either keep every existing call working (a default parameter, functional options, an unexported variant), or list each caller and test that the task updates. When the source document fixes the signature, keep it as it is. When neither the signature nor the constructor of its type takes such a dependency, add a Question for Reviewer. Until its ruling, the plan tests only what the fixed signature lets a test reach.
+- **Any other step**, except a commit step: the exact value, wording or ordering that the implementer would otherwise guess, with its reason, and a check that can be run, with the result that means it passed. A line that only restates the step adds nothing.
+- **A verification step:** the command, and the output that means it passed.
 - **A reference to another task:** that task's Interfaces block.
 
 More than that is a **transcript** of the code; less is a **placeholder**.
@@ -143,17 +154,15 @@ Run this checklist on your own plan with the source document open, and fix what 
 
 1. **Spec coverage:** each requirement in the source document maps to a task. Add a task for a gap. When the Goal line limits the plan to some units, check the requirements of those units and the constraints that all units share.
 2. **Placeholders:** scan for lines that decide nothing — "TBD", "handle edge cases", "add appropriate validation", "write tests for the above", a type no task defines — and replace each with the decision it stands for.
-3. **Transcripts:** a plan several times longer than its source document holds code. Replace bodies with signatures, test names and assertions.
-4. **Type consistency:** names, signatures and fields match across tasks. `clearLayers()` in Task 3 and `clearFullLayers()` in Task 7 is a bug.
-5. **Review Focus:** each line of the index's Review Focus has its test or its check in the task it names.
-6. **Task count:** a task too small for a reviewer to judge on its own merges into the task it serves. When you merge, renumber the files and update the index.
-7. **Backlog:** every follow-up the plan defers, and every "later" in it, has its item in the plan's section of `BACKLOG.md`, in the form of the items already there.
+3. **Type consistency:** names, signatures and fields match across tasks. `clearLayers()` in Task 3 and `clearFullLayers()` in Task 7 is a bug.
+4. **Task count:** a task too small for a reviewer to judge on its own merges into the task it serves. When you merge, renumber the files and update the index.
+5. **Backlog:** every follow-up the plan defers, and every "later" in it, has its item in the plan's section of `BACKLOG.md`, in the form of the items already there.
 
-The check is done when every item holds for every task that is not marked `done`. A correction that you make later, in §5 or after a review, runs the items that it touches again.
+The check is done when every item holds for every task that is not marked `done`. A correction that you make later, in §5 or after a review, runs the items that it touches again, here and in the self-check of §5.
 
 ## 5. Enrich
 
-When the checklist holds, read [`references/enrich.md`](references/enrich.md) and apply it to every task that is not marked `done`. Detail goes only into a structure that passed §4. When the enrichment shows that a name, a signature, a task boundary or the order of your own plan is wrong, correct it in place.
+When the checklist holds, read [`references/enrich.md`](references/enrich.md) and apply it to every task that is not marked `done`. Detail goes only into a structure that passed §4. When the enrichment shows that a name, a signature, a task boundary or the order of your own plan is wrong, correct it in place. Enrichment is done when every line of the self-check at the end of that file holds for each of these tasks.
 
 ## 6. Closing step
 
@@ -161,7 +170,6 @@ Report, in a few lines:
 
 - the plan folder, and each plan file with "written", "changed" or "unchanged". On the return from a review loop, each file is "changed" or "unchanged" since that loop began;
 - the tasks, one line each;
-- what the checklist changed. Leave this out on the return from a review loop;
 - the open Questions for Reviewer: those without a **Ruling:** under them;
 - the next step that you recommend, with its reason, and the execution skill that *implement* would start, with one reason from the plan.
 
@@ -188,7 +196,3 @@ These are the two execution skills, and the plans that each one fits:
 - `superpowers:executing-plans`: you implement every task, then one review of the whole branch. Fits one or two tightly scoped tasks.
 
 **Stop here.** Print `/review-loop <path of the index>` (in Claude Code inside tmux), and a prompt for a new session: `Implement the plan <absolute path of the index> with <execution skill>.` When a question is open, the prompt starts with this sentence: `First ask me each Question for Reviewer in <absolute path of the index> that has no Ruling, apply my answer to every step, interface and check that it touches, and add **Ruling:** with its reason under the question.`
-
-## No empty sections
-
-Include only sections with content: a heading, list or block that would hold nothing is left out. A plan without deferred work has no "After this plan" section and adds nothing to the backlog.

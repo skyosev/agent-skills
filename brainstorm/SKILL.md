@@ -1,6 +1,6 @@
 ---
 name: brainstorm
-description: Interview the user about a request, challenge it against what already exists (usually the codebase), and write the shared result to brainstorm.md; then start the next step that the user picks. Reports omit empty sections — no placeholder headings, empty tables, or negative statements like "no issues found".
+description: Interview the user about a request, challenge it against what already exists (usually the codebase), and write the shared result to brainstorm.md; then start the next step that the user picks.
 argument-hint: "[request | path of a brainstorm.md or an issue.md]"
 disable-model-invocation: true
 ---
