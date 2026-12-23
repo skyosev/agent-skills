@@ -157,7 +157,7 @@ When the checklist holds, read [`references/enrich.md`](references/enrich.md) an
 
 Report, in a few lines:
 
-- the plan folder, and each plan file with "written", "changed" or "unchanged". On the return from a review loop, "changed" means changed since that loop began;
+- the plan folder, and each plan file with "written", "changed" or "unchanged". On the return from a review loop, each file is "changed" or "unchanged" since that loop began;
 - the tasks, one line each;
 - what the checklist changed. Leave this out on the return from a review loop;
 - the open Questions for Reviewer: those without a **Ruling:** under them;
