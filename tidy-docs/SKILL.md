@@ -63,7 +63,7 @@ docs/process/
 - **Folder name:** a session folder that has this form already keeps its name. A new one takes the date of the topic's oldest document, then kebab-case words for the topic, with a ticket id first when there is one. Take a date from a file name when it has one, else from git: `git log --diff-filter=A --format=%ad --date=short -- <path> | tail -1`.
 - **One topic, one folder:** documents share a folder when they share a slug after the date, or a ticket id in their names or titles. Every other pairing is a decision for the user in the plan. Work made together, such as a batch of plans with one index, stays together as one topic.
 - **File names:** a file whose name carries its date and topic gives both to the folder and takes the name the tree shows for its kind: `brainstorm/2026-07-29-x.md` becomes `2026-07-29-x/brainstorm.md`. An issue file becomes `issue.md` in a session folder of its own, also when no work has started on it. Every other file keeps its name, and a folder moves as one unit with its contents unchanged.
-- **Side folders:** a folder beside a document of the same name (`brainstorm/x/` beside `brainstorm/x.md`) holds that document's probes and samples. Its files go straight into the session folder, where brainstorm puts them today. A name that clashes is a decision for the user.
+- **Side folders:** a folder beside a document of the same name (`brainstorm/x/` beside `brainstorm/x.md`) holds that document's probes and samples. Its files go straight into the session folder, where the `brainstorm` skill puts them today. A name that clashes is a decision for the user.
 
 ## 4. What a tidy changes
 

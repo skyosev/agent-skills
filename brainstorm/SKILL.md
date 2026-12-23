@@ -122,7 +122,7 @@ Changes:
 
 #### Implement now
 
-Write the list of changes that the user saw into `brainstorm.md` as its last section, `### Changes`: one line for each file, with the values that the checks use. When the closing message did not show the list, show it now, with what is still unresolved, above the next question. When the user corrects the list, correct the section too. When the interview settled something that the file does not hold, add it to the file first.
+Write the list of changes that the user saw into `brainstorm.md` as its last section, `### Changes`: one line for each file, with the values that the checks use. When the closing message did not show the list, show it now, with what is still unresolved, above the next question. When the user corrects the list, correct the section, and each line of `Decisions` and `Acceptance` that the correction changes. The section stays: the user approved it as corrected. When the interview settled something that the file does not hold, add it to the file first.
 
 Then ask who implements: this session, a fresh sub-agent or a new session. Without a tool for sub-agents, offer the other two. All three get this instruction. For a new session, print it as the prompt:
 
@@ -215,7 +215,7 @@ In a git worktree, look for these folders in the main checkout too: `git worktre
 
 1. **[Name].** [What it delivers.]
 
-Order: [which unit comes first, and why]
+Order: [which unit comes first, and why. When a check must pass before the next unit starts: that check, and the result that opens the gate]
 
 ### Decisions
 
