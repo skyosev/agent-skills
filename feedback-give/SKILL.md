@@ -26,8 +26,8 @@ The document lives in a session folder, `{root}/{Y-m-d-name}/`: the folder that 
 
 | Document | Written by | Review subfolder |
 |---|---|---|
-| `brainstorm.md` | `grill-plan` | `review-brainstorm/` |
-| `spec.md` | `grill-spec`, `grill-reverse` | `review-spec/` |
+| `brainstorm.md` | `brainstorm` | `review-brainstorm/` |
+| `spec.md` | `grill-reverse` | `review-spec/` |
 | `00.plan.md` and its task files `NN.<name>.md` (a one-task plan is `01.<name>.md` alone) | `implementation-plan` | `review-plan/` |
 
 When the request names only the session folder and the folder holds more than one kind, review the one furthest along: the plan, else the spec, else the brainstorm.

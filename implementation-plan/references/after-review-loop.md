@@ -1,6 +1,6 @@
 # After a review loop
 
-Read this when the user comes back from a `review-loop` that a closing step started on an artifact, such as a plan's index or a `brainstorm.md`. Any message can be the return. Read the closing step in the skill file again too: a long loop can compact the conversation.
+Read this when the user comes back from a `review-loop` that a closing step started on an artifact, such as a plan's index or a `brainstorm.md`. Any message of the user can be the return. A turn that the driver types is not the return: it names `feedback-get` and the reviews to answer. The user's answer to a question that you asked in `feedback-get` is not the return either: finish that round with it first. Read the closing step in the skill file again too: a long loop can compact the conversation.
 
 ## 1. Read the state of the loop
 
@@ -35,18 +35,24 @@ For each `no response:` line, answer that review with `feedback-get` on the arti
 
 ## 3. Recommend
 
-Skip the *review* conditions of the closing step. Two exceptions still give *review*:
+First ask the user each open question that needs their decision. The reviewers gave their views on it already, so another loop would not close it. In a plan, apply the answer to every step, interface and check that it touches, and add **Ruling:** with its reason under the question. In a `brainstorm.md`, the answer becomes a decision with its reason, every line that it touches follows it, and the question goes. When the user must read more than the question itself, end your turn with that text and the question below it, with numbered options.
+
+Then skip the *review* conditions of the closing step. Two exceptions still give *review*:
 
 - an open question remains in the artifact;
 - the last review of a reviewer says `Open severity: high` or `critical`.
 
-The last review of a reviewer is its line with the highest round. A review that somebody added by hand in these rounds counts too: its open points are as real as those of the loop. A last level of `medium`, or a last line that is not a level, is named in the closing message and changes nothing. *Review* always stays an option.
+The last review of a reviewer is its line with the highest round. A review that somebody added by hand in these rounds counts too: its open points are as real as those of the loop. Any other last level, or a last line that is not a level, changes nothing. *Review* always stays an option.
 
 The closing message starts like this sample. The rest comes from the closing step.
 
 ```text
-Review finished: docs/process/2026-12-21-merge-planning-skills/brainstorm.md
+Review finished: docs/process/2026-03-02-invoice-export/brainstorm.md
 3 rounds · 4 reviewers · every review answered · last review of grok: medium
 ```
 
-This holds only on the return from that loop. A later revision of the artifact uses every condition of the closing step again, because no reviewer saw it.
+Count the rounds and the reviewers of this loop only. Name each reviewer whose last line is not `Open severity: none`, with its level or with `no level`: `last review of codex: low, of grok: medium`. When there is no such reviewer, write `last review of all: none`.
+
+A change that you make in answer to the last round, or to a question above, belongs to the loop: it brings no *review* condition back. When it changes more than wording, name it in one line directly below these two lines.
+
+This section holds only on the return from that loop. A revision of the artifact after your closing message uses every condition of the closing step again, because no reviewer saw it.

@@ -28,7 +28,7 @@ Write down, for your own use and never for the artifact:
 
 ## 3 Interview
 
-Run `grill-plan` workflow steps 1–5a and its principles: read its SKILL.md in the `grill-plan` directory beside this one (it is user-invoked only, so the Skill tool cannot load it). The diff shows what was built, not what was needed, so aim the questions at intent:
+Run `brainstorm` workflow steps 1–5a and its principles: read its SKILL.md in the `brainstorm` directory beside this one (it is user-invoked only, so the Skill tool cannot load it). The diff shows what was built, not what was needed, so aim the questions at intent:
 
 - Is this behavior change required, or a side effect of the approach?
 - This edge case is handled (or not handled) — is that the requirement?
@@ -39,7 +39,7 @@ Skip step 5b: a render of the branch shows the solution. A capture of the base s
 
 ## 4 Write the artifact
 
-Write `spec.md` in the session folder that the Artifact folder section of `grill-plan` sets. The folder name, title and text never name the branch, the PR/MR or its author, and never say the work exists.
+Write `spec.md` in the session folder that the Artifact folder section of `brainstorm` sets. The folder name, title and text never name the branch, the PR/MR or its author, and never say the work exists.
 
 Every sentence is one of: a fact about the system at the merge base, a need, a constraint, an observable outcome, or an open question. Sections, in this order, omitting any that would be empty:
 
