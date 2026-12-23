@@ -1,6 +1,6 @@
 # After a review loop
 
-Read this when the user comes back from a `review-loop` that a closing step started on an artifact, such as a plan's index or a `brainstorm.md`. Any message of the user can be the return. A turn that the driver types is not the return: it names `feedback-get` and the reviews to answer. Read the closing step in the skill file again too: a long loop can compact the conversation.
+Read this when the user comes back from a `review-loop` that a closing step started on an artifact, such as a plan's index or a `brainstorm.md`. Any message of the user can be the return. A turn that the driver types is not the return: it names `feedback-get` and the reviews to answer. The user's answer to a question that you asked in `feedback-get` is not the return either: finish that round with it first. Read the closing step in the skill file again too: a long loop can compact the conversation.
 
 ## 1. Read the state of the loop
 
@@ -35,7 +35,7 @@ For each `no response:` line, answer that review with `feedback-get` on the arti
 
 ## 3. Recommend
 
-First ask the user each open question that needs their decision. The reviewers gave their views on it already, so another loop would not close it. In a plan, apply the answer to every step, interface and check that it touches, and add **Ruling:** with its reason under the question. In a `brainstorm.md`, the answer becomes a decision with its reason, every line that it touches follows it, and the question goes.
+First ask the user each open question that needs their decision. When the user must read more than the question itself, end your turn with that text and the question below it, with numbered options. The reviewers gave their views on it already, so another loop would not close it. In a plan, apply the answer to every step, interface and check that it touches, and add **Ruling:** with its reason under the question. In a `brainstorm.md`, the answer becomes a decision with its reason, every line that it touches follows it, and the question goes.
 
 Then skip the *review* conditions of the closing step. Two exceptions still give *review*:
 

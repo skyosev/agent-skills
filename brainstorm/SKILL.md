@@ -125,7 +125,7 @@ Changes:
 
 #### Implement now
 
-Write the list of changes that the user saw into `brainstorm.md` as its last section, `### Changes`: one line for each file, with the values that the checks use. When the closing message did not show the list, show it now, with what is still unresolved, above the next question. When the user corrects the list, correct the section, and each line of `Decisions` and `Acceptance` that the correction changes. The section stays: the user approved it as corrected. When the interview settled something that the file does not hold, add it to the file first.
+Write the list of changes that the user saw into `brainstorm.md` as its last section, `### Changes`: one line for each file, with the values that the checks use. When the closing message did not show the list, show it now, with what is still unresolved, above the next question. When the user corrects the list, correct the section, and each line of `Decisions` and `Acceptance` that the correction changes. An answer to an open question becomes a decision, and the question goes. The section stays: the user approved it as corrected. When the interview settled something that the file does not hold, add it to the file first.
 
 Then ask who implements: this session, a fresh sub-agent or a new session. Without a tool for sub-agents, offer the other two. All three get this instruction. For a new session, print it as the prompt:
 
@@ -138,7 +138,7 @@ Read <absolute path of brainstorm.md>. Implement its Changes by its Decisions. S
 Read `review-loop/SKILL.md`, in the `review-loop` directory beside this skill's own: the Skill tool cannot load it, because only a user can invoke it. Run its one step on `brainstorm.md`, without options. You are the author of that loop.
 
 - When the loop starts, end your turn with this sentence: "When the loop has ended, type `next`. I then run the closing step of <absolute path of this SKILL.md> on <absolute path of brainstorm.md>."
-- When the start refuses, print its message unchanged, then the command to type in Claude Code inside tmux: `/review-loop <path of brainstorm.md>`.
+- When the start refuses, print its message unchanged, then the command to type in Claude Code inside tmux: `/review-loop <path of brainstorm.md>`. When the message holds a `tmux new-session` command, that command opens this conversation again. So add: "When the loop has ended, type `next` there. I then run the closing step of <absolute path of this SKILL.md> on <absolute path of brainstorm.md>."
 
 #### Write a plan
 
@@ -155,12 +155,12 @@ Instead of the closing step, return its report without a recommendation as your 
 Ask nothing: a question goes into Questions for Reviewer.
 ```
 
-The path of the skill is the `implementation-plan` directory beside the directory from which you loaded this skill. When you have no such sub-agent, print `/implementation-plan <path of brainstorm.md> <instructions>` for a new session, and start nothing.
+The path of the skill is the `implementation-plan` directory beside the directory from which you loaded this skill. When you have no such sub-agent, print `/implementation-plan <path of brainstorm.md> <instructions>` for a new session, and start nothing. In Codex, print `$implementation-plan` in place of `/implementation-plan`.
 
 When the planner returns:
 
 1. **Check its report against the folder.** The report is there, the index lists the same tasks, every file that the report or the index names exists, and the file of each task has the heading of that task. Without the report, a plan in the folder is no sign of success: it can be an older one. When the check fails, say what is missing, show the planner's last message, and ask the user to pick the next step again. A new dispatch is the user's pick, and the plan is never written in this session.
-2. **Give the rulings.** Read `implementation-plan/SKILL.md`, and in the plan `## Questions for Reviewer`, `## Plan Decisions` and each `## Enrichment Decisions`. For each entry that the interview settled, first correct `brainstorm.md`, which failed to carry that decision. Then change every step, interface and check of the plan that it touches, and add **Ruling:** with its reason under the entry.
+2. **Give the rulings.** Read `implementation-plan/SKILL.md`, and in the plan `## Questions for Reviewer`, `## Plan Decisions` and each `## Enrichment Decisions`. For each entry that the interview settled, first correct `brainstorm.md`, which failed to carry that decision. Then change every step, interface and check of the plan that it touches, and add **Ruling:** with its reason under the entry. A question that the interview did not settle gets no **Ruling:** from you: write your recommendation under it and leave it open. It goes to the user with the closing message, and you apply the answer in the same way.
 3. **Run the closing step of that skill** on the plan as it now is. You are also the author of its review loop: you hold the interview.
 
 #### Stop here
@@ -168,8 +168,8 @@ When the planner returns:
 Print the command for each other step, so that a new session can go on:
 
 - `/review-loop <path of brainstorm.md>`
-- `/implementation-plan <path of brainstorm.md>`
-- `Read <absolute path of brainstorm.md>. Derive the file changes from its Decisions, show me the list, and wait for my approval. Then implement them, stop at a gate that its Units set until the check of the gate passes, and check the result against its Acceptance.`
+- `/implementation-plan <path of brainstorm.md>` (in Codex: `$implementation-plan <path of brainstorm.md>`)
+- `Read <absolute path of brainstorm.md>. Derive the file changes from its Decisions, show me the list with each open question and each risk, and wait for my approval. Then implement them, stop at a gate that its Units set until the check of the gate passes, and check the result against its Acceptance.`
 
 ## Principles
 
@@ -241,6 +241,10 @@ Describe behavior as observable outcomes.
 #### Includes
 
 - ...
+
+#### Excludes
+
+- [What this leaves out, and why.]
 
 ### Acceptance
 
