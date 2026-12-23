@@ -74,6 +74,7 @@ Ask what the plan changes or builds on, and read it. Usually that is the code. I
 ### 5a Ask targeted questions
 
 - Ask the smallest set of questions that materially affects behavior, scope boundaries, acceptance criteria, or feasibility: with AskUserQuestion when you have it, else in your reply
+- Use AskUserQuestion only for a question that stands on its own. Of a longer text that you write before the call in the same turn, the user may see only a short summary. When they must read something first, such as a sample, a comparison or a list of changes, end your turn with it and the question below it, with numbered options.
 - Prefer multiple choice questions when possible, but open-ended is fine too
 - Present options conversationally with your recommendation and rationale
 - When domain relationships are being discussed, stress-test them with specific scenarios. Invent scenarios that probe edge cases and force the user to be precise about the boundaries between concepts.
@@ -92,9 +93,9 @@ When you revise an existing `brainstorm.md`, delete its `### Changes` section: t
 
 ### 7 Closing step
 
-Read your `brainstorm.md` again as it now stands and choose the recommendation. Write the closing message as text in your reply, and then ask the user to pick the next step: *implement now*, *review the brainstorm*, *write a plan* or *stop here*. Put the recommended one first and mark it. Ask as in step 5a. The pick is the confirmation, so start it yourself, also when you recommended another one.
+Read your `brainstorm.md` again as it now stands and choose the recommendation. End your turn with the closing message and, below it, the question which step comes next, with numbered options: *implement now*, *review the brainstorm*, *write a plan* and *stop here*. Put the recommended one first and mark it. AskUserQuestion does not fit here, because the user must read the message first. The pick is the confirmation, so start it yourself, also when you recommended another one.
 
-This order holds for every question of this step: what the user must read first is text in your reply, before the call that asks. A question tool shows only its question and options, so the user sees nothing of a message that you only planned.
+Step 5a also says how to ask each later question of this step.
 
 When the user returns from a review loop, first read `references/after-review-loop.md` of `implementation-plan`, the directory beside this skill's own. It says how the loop ended, what you answer first, and what you then recommend.
 

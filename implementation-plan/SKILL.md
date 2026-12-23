@@ -155,7 +155,7 @@ When the checklist holds, read [`references/enrich.md`](references/enrich.md) an
 
 ## 6. Closing step
 
-Write this report as text in your reply, in a few lines, before the call that asks for the next step. A question tool shows only its question and options, so the user sees nothing of a report that you only planned:
+Report, in a few lines:
 
 - the plan folder, and each plan file with "written", "changed" or "unchanged". On the return from a review loop, each file is "changed" or "unchanged" since that loop began;
 - the tasks, one line each;
@@ -171,7 +171,7 @@ Recommend *review* when one of these holds:
 
 Otherwise recommend *implement*. When the user returns from a review loop, first read [`references/after-review-loop.md`](references/after-review-loop.md): it says which of these conditions still count.
 
-Then ask the user to pick the next step: *review*, *implement* or *stop here*. Put the recommended one first and mark it. Ask with AskUserQuestion when you have it, else in your reply. The pick is the confirmation, so start it yourself, also when you recommended another one.
+Then end your turn with this report and, below it, the question which step comes next, with numbered options: *review*, *implement* and *stop here*. Put the recommended one first and mark it. AskUserQuestion does not fit here: of a longer text before the call, the user may see only a short summary. The pick is the confirmation, so start it yourself, also when you recommended another one.
 
 **Review the plan.** Read `review-loop/SKILL.md`, in the `review-loop` directory beside this skill's own: the Skill tool cannot load it, because only a user can invoke it. Run its one step on the index, without options. You are the author of that loop. Open questions may stay open for the reviewers.
 
