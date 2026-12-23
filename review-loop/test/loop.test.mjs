@@ -47,7 +47,7 @@ const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encodi
 
 // A temp git repository with a nested docs/process repository and one session folder, the fake harness programs,
 // and the shim that stands in for tmux. Several tmux servers can share one project.
-function project(t, { env = {} } = {}) {
+function project(t, { env = {}, document = 'brainstorm.md', reviewDir = 'review-brainstorm' } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'review-loop-test-')));
   const repo = join(root, 'repo');
   const bin = join(root, 'bin');
@@ -70,10 +70,10 @@ function project(t, { env = {} } = {}) {
   const session = join(docs, SESSION_FOLDER);
   mkdirSync(session, { recursive: true });
   git(docs, 'init', '-q');
-  writeFileSync(join(session, 'brainstorm.md'), '# Brainstorm\n');
+  writeFileSync(join(session, document), '# A document\n');
   git(docs, 'add', '-A');
   git(docs, 'commit', '-q', '-m', 'add ' + SESSION_FOLDER);
-  const ws = { repo, docs, session, document: join(session, 'brainstorm.md'), reviewDir: join(session, 'review-brainstorm') };
+  const ws = { repo, docs, session, document: join(session, document), reviewDir: join(session, reviewDir) };
   for (const [program, harness] of [['claude', 'claude'], ['codex', 'codex'], ['agy', 'agy'], ['grok', 'grok']]) {
     writeFileSync(join(bin, program), '#!/bin/sh\nFAKE_HARNESS=' + harness + ' exec ' + quote(process.execPath) + ' ' + quote(FAKE) + ' "$@"\n');
     chmodSync(join(bin, program), 0o755);
@@ -219,7 +219,8 @@ async function server(p, { cols = 200, rows = 36, command = 'bash --norc --nopro
 }
 
 const setup = async (t, options = {}) => {
-  const p = project(t, { env: options.projectEnv });
+  const { projectEnv: env, document, reviewDir } = options;
+  const p = project(t, { env, document, reviewDir });
   const s = await server(p, options);
   return { p, s };
 };
@@ -319,6 +320,14 @@ describe('review-loop in tmux', { skip: !hasTmux && 'tmux is not installed', con
     const events = p.trace();
     assertEachOnce(p.prompts(), ['codex|1', 'gemini|1', 'gemini|2', 'author|1', 'author|2']);
     assert.ok(events.some((e) => e.event === 'reviewer.left' && e.agent === 'codex' && e.round === 1 && e.reason === 'rounds'));
+  });
+
+  it('keeps the rounds of a senior-review report in the folder of that report', async (t) => {
+    const { p, s } = await setup(t, { document: '2026-12-17-senior-review-opus-5-5.md', reviewDir: 'review-2026-12-17-senior-review-opus-5-5' });
+    s.startLoop('--reviewers codex --rounds 1');
+    await s.untilFinished();
+    assertEachOnce(p.prompts(), ['codex|1', 'author|1']);
+    assert.match(p.ledger(), /^# Review ledger: 2026-12-17-senior-review-opus-5-5\.md\n.* · round 1 · codex · reviewed · .*\n.* · round 1 · author · feedback addressed · /);
   });
 
   describe('the severity rule', { concurrency: 6 }, () => {

@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # pr-comments
 
-Put this review on the pull request as draft comments: $ARGUMENTS (a PR or MR number or URL, then the review: a file path or an artifact link). With no review named, use the review in this conversation. With no pull request named, ask.
+Put this review on the pull request as draft comments: $ARGUMENTS (a PR or MR number or URL, then the review: a file path or an artifact link). With no review named, use the review in this conversation. With no pull request named, take the one that the review names, such as the URL under `Surface` in a `senior-review` report. Ask when the review names none or several.
 
 You create drafts only: one pending review on GitHub, draft notes on GitLab. Only the user sees the drafts, and the user submits the review. You never publish, approve or request changes.
 
@@ -25,11 +25,13 @@ A finding is one problem with its reason and its fix. One finding becomes one co
 
 - The verdict becomes the `summary`: two or three sentences to the author on whether the change can merge and the main reason. A review with no verdict gets no summary.
 - Other sections that are not findings (scope, known trade-offs, filtered-out lists) become no comment.
+- A line under `Spec` that points at a finding, as in "(finding 3)", is no finding of its own.
+- From a review of several pull requests, take only the findings of this one.
 - A finding that an open thread or one of your drafts already raises becomes no comment, also when it adds a fix. It goes in the report with that thread's place.
 
 ## 3. Place each finding
 
-Find the code that the finding quotes in the head commit that `threads` printed, and take the line number from there. If the local checkout is at another commit, read files with `git show <head>:<path>`. The number in the review is a hint: the branch can have moved since the review.
+Find the code that the finding quotes in the head commit that `threads` printed, and take the line number from there. If the local checkout is at another commit, read files with `git show <head>:<path>`. The number in the review is a hint: the branch can have moved since the review. A finding whose problem is gone from the head commit, or was never in the pull request, becomes no comment. It goes in the report with that reason.
 
 | The finding is about | Comment |
 | --- | --- |
@@ -118,10 +120,11 @@ Tell it to list every case and to suggest no rewrite. Then act on each finding: 
 
 ## 6. Check, then create the drafts
 
-Write `comments.json`, one object per comment with the keys from step 3:
+Write `comments.json`: `head`, the commit that `threads` printed and at which you placed the comments, then one object per comment with the keys from step 3:
 
 ````json
-{"summary": "**Do not merge yet.** The export drops the last page of every result, and no test has more than one page.",
+{"head": "3f1c9a7be2d84560c1f7a9b3e5d20846fa7c1b9e",
+ "summary": "**Do not merge yet.** The export drops the last page of every result, and no test has more than one page.",
  "comments": [
   {"path": "export/pager.py", "line": 17,
    "body": "**issue (blocking):** The export never returns the last page.\n\n`range(1, pages)` stops one page early: a result of 3 pages returns 2. The spec says \"The export contains every row.\"\n\n```suggestion\n    for page in range(1, pages + 1):\n```"},
@@ -134,7 +137,7 @@ $P post <pr> comments.json --dry-run   # checks every comment against the diff, 
 $P post <pr> comments.json             # creates the drafts
 ```
 
-Run the real `post` after the dry run accepts every comment, and one time only: a second run creates every draft again. If it reports failed comments, post those alone.
+Run the real `post` after the dry run accepts every comment, and one time only: a second run creates every draft again. If it reports failed comments, post those alone. When `post` says that the pull request has another head commit by now, go back to step 1 and place each comment again at the new one.
 
 ## 7. Report
 

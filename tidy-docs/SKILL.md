@@ -56,7 +56,8 @@ docs/process/
     ├── brainstorm.md          brainstorm
     ├── spec.md                grill-reverse
     ├── 00.plan.md, NN.*.md    implementation-plan
-    ├── review-brainstorm/, review-spec/, review-plan/    feedback-give, feedback-get
+    ├── {Y-m-d}-senior-review-{model}.md    senior-review; the date stays in the name
+    ├── review-brainstorm/, review-spec/, review-plan/, review-<report name>/    feedback-give, feedback-get
     └── probes, research, reports, handoffs, under any name
 ```
 

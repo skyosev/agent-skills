@@ -258,6 +258,7 @@ export const harnessOf = (program) => own(HARNESS_BY_PROGRAM, basename(program))
 const REVIEW_DIRS = { 'brainstorm.md': 'review-brainstorm', 'spec.md': 'review-spec', '00.plan.md': 'review-plan' };
 const PLAN_TASK_FILE = /^\d\d\..+\.md$/;
 const FIRST_PLAN_TASK_FILE = /^01\..+\.md$/;
+const SENIOR_REVIEW_REPORT = /^\d{4}-\d{2}-\d{2}-senior-review-.+\.md$/;
 
 export function reviewDirOf(document, siblings) {
   const file = basename(document);
@@ -266,7 +267,8 @@ export function reviewDirOf(document, siblings) {
     throw new Error(file + ' is a task file of a plan with an index: review 00.plan.md, since feedback-give reviews the whole plan from its index');
   }
   if (!dir && FIRST_PLAN_TASK_FILE.test(file)) dir = 'review-plan';
-  if (!dir) throw new Error(file + ' is not a document the feedback skills review: use brainstorm.md, spec.md or 00.plan.md');
+  if (!dir && SENIOR_REVIEW_REPORT.test(file)) dir = 'review-' + file.replace(/\.md$/, '');
+  if (!dir) throw new Error(file + ' is not a document the feedback skills review: use brainstorm.md, spec.md, 00.plan.md or a senior-review report');
   return join(dirname(document), dir);
 }
 

@@ -203,7 +203,7 @@ Use the feedback-get skill on `docs/process/2026-12-20-export/brainstorm.md`. An
 <p>Before it types, the driver reads the pane's screen and finds the agent's input box. It types only when the box is empty. When the box holds your draft, or a dialog covers it, the strip shows <code>waiting: draft or dialog</code> and the driver tries again on the next second.</p>
 
 <h3>Who writes what</h3>
-<p>Everything lives in one review folder next to the document: <code>review-brainstorm/</code>, <code>review-spec/</code> or <code>review-plan/</code>.</p>
+<p>Everything lives in one review folder next to the document: <code>review-brainstorm/</code>, <code>review-spec/</code>, <code>review-plan/</code>, or <code>review-&lt;report name&gt;/</code> for a <code>senior-review</code> report.</p>
 <table>
 <tr><th>Writer</th><th>Files</th><th>Read by</th></tr>
 <tr><td>Each reviewer (<code>feedback-give</code>)</td><td><code>round-N-&lt;reviewer&gt;.md</code>, and one <code>reviewed</code> line appended to <code>ledger.md</code></td><td>the author; the driver reads only the ledger line and the review's last line, <code>Open severity: …</code>, for the severity rule</td></tr>

@@ -10,7 +10,8 @@
 `origin` remote of the current directory). Needs `gh` or `glab`, logged in to that host.
 
 comments.json:
-    {"summary": "markdown, optional",
+    {"head": "the commit that `threads` printed, at which the comments are placed",
+     "summary": "markdown, optional",
      "comments": [
        {"path": "a.py", "line": 28, "body": "..."},                    line 28 of the new file
        {"path": "a.py", "start_line": 27, "line": 30, "body": "..."},  lines 27-30 of the new file
@@ -22,9 +23,12 @@ comments.json:
 A body may hold one ```suggestion block. It replaces exactly the commented lines of the new file.
 A place written as `dir/file.py:8` or `dir/file.py:8-12` becomes a link to those lines at the head commit.
 A commit of the pull request written as its hash, `27b4a576`, becomes a link to that commit.
+`post` writes nothing when the pull request has another head commit than `head`.
 Nothing is published: GitHub gets one pending review, GitLab gets draft notes.
 """
+import contextlib
 import hashlib
+import io
 import json
 import re
 import subprocess
@@ -452,6 +456,43 @@ def target(reference):
     return (GitHub if on_github else GitLab)(host, repo, int(number))
 
 
+def post(host, review, dry_run):
+    placed_at = review.get("head")
+    if not placed_at:
+        sys.exit("The comments file has no \"head\". Add the commit that `threads` printed when you placed the comments. Nothing was written.")
+    if placed_at != host.head:
+        sys.exit(f"The comments were placed at {placed_at}, and the pull request is at {host.head} now. Read the pull request "
+                 "again, place each comment at that commit, and update \"head\". Nothing was written.")
+    files, placed_comments, misplaced = parse_diff(host.diff), [], []
+    for index, comment in enumerate(review.get("comments", [])):
+        try:
+            placed_comments.append(place(comment, files, host.lines_outside_hunks_allowed))
+        except ValueError as problem:
+            misplaced.append(f"comments[{index}] ({preview(comment.get('body', ''))[:50]}): {problem}")
+    if misplaced:
+        print("\n".join(misplaced))
+        print(f"\n{len(misplaced)} of {len(review['comments'])} comments cannot be placed. Nothing was written.")
+        return 1
+    for index, placed in enumerate(placed_comments):
+        print(f"comments[{index}] -> {describe(placed)}")
+    if dry_run:
+        print(f"\nAll {len(placed_comments)} comments fit the diff at {host.head[:8]}. Dry run: nothing was written.")
+        return 0
+    # ponytail: each text gets its own link targets. Two general comments that name files of one name and line
+    # in different folders share one GitHub review text, and the first target wins. Link the joined text then.
+    host.load_commits()
+    for placed in placed_comments:
+        placed["body"] = add_links(placed["body"], host)
+    summary = add_links(review.get("summary", "").strip(), host)
+    failures, url = host.post(placed_comments, summary)
+    for index, reason in failures:
+        print(f"FAILED {'summary' if index is None else f'comments[{index}]'}: {reason}")
+    drafted = len(placed_comments) - sum(index is not None for index, _ in failures)
+    print(f"\n{drafted} of {len(placed_comments)} comments are drafts now{', and the summary' * bool(summary)}. "
+          f"Nothing is published: {url}")
+    return 1 if failures else 0
+
+
 def main(argv):
     if len(argv) < 2 or argv[0] not in ("threads", "diff", "post"):
         sys.exit(__doc__)
@@ -472,34 +513,7 @@ def main(argv):
             sys.exit(__doc__)
         with open(argv[2]) as handle:
             review = json.load(handle)
-        files, placed_comments, misplaced = parse_diff(host.diff), [], []
-        for index, comment in enumerate(review.get("comments", [])):
-            try:
-                placed_comments.append(place(comment, files, host.lines_outside_hunks_allowed))
-            except ValueError as problem:
-                misplaced.append(f"comments[{index}] ({preview(comment.get('body', ''))[:50]}): {problem}")
-        if misplaced:
-            print("\n".join(misplaced))
-            print(f"\n{len(misplaced)} of {len(review['comments'])} comments cannot be placed. Nothing was written.")
-            return 1
-        for index, placed in enumerate(placed_comments):
-            print(f"comments[{index}] -> {describe(placed)}")
-        if "--dry-run" in argv:
-            print(f"\nAll {len(placed_comments)} comments fit the diff at {host.head[:8]}. Dry run: nothing was written.")
-            return 0
-        # ponytail: each text gets its own link targets. Two general comments that name files of one name and line
-        # in different folders share one GitHub review text, and the first target wins. Link the joined text then.
-        host.load_commits()
-        for placed in placed_comments:
-            placed["body"] = add_links(placed["body"], host)
-        summary = add_links(review.get("summary", "").strip(), host)
-        failures, url = host.post(placed_comments, summary)
-        for index, reason in failures:
-            print(f"FAILED {'summary' if index is None else f'comments[{index}]'}: {reason}")
-        drafted = len(placed_comments) - sum(index is not None for index, _ in failures)
-        print(f"\n{drafted} of {len(placed_comments)} comments are drafts now{', and the summary' * bool(summary)}. "
-              f"Nothing is published: {url}")
-        return 1 if failures else 0
+        return post(host, review, dry_run="--dry-run" in argv)
     except ApiError as error:
         sys.exit(f"The host refused: {error}")
 
@@ -555,6 +569,23 @@ rename to new.py
     linked = add_links("In `27b4a576`, not `27b4a5` or `27b4a57` or `1234567`; [`fa9a6e2c`](u).\n```\n`27b4a576`\n```", links)
     assert linked == ("In [27b4a576][], not `27b4a5` or `27b4a57` or `1234567`; [`fa9a6e2c`](u).\n```\n`27b4a576`\n```\n\n"
                       '[27b4a576]: https://h/commit/27b4a57698292753 "Say \\"x\\""'), linked
+
+    def write_drafts(*_):
+        raise AssertionError("wrote drafts that were placed at another commit")
+
+    host = SimpleNamespace(**vars(links), head="b" * 40, diff=diff, lines_outside_hunks_allowed=False,
+                           load_commits=lambda: None, post=write_drafts)
+    comments = [{"path": "a.py", "line": 3, "body": "x"}]
+    with contextlib.redirect_stdout(io.StringIO()):
+        assert post(host, {"head": host.head, "comments": comments}, dry_run=True) == 0
+        for review in ({"head": "a" * 40, "comments": comments}, {"comments": comments}):
+            for dry_run in (True, False):
+                try:
+                    post(host, review, dry_run)
+                except SystemExit as refusal:
+                    assert "Nothing was written" in str(refusal), refusal
+                    continue
+                raise AssertionError(f"accepted head {review.get('head')}, dry_run {dry_run}")
     print("self-check passed")
 
 

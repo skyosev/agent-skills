@@ -265,6 +265,18 @@ describe('reviewDirOf', () => {
     assert.equal(reviewDirOf(DOC, new Set(['brainstorm.md'])), 'docs/process/2026-12-17-probe loop/review-brainstorm');
     assert.equal(reviewDirOf('spec.md', new Set(['spec.md'])), 'review-spec');
   });
+
+  it('gives each senior-review report a folder of its own', () => {
+    const report = '2026-12-17-senior-review-opus-5-5.md';
+    const dir = 'docs/p/review-2026-12-17-senior-review-opus-5-5';
+    assert.equal(reviewDirOf('docs/p/' + report, new Set([report])), dir);
+    assert.equal(reviewDirOf('docs/p/' + report, new Set(['00.plan.md', report])), dir);
+    assert.equal(reviewDirOf('docs/p/2026-12-18-senior-review-opus-5-5.md', new Set([report])), 'docs/p/review-2026-12-18-senior-review-opus-5-5');
+  });
+
+  it('names the report when it refuses another dated file', () => {
+    assert.throws(() => reviewDirOf('docs/p/2026-12-17-notes.md', new Set()), /2026-12-17-notes\.md is not a document .*senior-review report/);
+  });
 });
 
 describe('planStart', () => {

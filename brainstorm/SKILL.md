@@ -84,11 +84,11 @@ Read your `brainstorm.md` again as it now stands and choose the recommendation. 
 
 Step 5a also says how to ask each later question of this step.
 
-When the user returns from a review loop, first read `references/after-review-loop.md` of `implementation-plan`, the directory beside this skill's own. It says how the loop ended, what you answer first, and what you then recommend.
+When the user returns from a review loop, first read [`after-review-loop.md`](../review-loop/references/after-review-loop.md). It says how the loop ended, what you answer first, and what then decides the recommendation. Before you recommend, ask the user each open question that needs their decision: the reviewers gave their views on it already, so another loop would not close it. The answer becomes a decision with its reason, every line that it touches follows it, and the question goes.
 
 #### Recommend
 
-Take the first row that matches. The *review* conditions that `after-review-loop.md` speaks of are the first row.
+Take the first row that matches. The first row holds the *review* conditions. After a review loop, one of them still counts: an open question remains.
 
 | Recommend | When any of these holds |
 |---|---|
@@ -112,7 +112,7 @@ Changes:
 
 `Decided without you:` holds the list of step 6. Leave the block out when the list is empty, when this conversation does not hold the interview, and on the return from a review loop, because the user has seen it already.
 
-`Changes:` stands there only when you recommend *implement now*, because the user is then about to approve the list. On the return from a review loop, `after-review-loop.md` gives the first two lines.
+`Changes:` stands there only when you recommend *implement now*, because the user is then about to approve the list. On the return from a review loop, [`after-review-loop.md`](../review-loop/references/after-review-loop.md) gives the first two lines.
 
 #### Implement now
 
@@ -126,7 +126,7 @@ Read <absolute path of brainstorm.md>. Implement its Changes by its Decisions. S
 
 #### Review the brainstorm
 
-Read `references/start-review-loop.md` of `implementation-plan`, the directory beside this skill's own, and follow it on `brainstorm.md`.
+Read [`start-review-loop.md`](../review-loop/references/start-review-loop.md) and follow it on `brainstorm.md`.
 
 #### Write a plan
 
@@ -161,7 +161,7 @@ Print the command for each other step, so that a new session can go on:
 
 ## Artifact folder
 
-Every topic gets its own session folder, `{root}/{Y-m-d}-{topic}/`: today's date, then kebab-case words for the topic, with a ticket id first when there is one. The artifact and every file made for it (probes, samples, captures) go there. One folder holds the topic's `brainstorm.md`, its `spec.md`, its implementation plan and their reviews (`review-brainstorm/`, `review-spec/`, `review-plan/`).
+Every topic gets its own session folder, `{root}/{Y-m-d}-{topic}/`: today's date, then kebab-case words for the topic, with a ticket id first when there is one. The artifact and every file made for it (probes, samples, captures) go there. One folder holds the topic's `brainstorm.md`, its `spec.md`, its implementation plan, its `senior-review` reports and their reviews (`review-brainstorm/`, `review-spec/`, `review-plan/`, `review-<report name>/`).
 
 When the request builds on a document that already lives in a session folder, such as an `issue.md`, a `brainstorm.md` or a `spec.md`, write into that folder. A file there with the name you are about to write is the earlier version of your artifact: revise it in place. Otherwise start a new session folder. Its root is the first of these that applies:
 

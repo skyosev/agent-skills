@@ -1,6 +1,6 @@
 ---
 name: feedback-give
-description: Use when asked to review or re-review a brainstorm.md, spec.md or implementation plan (00.plan.md and its task files).
+description: Use when asked to review or re-review a brainstorm.md, spec.md, implementation plan (00.plan.md and its task files) or senior-review report.
 argument-hint: "[document or session folder] [request]"
 ---
 
@@ -18,7 +18,7 @@ Each reviewer works alone, so that no review anchors on another. A review subfol
 - `round-<N>-<reviewer>.md`: your own reviews;
 - `round-<N>-response-<reviewer>.md`: the author's responses to you.
 
-Every other file in a review subfolder (`review-brainstorm/`, `review-spec/`, `review-plan/`) belongs to another reviewer: their reviews, and the author's responses to them, such as `round-1-response-gemini.md` when you are `codex`. Never open, search or quote such a file, in any round, even when a link, a file listing or a search result leads to it. You may see its name, as in the ledger; its content stays unread. Exclude the review subfolders from every search: `rg -g '!review-*'`, `grep -r --exclude-dir='review-*'`.
+Every other file in a review subfolder (`review-brainstorm/`, `review-spec/`, `review-plan/`, `review-<report name>/`) belongs to another reviewer: their reviews, and the author's responses to them, such as `round-1-response-gemini.md` when you are `codex`. Never open, search or quote such a file, in any round, even when a link, a file listing or a search result leads to it. You may see its name, as in the ledger; its content stays unread. Exclude the review subfolders from every search: `rg -g '!review-*'`, `grep -r --exclude-dir='review-*'`.
 
 ## 1. Where the review goes
 
@@ -29,8 +29,13 @@ The document lives in a session folder, `{root}/{Y-m-d-name}/`: the folder that 
 | `brainstorm.md` | `brainstorm` | `review-brainstorm/` |
 | `spec.md` | `grill-reverse` | `review-spec/` |
 | `00.plan.md` and its task files `NN.<name>.md` (a one-task plan is `01.<name>.md` alone) | `implementation-plan` | `review-plan/` |
+| a report, `{Y-m-d}-senior-review-{model}.md` | `senior-review` | `review-<file name without .md>/` |
 
-When the request names only the session folder and the folder holds more than one kind, review the one furthest along: the plan, else the spec, else the brainstorm.
+When the request names only the session folder, review the document that is furthest along: the newest report, else the plan, else the spec, else the brainstorm. A report comes last, because it reviews what the plan built.
+
+- A file is a report when its name has the form of the table and its first line starts with `# Senior Review`.
+- The newest report has the latest date in its name, then the highest number after the model (`-2`, `-3`). The time of the file says nothing: every answer to a review changes it.
+- Ask which document to review when two models wrote a report on the latest date, or when a report stands beside a plan that marks only some of its tasks `done`: the plan can then hold a unit newer than the report.
 
 The subfolder holds the reviews `round-<N>-<reviewer>.md`, the author's responses `round-<N>-response-<reviewer>.md`, and `ledger.md`. The ledger has one line for each review and for each time the author answered, oldest first:
 
@@ -50,10 +55,12 @@ Work out your file name from the ledger and the file names, before you open any 
 ## 2. Read
 
 - The document in full, and every file it links.
-- The material it builds on: the code at the current commit, or the skills, documents and data it names. Every claim the document makes about that material (a signature, a value, a behavior, a line reference) must be grounded in it: check each one against the source.
+- The material it builds on: the code at the current commit (for a report, at the commits below), or the skills, documents and data it names. Every claim the document makes about that material (a signature, a value, a behavior, a line reference) must be grounded in it: check each one against the source.
 - The current documentation of each third-party service or library the document relies on. Check that it supports what the document claims, and whether it offers a more up-to-date approach.
 - The other documents in the session folder. A plan answers to its spec, and a spec to its brainstorm.
 - From round 2 on: your own earlier reviews, the author's responses to them, and what changed in the document since your last review. The response says what changed. When the document is under git, check it with `git -C <session folder> log -p -- <file>` and `git -C <session folder> diff -- <file>`.
+
+A `senior-review` report is about the code at the commits that its `Surface` names, also when the branch has moved since: newer code can make a true finding look false. The checkout is good enough only when it is at that commit and `git status --porcelain` lists no file that you read or test. Else read with `git show <commit>:<path>`, `git grep <pattern> <commit>` and `git diff <merge base>..<head>`, and run tests in a temporary `git worktree add --detach <directory> <commit>` that you remove. When `Surface` names no commit, read the checkout and say so in the review.
 
 When a claim can be measured, measure it: run the code, the tests or a probe from a temporary directory outside the repository. Delete what the run leaves in the repository, such as a cache folder.
 
@@ -75,6 +82,7 @@ The document is a proposal, not a set of final decisions. Be skeptical. Challeng
 - Gaps, and parts that can be refined or simplified. Does the proposal solve the stated problem for the stated user? Is there a simpler approach?
 - Over-engineering, premature optimisation, cargo cult refactoring and lava layering.
 - For a plan: every requirement of the spec maps to a task, names and signatures match across tasks, and each test would fail if the behavior it claims to pin broke.
+- For a `senior-review` report: each finding is true at the place it cites, its fix works and breaks no caller, its severity fits the report's own scale, and the surface has no defect that the report misses. A must-fix that is missing or wrong is high.
 
 ### 3b. Re-review
 

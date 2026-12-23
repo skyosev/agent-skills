@@ -9,8 +9,9 @@ disable-model-invocation: true
 
 A reviewer that runs `feedback-give` ignores this skill.
 
-Arguments: `$ARGUMENTS`. The first is the document to review: a `brainstorm.md`, a `spec.md` or a plan's `00.plan.md`.
-The rest asks for reviewers, rounds, models or efforts. An instruction in the request outranks this skill.
+Arguments: `$ARGUMENTS`. The first is the document to review: a `brainstorm.md`, a `spec.md`, a plan's
+`00.plan.md` or a `senior-review` report. The rest asks for reviewers, rounds, models or efforts. An instruction in the
+request outranks this skill.
 
 You are the document's author for this loop, whether or not you wrote the document. A driver in a pane of its own sends
 each reviewer and you your turn, one round after another, until every reviewer has done its rounds. Each agent runs in
