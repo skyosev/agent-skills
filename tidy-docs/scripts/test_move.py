@@ -15,6 +15,7 @@ FILES = {
                  "Read docs/process/brainstorm/2026-01-01-x.md. Or [plans/001-x.md](plans/001-x.md).\n"
                  "[docs/process/brainstorm/2026-01-01-x.md](docs/process/brainstorm/2026-01-01-x.md)\n",
     "docs/process/2026-01-05-tidy-docs/plan.md": "- docs/stack/ ← docs/process/2026-01-03-stack/\n",
+    "docs/process/2026-01-05-tidy-docs/probes/a.md": "- docs/stack/ ← docs/process/2026-01-03-stack/\n",
     "plans/README.md": "# Plans\n[one](001-x.md)\n",
     "plans/001-x.md": "Fix [a](../src/a.go#L1).\n",
     "docs/stack.md": "Why: [sync](process/2026-01-03-stack/issues/06.md#notes).\n",
@@ -36,6 +37,7 @@ EXPECTED = {
                  "Read docs/process/2026-01-01-x/brainstorm.md. Or [docs/process/2026-01-04-improvement-plans/001-x.md](docs/process/2026-01-04-improvement-plans/001-x.md).\n"
                  "[docs/process/2026-01-01-x/brainstorm.md](docs/process/2026-01-01-x/brainstorm.md)\n",
     "docs/process/2026-01-05-tidy-docs/plan.md": "- docs/stack/ ← docs/process/2026-01-03-stack/\n",
+    "docs/process/2026-01-05-tidy-docs/probes/a.md": "- docs/stack/ ← docs/process/2026-01-03-stack/\n",
     "docs/process/2026-01-04-improvement-plans/001-x.md": "Fix [a](../../../src/a.go#L1).\n",
     "docs/process/2026-01-04-improvement-plans/README.md": "# Plans\n[one](001-x.md)\n",
     "docs/stack.md": "Why: [sync](stack/issues/06.md#notes).\n",

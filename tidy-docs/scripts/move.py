@@ -29,6 +29,7 @@ SKIP_DIRS = {".git", "node_modules", ".venv", "vendor"}
 def md_files(root, skip=None):
     for dirpath, dirs, files in os.walk(root):
         if Path(dirpath) == skip:
+            dirs.clear()
             continue
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for name in files:

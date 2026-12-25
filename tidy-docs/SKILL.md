@@ -18,7 +18,7 @@ You analyse the repository, write a plan and stop. You carry the plan out after 
 
 ## 1. Read
 
-The scope is `docs/` and each folder at the repository root that holds plans, specs, issues or reports, such as `plans/`. A `docs/` folder of a subproject, such as `frontend/docs/`, is a follow-up: name it in the plan.
+The scope is `docs/` and each folder at the repository root that holds plans, specs, issues or reports, such as `plans/`. `docs/process/BACKLOG.md` and `docs/process/backlog/` are not in the scope, and their files stay where they are: `/tidy-backlog` sorts them. `move.py` still corrects their links to a document that moves. A `docs/` folder of a subproject, such as `frontend/docs/`, is a follow-up: name it in the plan.
 
 - `git status` of the main repository and, when it exists, of `docs/process`. Both must be clean, apart from the tidy's own plan folder (section 6). Otherwise list the changes and ask the user to commit or stash them.
 - `git -C docs/process rev-parse --show-toplevel`: a path equal to `docs/process` means nested; the repository root means tracked by the main repository; nothing means not versioned.
@@ -39,20 +39,21 @@ For each file and folder in the scope, ask: does a person or an agent in a fresh
 Two cases are settled:
 
 - **ADRs are living**, in `docs/adr/`. The brainstorms, research and probes that led to an ADR are process.
-- **A process document that living docs send readers to for details is living.** A living doc links to it for details that the living doc does not give, or `CLAUDE.md`, `AGENTS.md` or `README.md` tells readers to read it before they work on an area. It stays in, or moves to, `docs/`, under a name without a date, beside the living doc that sends readers to it (`docs/stack.md` and `docs/stack/`). The rest of its session folder stays in process. The plan adds a `BACKLOG.md` item to distill it into living docs. The rule applies to links from documents that are living before the tidy, not to links from the documents it makes living.
+- **A process document that living docs send readers to for details is living.** A living doc links to it for details that the living doc does not give, or `CLAUDE.md`, `AGENTS.md` or `README.md` tells readers to read it before they work on an area. It stays in, or moves to, `docs/`, under a name without a date, beside the living doc that sends readers to it (`docs/stack.md` and `docs/stack/`). The rest of its session folder stays in process. The plan adds a backlog item to distill it into living docs. The rule applies to links from documents that are living before the tidy, not to links from the documents it makes living.
 
-Any other reference into process, such as a pointer to where work is tracked or an ADR that cites the brainstorm behind it, leaves its target in process: `move.py` updates the path. The plan adds a `BACKLOG.md` item for the living docs that a fresh clone cannot follow.
+Any other reference into process, such as a pointer to where work is tracked or an ADR that cites the brainstorm behind it, leaves its target in process: `move.py` updates the path. The plan adds a backlog item for the living docs that a fresh clone cannot follow.
 
-Sort by what a document is, not by whether it is still correct. A living doc that no longer matches the code stays living and gets a `BACKLOG.md` item.
+Sort by what a document is, not by whether it is still correct. A living doc that no longer matches the code stays living and gets a backlog item.
 
 ## 3. The layout of docs/process
 
 ```
 docs/process/
-├── BACKLOG.md                 deferred work; implementation-plan writes it here
+├── BACKLOG.md                 the backlog: its rules and areas, or its items when it is not tidied
+├── backlog/{area}/{slug}.md   one open item for each file; rejected ones in backlog/declined/
 ├── README.md                  optional: the conventions of the process repository
 └── {Y-m-d}-{topic}/           one session folder per topic, holding everything made for it
-    ├── issue.md               the ticket that starts the topic, when it is tracked here
+    ├── issue.md               the ticket or the backlog item that starts the topic
     ├── brainstorm.md          brainstorm
     ├── spec.md                grill-reverse
     ├── 00.plan.md, NN.*.md    implementation-plan
@@ -63,7 +64,7 @@ docs/process/
 
 - **Folder name:** a session folder that has this form already keeps its name. A new one takes the date of the topic's oldest document, then kebab-case words for the topic, with a ticket id first when there is one. Take a date from a file name when it has one, else from git: `git log --diff-filter=A --format=%ad --date=short -- <path> | tail -1`.
 - **One topic, one folder:** documents share a folder when they share a slug after the date, or a ticket id in their names or titles. Every other pairing is a decision for the user in the plan. Work made together, such as a batch of plans with one index, stays together as one topic.
-- **File names:** a file whose name carries its date and topic gives both to the folder and takes the name the tree shows for its kind: `brainstorm/2026-07-29-x.md` becomes `2026-07-29-x/brainstorm.md`. An issue file becomes `issue.md` in a session folder of its own, also when no work has started on it. Every other file keeps its name, and a folder moves as one unit with its contents unchanged.
+- **File names:** a file whose name carries its date and topic gives both to the folder and takes the name the tree shows for its kind: `brainstorm/2026-07-29-x.md` becomes `2026-07-29-x/brainstorm.md`. An issue file becomes `issue.md` in a session folder of its own. When no work has started on it and `BACKLOG.md` has a line `## Areas`, it becomes a backlog item instead, by the section Add of that file: `moves.tsv` gives it the path `docs/process/backlog/{area}/{slug}.md`, and after the move you add the header, and the line of a new area. Search the backlog for its subject before you write that path. When an open item covers it already, the issue file becomes `issue.md` in a session folder as before, and the item gets what is new in it, with a link to it. The plan names both. Every other file keeps its name, and a folder moves as one unit with its contents unchanged.
 - **Side folders:** a folder beside a document of the same name (`brainstorm/x/` beside `brainstorm/x.md`) holds that document's probes and samples. Its files go straight into the session folder, where the `brainstorm` skill puts them today. A name that clashes is a decision for the user.
 
 ## 4. What a tidy changes
@@ -73,9 +74,9 @@ The plan changes these things, and only these:
 - where files and folders live, and the file names that section 3 sets;
 - the links and path mentions that a move breaks: `scripts/move.py` fixes them in markdown files. You fix by hand each mention of a folder whose files go to different places, and each path in another file under `docs/`, such as a probe script. Make no hand fixes in a finished record, such as a dated report or a closed plan: its words describe how things stood then;
 - the git setup of `docs/process` (section 5);
-- new items at the end of `BACKLOG.md`, under `## From tidy-docs (<Y-m-d>)`, one `###` item each.
+- new or extended backlog items. Read `tidy-backlog/references/add-an-item.md`, beside this skill's directory, and follow it. In a backlog that is not tidied, new ones stand at the end of `BACKLOG.md` under `## From tidy-docs (<Y-m-d>)`, one `###` item each: what, why it waits, and what would start it. An item that you extend keeps each sentence that is still true.
 
-Every other problem the analysis finds becomes one of those `BACKLOG.md` items: a living doc to distill or correct, an ADR without a status, a code comment that names a process file, a link that was broken before the tidy. Each item says what, why it waits, and what would start it.
+Every other problem the analysis finds becomes one of those items: a living doc to distill or correct, an ADR without a status, a code comment that names a process file, a link that was broken before the tidy.
 
 Nothing is deleted. A document that a newer one replaces moves to process.
 
@@ -150,7 +151,7 @@ Then write `plan.md` in that folder, with these parts in this order:
 3. `## Hand fixes`: each reference that `move.py` cannot fix (section 4), with its file and line and the new text.
 4. `## Decisions`: each open question, such as an uncertain pairing or an unclear sort. Give its options with their costs, and your recommendation first.
 5. `## Git`: the setup steps of section 5 that apply, and each commit with its repository and branch.
-6. `## Backlog`: the items the tidy adds to `BACKLOG.md`.
+6. `## Backlog`: the items the tidy adds or extends, each with its path when the backlog is tidied.
 
 `moves.tsv` is the list of moves. The plan does not repeat it.
 
@@ -162,8 +163,8 @@ After the user confirms:
 
 1. Update `moves.tsv` and `plan.md` with the user's answers.
 2. Run `$M apply <repository> <moves.tsv>`. It rewrites the links, moves the files, and lists each link that worked before and is broken now. Fix each listed link, then make the hand fixes of the plan.
-3. Add the `BACKLOG.md` items.
+3. Add or extend the backlog items.
 4. Set up git and commit, as in section 5 and the plan's Git part.
 5. Check: `git status` is clean in both repositories, `git -C docs/process rev-parse --show-toplevel` prints `docs/process`, `git -C docs/process status -sb` shows no commit ahead of a remote, and `git grep -n 'process/' -- docs` in the main repository finds only the references that the plan keeps.
 
-Report the commits, the `BACKLOG.md` items and the follow-ups in a few lines.
+Report the commits, the backlog items and the follow-ups in a few lines.

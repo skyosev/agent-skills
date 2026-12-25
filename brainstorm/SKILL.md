@@ -1,7 +1,7 @@
 ---
 name: brainstorm
 description: Interview the user about a request, challenge it against what already exists (usually the codebase), and write the shared result to brainstorm.md; then start the next step that the user picks.
-argument-hint: "[request | path of a brainstorm.md or an issue.md]"
+argument-hint: "[request | path of a brainstorm.md, an issue.md or a backlog item]"
 disable-model-invocation: true
 ---
 
@@ -168,6 +168,8 @@ When the request builds on a document that already lives in a session folder, su
 1. A folder that the user's request or the project's instructions (`CLAUDE.md`, `AGENTS.md`) name for these documents.
 2. An existing folder that holds the project's plans, specs or brainstorms, such as `docs/process/`, `docs/plans/` or `docs/specs/`. When it sorts them into one folder per kind (`docs/process/brainstorm/`, `docs/process/spec/`), the root is the folder above those, `docs/process/`. When several folders qualify, ask once which one to use, with your recommendation.
 3. `docs/process/`, created when missing.
+
+**An item of a tidied backlog,** `backlog/{area}/{slug}.md`, moves into a session folder before you write anything else. It gets a new one, `{Y-m-d}-{slug}/`, and becomes its `issue.md`. When that name is taken, add `-2`, or the next number that is free. A new folder also holds when its `from:` names a session folder, be it the topic that it comes from or an earlier part of the same work: a brainstorm or a plan there is the record of that work. It moves into a folder that exists only when the user names that folder, and then it keeps its file name. Move it with `git mv` when git tracks it, and correct its relative links. Its slug is then a part of the new path, so a search for the slug still finds it. An item in a file with several items stays where it is.
 
 In a git worktree, look for these folders in the main checkout too: `git worktree list` prints it first. A `docs/process/` that the main repository ignores is a repository of its own, and a worktree or a fresh clone does not contain it. Write into the main checkout's copy, never into a new `docs/process/` inside the worktree. When the main repository ignores `docs/process/` and the main checkout has no such folder, ask the user where that repository is before you create the folder.
 
