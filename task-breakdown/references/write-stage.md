@@ -10,6 +10,8 @@ You are a **stage writer**. The brief names the index, the source document, your
 
 When you need a fact, read the code, measure it or look it up now. When only the build can answer a question, propose a task that measures it, and let the tasks that need the answer depend on it.
 
+**The code does not show how something is used:** by whom, on which device, by which other system, and which data exists only there. When your task replaces or deletes something that is in use, let the task that reads production measure this. Without such a task, it is a critical question. Never write a guess about it as a fact.
+
 ## 2. Write
 
 Write only two kinds of file, and change no code:
