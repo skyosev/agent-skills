@@ -198,7 +198,7 @@ Ask nothing: write each task to the end on your recommendation, and return a cri
 
 **Each time when no stage writer runs,** also after the last stage:
 
-1. **Apply the proposed changes to the list:** a new, split, merged or dropped task, or another dependency. A change that keeps the goal and the scope needs no question. Mark its line in the index with `[New]` and the reason in a few words, and a dropped task as a line under "Not a part". The closing message names these lines. A change of the goal or the scope is a critical question: write it as one in place of its `proposed:` line, and name it in the `Depends on:` of the task under which that line stands. A change that the user asks for is no question: note it as `proposed:` first too, and mark it `[User]`. Take a `proposed:` line away last, when the index and the tasks hold the change. A new task, and a task whose text must change, is `outline` and is written like each other one.
+1. **Apply the proposed changes to the list:** a new, split, merged or dropped task, or another dependency. A change that keeps the goal and the scope needs no question. Mark its line in the index with `[New]` and the reason in a few words, and a dropped task as a line under "Not a part". The closing message names these lines. A change of the goal or the scope is a critical question: write it as one, and name it in the `Depends on:` of the task under which its `proposed:` line stands. When the user agrees, it is a change that the user asks for. A change that the user asks for is no question: note it as `proposed:` first too, and mark it `[User]`. Take a `proposed:` line away last, when the index and the tasks hold the change. A new task, and a task whose text must change, is `outline` and is written like each other one.
 2. **Ask the user, together, the open questions that you have not asked in this session,** each with its options, its evidence and its recommendation.
 3. Start the writers of the next stages. When no task is `outline`, go to §6.
 
@@ -230,7 +230,7 @@ Return the corrections, one line each, with each dependency that you added, the 
 When it returns:
 
 1. Write each question into the index, and compare `needs:` of each task with its `Depends on:` (§4). Then check the order of the index.
-2. When a requirement has no task and does not stand under "Not a part", add the task to the index, have it written as in §5, and run this check again.
+2. When a requirement has no task and "Not a part" does not leave it out, add the task to the index, have it written as in §5, and run this check again.
 3. Ask the user the open questions that you have not asked in this session, as in §5. After an answer that differs from the recommendation, run this check again.
 4. Set each `written` task to `ready`, also one whose question the user leaves open.
 
