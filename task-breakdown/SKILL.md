@@ -84,7 +84,7 @@ After the approval, only critical questions go to the user.
 
 **With five tasks or fewer,** say in this message that `implementation-plan` fits better, because so few tasks can hold their steps and tests too. End the message with numbered options in place of the last line: *write a plan*, marked as recommended, and *write these tasks*. When the user picks the plan:
 
-1. After a prompt, make the session folder and write an `issue.md` in it, with the request, word for word, and each answer. `implementation-plan` needs a source document.
+1. After a prompt, make the session folder and write an `issue.md` in it, with the request, word for word, each answer, and what your message lists under the rules and under "Not a part". `implementation-plan` needs a source document.
 2. Follow *Write a plan* in `brainstorm/SKILL.md`, beside this skill's directory, with your source document in place of `brainstorm.md`. That section also says what you do when the planner returns. The rest of this skill does not apply.
 
 ## 4. Write the index and the heads
@@ -125,15 +125,15 @@ Leave out a section without content. The quoted block stays word for word.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development for the tasks with code of **one stage** that can be built. Do the first four points before you start it, and give it the numbers of these tasks: they are the whole plan of your run. It ends with the final review and the finishing step of that skill.
 >
-> - **Close what is open:** for each `built` task, look in git whether its branch is merged, and ask the user about a check that a person makes. Then correct its `Status:`.
+> - **Close what is open:** for each `built` task, look in git whether its branch is merged, also by a squash, and ask the user about a check that a person makes. Then correct its `Status:`.
 > - **Which stage:** the first one with a task that can be built, or with all its code built and the final review still open. A task can be built when it is `ready`, its `Depends on:` names no approval or date that is still open, and each task that it links is `built`, `done` or built before it in your run. One that is `outline` or `written` first needs `/task-breakdown` on this index. When a task with code of the stage has to wait, end before the final review and say what it waits for. When no stage qualifies, start no run.
 > - **Open questions** in the `Depends on:` of this stage: ask them together. Write each answer with [User] into each task that rests on it, and take the question out of their `Depends on:` and out of this index. Correct these tasks first when the answer is not the recommendation. A task whose question the user leaves open has to wait, and so does each task that links it. When this leaves nothing to build in this stage, take the next one.
 > - **Which branch:** go on with a stage on the branch in its `Status:` lines, in the worktree of that branch. Its final review covers all commits that these lines name. Start a new stage from the branch that holds every task that yours link: the base branch, or the one in their `Status:`. When no single branch holds them all, ask the user to merge first.
-> - **Status:** directly after the review of a task, and before the next step, write `built (<branch>, <commits>), open: <final review, merge, or a check that a person makes>`. After the final review, take it out of these lines and add the commits of its fixes. Write `done (<commits>)` when nothing is open.
-> - **An operation** (a release, an installation, a wait, an approval) is no part of your run. Do it with the user when each task that it links is `done` and each approval and date that it names is there, and write `done (<date>, <evidence>)`.
+> - **Status:** directly after a task has passed its review, its fixes included, and before the next step, write `built (<branch>, <commits>), open: <final review, merge, or a check that a person makes>`. After the final review, take it out of these lines and add the commits of its fixes. Write `done (<commits>)` when nothing is open.
+> - **An operation** (a release, an installation, a wait, an approval) is no part of your run. Do it with the user when it is `ready`, each task that it links is `done`, and its `Depends on:` names no approval, date or question that is still open. Ask an open question first. Then write `done (<date>, <evidence>)`.
 > - **Scripts:** `task-brief` gets the file of the task. Every other script gets this index.
 > - **Each dispatch** names the absolute paths of this index, for its Global Constraints, and of the tasks that `Depends on:` links.
-> - A task says what must be true, not how to build it: the implementer plans the steps and writes the tests first. "Done when" and the behavior bind. The design sketch is a proposal: an implementer can change it with a reason. Then correct the tasks that use it and are not built yet, and name the built ones to the user.
+> - A task says what must be true, not how to build it: the implementer plans the steps and writes the tests first. "Done when" and the behavior bind. The design sketch is a proposal: an implementer can change it with a reason. Then correct the sketch itself and the tasks that use it and are not built yet, and name the built ones to the user.
 
 **Goal:** <what is true when all tasks are done>
 
@@ -268,7 +268,7 @@ Decided without you:
 
 Recommend *review* until a review loop has run, because the tasks depend on each other. An open question does not change the recommendation: *implement* asks it first.
 
-**When the user returns from a review loop,** first read [`after-review-loop.md`](../review-loop/references/after-review-loop.md). It says how the loop ended, what you answer first, and when *review* comes again. Before you recommend, do the steps of §7, because an answer to a review can leave a task `written` or `outline`. None of the reasons for *review* above stays after a loop, so the recommendation is otherwise *implement*. That file also gives the first two lines of the message. Leave out the last two blocks, because the user has seen them.
+**When the user returns from a review loop,** first read [`after-review-loop.md`](../review-loop/references/after-review-loop.md). It says how the loop ended, what you answer first, and when *review* comes again. Before you recommend, do the steps of §7, because an answer to a review can leave a task `written` or `outline`. None of the reasons for *review* above stays after a loop, so the recommendation is otherwise *implement*. That file also gives the first two lines of the message. In the last two blocks, name only what is new since the loop began.
 
 **Review.** Read [`start-review-loop.md`](../review-loop/references/start-review-loop.md) and follow it on the index.
 
