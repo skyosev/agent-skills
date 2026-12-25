@@ -102,7 +102,7 @@ Write the index first, in the form below. Then write the head of each task that 
 - A new task gets the number after the highest one that the index names, dropped tasks included.
 - When a task is split, the first part keeps the number and the file, and the second one is a new task.
 - When two tasks are merged, the first one keeps its number and file, and the second one is dropped.
-- When a task is dropped, delete its file, point each link to the task that takes its place, and write `Task <N> dropped: <reason>` under "Not a part". Nothing gets its number again.
+- When a task is dropped, delete its file, point each link to the task that takes its place, or take the link out when no task does, and write `Task <N> dropped: <reason>` under "Not a part". Nothing gets its number again.
 
 **The files hold the state,** so that a new session can go on:
 
@@ -198,14 +198,14 @@ Ask nothing: write each task to the end on your recommendation, and return a cri
 
 **Each time when no stage writer runs,** also after the last stage:
 
-1. **Apply the proposed changes to the list:** a new, split, merged or dropped task, or another dependency. A change that keeps the goal and the scope needs no question. Mark its line in the index with `[New]` and the reason in a few words, and a dropped task as a line under "Not a part". The closing message names these lines. Any other change is a critical question. A new task, and a task whose text must change, is `outline` and is written like each other one.
+1. **Apply the proposed changes to the list:** a new, split, merged or dropped task, or another dependency. A change that keeps the goal and the scope needs no question. Mark its line in the index with `[New]` and the reason in a few words, and a dropped task as a line under "Not a part". The closing message names these lines. A change that the user asks for is first noted as `proposed:` too, and gets the mark `[User]`. Take a `proposed:` line away last, when the index and the tasks hold the change. Any other change is a critical question: write it as one in place of its `proposed:` line, and name it in the `Depends on:` of the task that it changes. A new task, and a task whose text must change, is `outline` and is written like each other one.
 2. **Ask the user, together, the open questions that you have not asked in this session,** each with its options, its evidence and its recommendation.
 3. Start the writers of the next stages. When no task is `outline`, go to §6.
 
 **An answer of the user** first goes under its question in the index, as `Answer: <answer> [User]`, before you change a task. It gets the mark `[User]` in each task that it touches, and the question goes from the `Depends on:` of that task. When no task names the question any more, it goes from the index too. "Take your recommendation" is an answer.
 
 - An answer that follows the recommendation: you write it into the tasks.
-- Any other answer: set each task that it touches to `outline`, also in a finished stage. Then the sub-agent that wrote the task corrects it, or a new one when that one is gone.
+- Any other answer: set each task that it touches to `outline`, also in a finished stage. Then the sub-agent that wrote the task corrects it, or a new one when that one is gone. The question leaves the index only after that.
 - No answer: the question stays in both places, and the task rests on the recommendation. Go on.
 
 **When a sub-agent fails,** start one new one for the tasks that are still `outline`. When that one fails too, tell the user which tasks are missing, and do not call the breakdown finished.
@@ -230,8 +230,8 @@ Return the corrections, one line each, with each dependency that you added, the 
 When it returns:
 
 1. Write each question into the index, and compare `needs:` of each task with its `Depends on:` (§4). Then check the order of the index.
-2. When a requirement has no task, add the task to the index, have it written as in §5, and run this check again.
-3. Ask the user the open questions that you have not asked in this session, as in §5. After an answer that changes a text, run this check again.
+2. When a requirement has no task and does not stand under "Not a part", add the task to the index, have it written as in §5, and run this check again.
+3. Ask the user the open questions that you have not asked in this session, as in §5. After an answer that differs from the recommendation, run this check again.
 4. Set each `written` task to `ready`, also one whose question the user leaves open.
 
 When the sub-agent fails, start one new one. When that one fails too, say that the tasks are not checked, leave them `written`, and do not call the breakdown finished.
@@ -272,7 +272,7 @@ Recommend *review* until a review loop has run, because the tasks depend on each
 
 **Review.** Read [`start-review-loop.md`](../review-loop/references/start-review-loop.md) and follow it on the index.
 
-**Implement.** Ask the user each question that is still open, and apply each answer as in §5. When an answer changed a text, run the check of §6 again. Then tell the user that a run builds one stage, and print the prompt of *Stop here* for the later ones. Do what the block at the top of the index says before a run. Only then load `superpowers:subagent-driven-development` with the Skill tool, because that skill decides open points alone once it runs. Give it the index with this sentence: "Your plan is Task <numbers> of this index, and no other task. The block at its top says how you record their state." Without that skill, build these tasks in order, by the same block, and run each "Done when".
+**Implement.** Ask the user each question that is still open, and apply each answer as in §5. When an answer differed from the recommendation, run the check of §6 again. Then tell the user that a run builds one stage, and print the prompt of *Stop here* for the later ones. Do what the block at the top of the index says before a run. Only then load `superpowers:subagent-driven-development` with the Skill tool, because that skill decides open points alone once it runs. Give it the index with this sentence: "Your plan is Task <numbers> of this index, and no other task. The block at its top says how you record their state." Without that skill, build these tasks in order, by the same block, and run each "Done when".
 
 **Stop here.** Print:
 
