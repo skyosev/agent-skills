@@ -12,9 +12,9 @@ git -C "$P" status --porcelain --untracked-files=all -- '*-tidy-backlog*/items.t
 
 **It prints a path:** `R` is that folder. The path starts at the root of the repository, which can lie above `$P`. Its rows are hours of work, so do not scan again. The file `apply.txt` in it says where you go on:
 
-- **It is missing, or has no `file:` line:** nothing is written yet. Go on with step 3.
-- **It has `file:` lines, and its last line is not `done`:** `apply` stopped after the user confirmed. Go on with point 1 of step 6.
-- **Its last line is `done`:** the items are in their files. Go on in step 6 with the links that `apply.txt` names, and do there only what is still missing: a file can have the text of another session by now, and that text stays.
+- **It is missing, or has no `file:` line:** nothing is written yet. When `$R/parts/` exists, go on with step 3, and keep the areas that `plan.md` has. Otherwise go on with step 6.
+- **It has `file:` lines, and its last line is not `done`:** `apply` stopped after the user confirmed. Go on with point 1 of step 8.
+- **Its last line is `done`:** the items are in their files. Go on in step 8 with the links that `apply.txt` names, and do there only what is still missing: a file can have the text of another session by now, and that text stays.
 
 ## 1. List the branches
 
@@ -31,52 +31,72 @@ Each branch that prints a line is a decision for the plan: merge it first, or ti
 
 ## 2. Scan
 
-Run `mkdir -p "$R" && $B scan "$P" "$R/items.tsv"`. It writes a row for each item and for each heading. Two kinds of line in its output need you:
-
-- `group:` is a `###` heading with two or more bullets that start with a bold title. The rows take each bullet as an item. When the section is one item, replace its rows with one row for all its lines. Its last column keeps the introduction lines that stand above the section.
-- `no item:` is text that belongs to no item. Add its lines to the last column of each item that needs them, or give them a row of their own: an item, or `-` with `structure`.
-
-## 3. Fill the rows
-
-The first line of `items.tsv` holds the commit for which the rows are true. A tab stands between the columns:
-
-| Column | Value |
-|---|---|
-| source, lines | as `scan` wrote them |
-| target | `{area}/{slug}.md`, `declined/{slug}.md`, or `-` for a row that writes no file |
-| state | the text after `start:`. In a `declined/` row: why, and what would reopen it. In a `-` row: `structure`, or `done:`, `covered:` or `unwanted:` with the reason |
-| from | the session folder that the item comes from, which its heading or its introduction names. Without one: the date and the place where it was found |
-| title | the problem or the wanted change, as a sentence |
-| other lines | the introduction that `scan` wrote for the item: keep it. A row that takes the text of a `covered:` row also takes the introduction of that row. Add what else the item needs, in the form `7,19-21`. Several items can name the same lines |
-
-```text
-BACKLOG.md	212-214	checkout/voucher-code-is-case-sensitive.md	when a customer reports a refused voucher, or the lookup by `vouchers.code` changes	2026-03-10-shop-88-vouchers	The checkout refuses a voucher code in lower case	198
-BACKLOG.md	305-311	search/results-ignore-stock.md	when a search returns more than one page, or a customer orders a sold-out product	2026-03-24-product-search	Show products in stock first in the search results	301-303
-BACKLOG.md	420-426	-	done: removed in SHOP-41
+```sh
+mkdir -p "$R/parts" && $B scan "$P" "$R/items.tsv" > "$R/parts/scan.txt"
 ```
 
-- **Area:** the part of the system that the item is about, not its state and not the plan it comes from. No area gets more than 40 items, and none is named `declined`.
-- **Slug:** the problem in a few kebab-case words. An ID that code or a document already uses stands first in it: `w47-top-corner-notches-rejected`.
-- **`start:`** comes from the text of the item. Do not check the code: the review of the area does that later.
-  - The text names an event: `when`, with every event that it names.
-  - The text leaves a choice open, or does not say enough to act: `ask`, with the question.
-  - Otherwise: `now`. A missing start condition alone is no reason for a question.
-- **An item leaves only with the user's consent.** Drop an item only when its own text says that it is done, or that another one covers it. An idea that the backlog rejects goes to `declined/`. When the text says that a code comment already holds the item, the user decides in the plan: move it or drop it. Until then, its row has what you recommend. An item that only the user drops has the state `unwanted:` with the reason.
+It writes a row for each item and for each heading. `scan.txt` holds its remarks about the text that needs a decision.
 
-Fill a large backlog file by file. The rows stay in `items.tsv`, so a new session can go on.
+## 3. Choose the areas and divide the list
 
-## 4. Check
+Read [`fill-rows.md`](fill-rows.md): it holds the rules for a row.
+
+1. Choose the areas from the titles in `items.tsv`. Do not read the backlog itself. No area gets more than 40 items, and none is named `declined`. Write each one into `$R/plan.md` as ``- `{area}`: {what it holds}``.
+2. Print the parts. Each line is a range of rows, and part 1 goes to `$R/parts/01.tsv`:
+
+   ```sh
+   awk -F'\t' 'NR == 2 {first = 2} NR > 2 && $4 == "structure" && NR >= first + 80 {print first "-" NR - 1; first = NR} END {print first "-" NR}' "$R/items.tsv"
+   ```
+
+A part without a file is open. When two or more parts are open and you can start sub-agents, show the user the areas and the number of rows and of open parts. Ask who fills them, and stop:
+
+1. One sub-agent for each part, all at once, on a cheaper model of your family at high effort: Sonnet, when you are Opus or Fable. Recommend this one. When your tool takes no model, or you are the cheaper model yourself, say that the sub-agents run on your model.
+2. You alone, one part after the other.
+
+Otherwise, fill the parts yourself.
+
+## 4. Fill the parts
+
+**Sub-agents:** start all of them in one message, each with this prompt and nothing else. Pass `model` and `effort` in the call, because a setting of the user can choose others.
+
+```text
+Read <absolute path of fill-rows.md> and follow it.
+P=<absolute path>
+R=<absolute path>
+Rows: 86-166
+Write: <R>/parts/02.tsv
+```
+
+When a sub-agent ends without its file, fill that part yourself.
+
+**Alone:** follow `fill-rows.md` for each open part, and save its file before you read the next part.
+
+## 5. Judge and join
+
+When each part has its file, correct these rows in the files of the parts:
+
+- **A row that drops, declines or covers an item:** read its text in the old backlog. When the text does not support the row, make it an open item again.
+- **A row without a target:** give it an area, a new one when no other fits.
+- **An area with more than 40 items:** split it.
+
+Then join the files:
+
+```sh
+{ head -1 "$R/items.tsv"; awk 1 "$R"/parts/*.tsv; } > "$R/joined.tsv" && mv "$R/joined.tsv" "$R/items.tsv" && rm -r "$R/parts"
+```
+
+## 6. Check
 
 Run `$B check "$P" "$R/items.tsv"` and correct the rows until it ends with exit 0.
 
-A `no file:` line names text that would leave the backlog, because no item takes it. Add these lines to the last column of each item that needs them, and run `check` again. `check` ends with exit 0 also while it prints such lines, so what it still names goes into part 2 of the plan.
+A `no file:` line names text that would leave the backlog, because no item takes it. Add these lines to the last column of each item that needs them, and run `check` again. `check` ends with exit 0 also while it prints such lines, so what it still names goes into section 2 of the plan.
 
-## 5. Write the plan and stop
+## 7. Write the plan and stop
 
-Search the main repository for mentions of the old backlog: `git grep -ni backlog -- . ':!docs/process' ':!vendor'`. Leave out a line that does not mean this backlog. Then write `$R/plan.md` with these parts, and leave out a part without content:
+Search the main repository for mentions of the old backlog: `git grep -ni backlog -- . ':!docs/process' ':!vendor'`. Leave out a line that does not mean this backlog. Then write `$R/plan.md` with these sections, and leave out a section without content:
 
 1. The areas, each with its count of items and of `now`, `when` and `ask`.
-2. The items that are dropped, each with its reason, and the number of `structure` rows. Also each text that `no file:` still names, with the reason why no item gets it. For a note of part 4, that is the reason.
+2. The items that are dropped, each with its reason, and the number of `structure` rows. Also each text that `no file:` still names, with the reason why no item gets it. For a note of section 4, that is the reason.
 3. The declined items.
 4. The notes for the whole backlog, which go under `## Notes`.
 5. The mentions outside `docs/process/`, each with the slug that belongs there.
@@ -86,9 +106,9 @@ Search the main repository for mentions of the old backlog: `git grep -ni backlo
 
 Show the areas, the dropped items, the text that `no file:` still names and the decisions in the chat, and stop.
 
-## 6. Carry it out
+## 8. Carry it out
 
-The user confirms the rows from which the plan was written. When a row changes after that, other than as the user said, show that row and ask again. After each change of a row, run `check` again before `apply`, and show the user each new `no file:` line. When `check` refuses because the backlog changed, move `items.tsv` aside, scan again, carry the rows over, and show the user what is new.
+The user confirms the rows from which the plan was written. When a row changes after that, other than as the user said, show that row and ask again. When the user joins two items, the `start:` of the one that stays follows `fill-rows.md`. After each change of a row, run `check` again before `apply`. When it prints a new `no file:` line, show it to the user and wait for the answer: this text would leave the backlog. When `check` refuses because the backlog changed, move `items.tsv` aside, scan again with `$B scan "$P" "$R/items.tsv"`, carry the rows over, and show the user what is new.
 
 1. Run `apply`, and correct each link that a `link:` line names:
 
@@ -105,7 +125,7 @@ The user confirms the rows from which the plan was written. When a row changes a
    ```sh
    cd "$P"
    { sed -n 's/^file: //p' "$R/apply.txt"
-     printf '%s\n' BACKLOG.md "$R/items.tsv" "$R/plan.md" <each file of step 3>
+     printf '%s\n' BACKLOG.md "$R/items.tsv" "$R/plan.md" <each file of point 3>
    } | sort -u > "$R/commit.txt"
    git update-index --add --remove --stdin < "$R/commit.txt" &&
      git --literal-pathspecs commit -m "<message>" --pathspec-from-file="$R/commit.txt" &&
