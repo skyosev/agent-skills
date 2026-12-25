@@ -80,7 +80,7 @@ Then compare each rule that you wrote or changed with this conversation, also th
 
 ### 7 Closing step
 
-Read your `brainstorm.md` again as it now stands and choose the recommendation. End your turn with the closing message and, below it, the question which step comes next, with numbered options: *implement now*, *review the brainstorm*, *write a plan* and *stop here*. Put the recommended one first and mark it. AskUserQuestion does not fit here, because the user must read the message first. The pick is the confirmation, so start it yourself, also when you recommended another one.
+Read your `brainstorm.md` again as it now stands and choose the recommendation. End your turn with the closing message and, below it, the question which step comes next, with numbered options: *implement now*, *review the brainstorm*, *break it into tasks*, *write a plan* and *stop here*. Put the recommended one first and mark it. AskUserQuestion does not fit here, because the user must read the message first. The pick is the confirmation, so start it yourself, also when you recommended another one.
 
 Step 5a also says how to ask each later question of this step.
 
@@ -93,6 +93,7 @@ Take the first row that matches. The first row holds the *review* conditions. Af
 | Recommend | When any of these holds |
 |---|---|
 | **Review the brainstorm** | An open question remains. A `Risks` entry names a decision that rests on something nobody measured. A decision deletes or migrates stored data. A decision removes, renames or breaks something that is relied on outside the repository: by an API client, an installed copy, another repository or a person. |
+| **Break it into tasks** | The work is a migration, a broad refactoring or a large prototype, with more than about five results that each need an agent session of their own. |
 | **Write a plan** | More than one unit. A decision leaves an implementer more than one reasonable thing to write, and the choice changes the outcome, not only the wording. The work needs a critical detail that the brainstorm does not fix with an exact value or example: an algorithm, an ordering, a security check, a regex, a wire format, a migration statement. |
 | **Implement now** | None of the above. |
 
@@ -102,7 +103,7 @@ Take the first row that matches. The first row holds the *review* conditions. Af
 Brainstorm written: <path of brainstorm.md>
 <n> units · <m> decisions
 
-Recommended: <implement now | review the brainstorm | write a plan>.
+Recommended: <implement now | review the brainstorm | break it into tasks | write a plan>.
 Why: <what in the brainstorm decided it, in one sentence>
 Decided without you:
 - <the rule, with its value>
@@ -127,6 +128,12 @@ Read <absolute path of brainstorm.md>. Implement its Changes by its Decisions. S
 #### Review the brainstorm
 
 Read [`start-review-loop.md`](../review-loop/references/start-review-loop.md) and follow it on `brainstorm.md`.
+
+#### Break it into tasks
+
+Read `task-breakdown/SKILL.md` and follow it in this session, with `brainstorm.md` as its source document and with what the pick asked for as the request. The Skill tool cannot load that skill, because only a user can invoke it. It is in the `task-breakdown` directory beside the directory from which you loaded this skill.
+
+The sub-agents that write the tasks see only the files. So when the interview settled something that `brainstorm.md` does not hold, add it to the file first.
 
 #### Write a plan
 
@@ -156,12 +163,13 @@ When the planner returns:
 Print the command for each other step, so that a new session can go on:
 
 - `/review-loop <path of brainstorm.md>` (in Claude Code inside tmux)
+- `/task-breakdown <path of brainstorm.md>` (in Codex: `$task-breakdown <path of brainstorm.md>`)
 - `/implementation-plan <path of brainstorm.md>` (in Codex: `$implementation-plan <path of brainstorm.md>`)
 - `Read <absolute path of brainstorm.md>. Derive the file changes from its Decisions, show me the list with each open question and each risk, and wait for my approval. Then implement them, stop at a gate that its Units set until the check of the gate passes, and check the result against its Acceptance.`
 
 ## Artifact folder
 
-Every topic gets its own session folder, `{root}/{Y-m-d}-{topic}/`: today's date, then kebab-case words for the topic, with a ticket id first when there is one. The artifact and every file made for it (probes, samples, captures) go there. One folder holds the topic's `brainstorm.md`, its `spec.md`, its implementation plan, its `senior-review` reports and their reviews (`review-brainstorm/`, `review-spec/`, `review-plan/`, `review-<report name>/`).
+Every topic gets its own session folder, `{root}/{Y-m-d}-{topic}/`: today's date, then kebab-case words for the topic, with a ticket id first when there is one. The artifact and every file made for it (probes, samples, captures) go there. One folder holds the topic's `brainstorm.md`, its `spec.md`, its implementation plan, its breakdown (`tasks/`, with its own `tasks/review-plan/`), its `senior-review` reports and their reviews (`review-brainstorm/`, `review-spec/`, `review-plan/`, `review-<report name>/`).
 
 When the request builds on a document that already lives in a session folder, such as an `issue.md`, a `brainstorm.md` or a `spec.md`, write into that folder. A file there with the name you are about to write is the earlier version of your artifact: revise it in place. Otherwise start a new session folder. Its root is the first of these that applies:
 
