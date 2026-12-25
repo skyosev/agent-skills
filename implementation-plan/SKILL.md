@@ -11,6 +11,8 @@ Arguments: `$ARGUMENTS`. The request names the source document and may add instr
 
 The **source document** is what you plan from: a `brainstorm.md`, a `spec.md`, an `issue.md` or an item of a tidied backlog, `backlog/{area}/{slug}.md`.
 
+**A file of a breakdown is no source document.** When the request names a file in a folder `tasks/` that holds a `00.plan.md`, stop and write no file. The file is a task of `task-breakdown` or its index, and the build of that breakdown never reads a plan for one task. Say so, and name what the user can do: have the task split with `/task-breakdown <path of tasks/00.plan.md> split Task <N>` (in Codex: `$task-breakdown …`), or build it as it is, by the block at the top of that index.
+
 Write the plan for an engineer who has seen neither this codebase nor the source document. They write idiomatic code in the project's language once they know the exact interface and the exact test, and they make a reasonable choice wherever the plan leaves one open. What they cannot know is what you decided: which files, which names and signatures, which values from the source document, which tests prove each task. The plan records those decisions. DRY. YAGNI. TDD.
 
 ## 1. Read
