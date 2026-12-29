@@ -79,7 +79,18 @@ The driver merges the user's file into the defaults:
 - A key the driver does not know is refused.
 
 The program name picks the harness: `claude`, `codex`, `agy` and `grok`. `agent` and `cursor-agent` start Grok
-Build. Any other program is refused. Add permission flags to the command yourself.
+Build. Any other program is refused.
+
+The default commands carry no permission flags, so a reviewer can stop at a permission dialog and hold its round until
+the user answers. When you create or change the user's file and `agy` is a reviewer without the flag, suggest this
+command for it, and add it once the user agrees:
+
+```json
+"gemini": { "command": ["agy", "--dangerously-skip-permissions", "-i", "{prompt}"] }
+```
+
+Tell the user the cost: that reviewer then runs every command without a question and without a sandbox. A restart keeps
+the command of its loop, so the flag takes effect in the next new loop.
 
 ## Severity rule
 
