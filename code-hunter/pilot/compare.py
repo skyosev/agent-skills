@@ -1,6 +1,6 @@
 """Compare hunter reports across setups and runs.
 
-    python3 code-hunter/pilot/compare.py S=<dir> W=<dir> [--within PREFIX ...] [--tol 3] [--out FILE]
+    python3 code-hunter/pilot/compare.py S=<dir> W=<dir> [--within PREFIX ...] [--tol 3] [--marks FILE ...] [--out FILE]
     python3 code-hunter/pilot/compare.py --selftest
 
 Each setup dir holds one sub-dir per run, with the report.md and result.json that pilot.sh writes. A finding's anchor is
@@ -13,10 +13,21 @@ defect under two categories), when their lines are at most --tol apart, or when 
 line and one with a line are never one site. --within keeps only findings whose anchor file starts with one of the
 prefixes (the premise test compares only the subset's findings). Prints a runs table, rows per category, and a site
 matrix; writes the sites that only one setup found to --out, for review.
+
+--marks scores each run against findings that were judged by hand: how many of the real defects it found, how many wrong
+ones it reported, and how many of its sites have no mark. A marks file has one "## <path>:<line>" heading per site, and
+under it a line that starts with "**Proposed mark: real" or "**Corrected mark after review: wrong"; the last one counts.
+A site that repeats the defect of another marked site, such as the same false sentence on a second function, also has a
+line that starts with "**Same defect as <path>:<line>". The two count as one defect, and a run finds it at either site.
+The marks hold for the fixture commit they were made on, so score only runs on that commit. A mark counts for its site,
+whatever category a run filed it under.
 """
 import argparse, json, pathlib, re, sys
 
 ANCHOR = re.compile(r"([\w./@+-]+\.\w+):(\d+)")
+MARKED_SITE = re.compile(r"^## (\S+):(\d+)$")
+MARK = re.compile(r"^\*\*\w+ mark[^:]*: (real|wrong)\b")
+SAME_DEFECT = re.compile(r"^\*\*Same defect as (\S+):(\d+)\b")
 LINE_PART = re.compile(r":(\d+)[^/.A-Za-z]*$")
 CELL = re.compile(r"(?<!\\)\|")
 COMPLETED = re.compile(r"Audit completed:\s*(\d+)")
@@ -81,27 +92,69 @@ def load(setup_dir):
     return runs
 
 
+def read_marks(text):
+    """Marks of a marks file: {site: ("real" or "wrong", defect)}. A site is a (path, line), and its defect is the site
+    that its "Same defect as" line names, or else the site itself. A site's last mark counts: a correction follows the
+    proposal."""
+    marks, repeats, site = {}, {}, None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            m = MARKED_SITE.match(line)
+            site = (m.group(1), int(m.group(2))) if m else None
+        elif site and (m := MARK.match(line)):
+            marks[site] = m.group(1)
+        elif site and (m := SAME_DEFECT.match(line)):
+            repeats[site] = (m.group(1), int(m.group(2)))
+    return {site: (mark, repeats.get(site, site)) for site, mark in marks.items()}
+
+
+def same_site(a, b, tol):
+    """a, b: (path, line). An anchor without a line (0) and one with a line are never one site."""
+    return a[0] == b[0] and (a[1] == 0) == (b[1] == 0) and abs(a[1] - b[1]) <= tol
+
+
 def cluster(findings, tol):
     """findings: (setup, run, category, file, line, text). Returns lists of findings at the same site."""
     groups = []
     for f in sorted(findings, key=lambda f: (f[3], f[4])):
-        g = groups[-1] if groups else None
-        same_file = g and g[0][3] == f[3]
-        both_lined_or_neither = g and (g[0][4] == 0) == (f[4] == 0)
-        if same_file and both_lined_or_neither and f[4] - g[0][4] <= tol:
-            g.append(f)
+        if groups and same_site(groups[-1][0][3:5], f[3:5], tol):
+            groups[-1].append(f)
         else:
             groups.append([f])
     return groups
 
 
-def report(setups, within, tol):
-    keep = lambda r: not within or any(r[1].startswith(p) for p in within)
+def score(cols, groups, marks, tol):
+    """Lines that score each run (setup, run) of cols against the marks."""
+    def marked_defect(finding):
+        near = [site for site in marks if same_site(site, finding[3:5], tol)]
+        return marks[min(near, key=lambda site: abs(site[1] - finding[4]))][1] if near else None
+
+    names = lambda sites: ", ".join(f"{path}:{line}" for path, line in sites) or "none"
+    real = {defect for mark, defect in marks.values() if mark == "real"}
+    out = ["| Setup | Run | Real defects found | Wrong | Unmarked |", "|---|---|---|---|---|"]
+    found, unmarked = set(), set()
+    for col in cols:
+        hits, unmarked_in_run = set(), set()
+        for g in groups:
+            defects = {marked_defect(f) for f in g if f[:2] == col}
+            hits |= defects - {None}
+            if defects == {None}:
+                unmarked_in_run.add(g[0][3:5])
+        out.append(f"| {col[0]} | {col[1]} | {len(hits & real)} of {len(real)} | {len(hits - real)} | {len(unmarked_in_run)} |")
+        found |= hits
+        unmarked |= unmarked_in_run
+    return out + ["", f"Real defects that no run found: {names(sorted(real - found))}", "",
+                  f"Sites without a mark: {names(sorted(unmarked))}"]
+
+
+def report(setups, within, tol, marks):
+    in_scope = lambda path: not within or any(path.startswith(p) for p in within)
     out = ["| Setup | Run | Rows | Rows kept | Cost USD | Minutes | Turns | Output tokens | Denials |", "|---|---|---|---|---|---|---|---|---|"]
     findings = []
     for name, runs in setups.items():
         for run, data in runs.items():
-            res, kept = data["result"], [r for r in data["rows"] if keep(r)]
+            res, kept = data["result"], [r for r in data["rows"] if in_scope(r[1])]
             findings += [(name, run, *r) for r in kept]
             usage = res.get("usage") or {}
             out.append(f"| {name} | {run} | {len(data['rows'])} | {len(kept)} | {res.get('total_cost_usd', 0):.2f} | "
@@ -120,6 +173,8 @@ def report(setups, within, tol):
         out.append(f"| {g[0][3]}:{g[0][4]} | " + " | ".join("x" if c in have else "" for c in cols) +
                    f" | {', '.join(sorted({f[2] for f in g}))} |")
     out.append("| sites per run | " + " | ".join(str(sum(1 for g in groups if c in {f[:2] for f in g})) for c in cols) + " | |")
+    if marks:
+        out += ["", *score(cols, groups, {site: mark for site, mark in marks.items() if in_scope(site[0])}, tol)]
     return "\n".join(out), [g for g in groups if len({f[0] for f in g}) == 1]
 
 
@@ -184,6 +239,23 @@ def selftest():
         "| 1 | Same order builder | order_test.go:12, invoice_test.go:9 | Low | Low | x.go:1 |\n"
     from_locations = parse(locations_column)
     assert [r[:3] for r in from_locations] == [("Test Setup Duplication", "order_test.go", 12)], from_locations
+
+    marks_file = "# Marks\n\n## a.go:10\n\n**Proposed mark: real.** It holds.\n\n**Corrected mark after review: wrong. It does not.**\n\n" \
+        "## b.go:5\n\n**Proposed mark: real.** It holds.\n\n## c.go:7\n\n**Proposed mark: real.** It holds.\n\n" \
+        "## c.go:40\n\n**Proposed mark: real.** It holds.\n\n**Same defect as b.go:5.**\n\n" \
+        "## lib/d.go:3\n\n**Proposed mark: real.** It holds.\n\n## Totals\n\n**Final mark: wrong.** Not a site.\n"
+    marks = read_marks(marks_file)
+    assert marks == {("a.go", 10): ("wrong", ("a.go", 10)), ("b.go", 5): ("real", ("b.go", 5)), ("c.go", 7): ("real", ("c.go", 7)),
+                     ("c.go", 40): ("real", ("b.go", 5)), ("lib/d.go", 3): ("real", ("lib/d.go", 3))}, marks
+    run = lambda *rows: {"rows": [("M", path, line, "") for path, line in rows], "result": {}}
+    runs = {"1": run(("a.go", 12), ("b.go", 5), ("b.go", 6), ("b.go", 30), ("c.go", 0), ("c.go", 40)), "2": run(), "3": run(("c.go", 40))}
+    table, _ = report({"S": runs}, ["a.go", "b.go", "c.go"], 3, marks)
+    # b.go:5 and :6 are one site, and c.go:40 repeats its defect; c.go without a line is not c.go:7
+    assert "| S | 1 | 1 of 2 | 1 | 2 |" in table, table
+    assert "| S | 2 | 0 of 2 | 0 | 0 |" in table, table
+    assert "| S | 3 | 1 of 2 | 0 | 0 |" in table, table  # the repeat alone still finds the defect
+    assert "Real defects that no run found: c.go:7\n" in table, table  # lib/ is outside --within
+    assert table.endswith("Sites without a mark: b.go:30, c.go:0"), table
     print("selftest ok")
 
 
@@ -195,10 +267,20 @@ if __name__ == "__main__":
     p.add_argument("setups", nargs="+", metavar="NAME=DIR")
     p.add_argument("--within", action="append", default=[])
     p.add_argument("--tol", type=int, default=3)
+    p.add_argument("--marks", action="append", default=[], metavar="FILE")
     p.add_argument("--out", default="disagreements.md")
     args = p.parse_args()
+    marks = {}
+    for path in args.marks:
+        in_file = read_marks(pathlib.Path(path).read_text())
+        if not in_file:
+            p.error(f"no marks in {path}")
+        marks |= in_file
+    for (path, line), (mark, defect) in marks.items():
+        if marks.get(defect) != (mark, defect):
+            p.error(f"{path}:{line} repeats {defect[0]}:{defect[1]}, which must have a mark of its own, also {mark}")
     setups = {s.split("=", 1)[0]: load(s.split("=", 1)[1]) for s in args.setups}
-    table, only = report(setups, args.within, args.tol)
+    table, only = report(setups, args.within, args.tol, marks)
     print(table)
     pathlib.Path(args.out).write_text(disagreements(only, setups))
     print(f"\n{len(only)} sites found by one setup only -> {args.out}")
