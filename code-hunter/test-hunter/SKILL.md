@@ -31,11 +31,11 @@ remedies.
 
 | Category | Core signal | Action |
 | -------- | ----------- | ------ |
-| Coverage Gaps | A branch, limit, error path, or state transition in critical code that no test drives | Name the test to add |
+| Coverage Gaps | A branch, limit, error path, or state transition in critical code that no test drives, or an outcome of third-party code that critical code does not handle | Name the test to add |
 | Tautological Tests | The expected value is fixed by the test or by the code under test | Rewrite with an independent oracle, or delete and name the replacement |
 | Inert and Weak Tests | No assertion, an assertion that never executes, or one that accepts a defect's result | Assert the specific outcome; un-skip or delete |
 | Brittle Tests | Asserts on implementation detail, or only repeats the source | Assert the observable outcome; delete a check that only repeats the source |
-| Test Double Misuse | A double of owned code diverges from it, or is not bound to the real type | Match the double to the implementation, bind it, or use the real collaborator |
+| Test Double Misuse | A double does what the code it replaces cannot, or a double of owned code is not bound to the real type | Match the double to the implementation or contract, bind it, or use the real collaborator |
 | Test Setup Duplication | The same setup repeated across tests or files | Builder, fixture, or parameterized case |
 | Flaky Test Indicators | Result depends on time, order, shared state, a real service, or a leaked resource | Inject, isolate, synchronize |
 
@@ -63,6 +63,12 @@ remedies.
   surfaces).
 - **Owned code** — the project's own production code. The language, its standard library, third-party libraries, the
   test framework, and test doubles are not owned code.
+- **Third-party code** — a package, an SDK, or a loaded script from outside the project; not the language, its standard
+  library, or the platform (the browser, the runtime). It has a **readable contract** when the repository or the
+  installed package states its behavior: a declaration file, a schema, a doc comment, the package's source. Git ignores
+  the installed package, and so does a search that respects ignore files: open it by its path (`node_modules`,
+  `site-packages`, the module cache). When neither states it, for example because the package is not installed, no
+  finding rests on the package, and Scope gets `contract not read: <package> — <reason>`.
 - **Critical code** — code whose wrong result is silent and costly: calculations (money, quantities, time),
   validation and authorization decisions together with the wiring that applies them (the middleware attached to a
   route), state transitions, persistence mappings, parsers of external input, idempotency and deduplication (a
@@ -87,7 +93,9 @@ remedies.
   the real type's members and signatures; each language reference names what binds a double and what does not. A
   **divergent double** is a double of owned code that does something the real code cannot: returns
   a value or shape the real code never returns, omits an error or validation the real code has, or accepts a call the
-  real code rejects.
+  real code rejects. A double of third-party code diverges only when it does what the readable contract rules out: it
+  returns a value, raises or rejects with an error, makes a callback, or accepts a call. A failure that the contract
+  states, or says nothing about, is a valid test input. What the double leaves out is a question for Coverage Gaps.
   An object that holds only data (no functions), such as a partial theme or config, is fixture data, not a double,
   also when a cast builds it.
 
@@ -107,7 +115,8 @@ evidence, the remedies) are only in that language reference.
 
 ### Coverage Gaps
 
-A branch, limit, error path, or state transition in critical code that no test drives.
+A branch, limit, error path, or state transition in critical code that no test drives, or an outcome of third-party code
+that critical code does not handle.
 
 **Signals:**
 
@@ -115,6 +124,9 @@ A branch, limit, error path, or state transition in critical code that no test d
   (each valid one and at least one invalid one).
 - A boundary that the code itself defines: an empty-input branch, a maximum constant, a rounding rule, the last and
   the empty page, a cancellation that the code checks.
+- An outcome that the readable contract (Terms) of a called third-party member states, that no test produces, and that
+  leaves a wrong result in owned code, because the unit has no branch for it (the card issuer asks for a second
+  confirmation, and the order is already marked as paid).
 - A coverage pragma on critical code nominates its lines. The pragma hides lines from the coverage report, not from
   the tests. A coverage exclusion in config nominates the critical code its patterns match, under the same rules.
   Each language reference lists its pragmas and settings, or says it has none.
@@ -125,23 +137,27 @@ A branch, limit, error path, or state transition in critical code that no test d
 **Evidence bar:** the Unit field names why the unit is critical: the wrong result and who pays for it. The Test search
 field lists the searches run (Phase 3) and their result; when blind tests are the only coverage, it names them and why
 each is blind; for a diff-mode fix, it names the test the change added, if any, and why it does not pin the fix. An
-edge case is a finding only when the code has the branch, limit, or contract clause that the input exercises. A line
-under a coverage pragma or a config exclusion is a finding only when the mapping finds no test that drives it. A
-critical unit that no test drives gets one finding that lists its untested branches; a unit that some test drives gets
-one finding per untested branch. A language with no test files anywhere in the repository (Phase 3 finds none) gets
-`no tests found: <lang>` in Scope.
+edge case is a finding only when the code has the branch, limit, or contract clause that the input exercises, or for an
+outcome of third-party code, when the Untested behavior field cites two lines: the contract's line that states the
+outcome, and the owned line that leaves the wrong result. A line under a coverage pragma or a config exclusion is a
+finding only when the mapping finds no test that drives it. A critical unit that no test drives gets one finding that
+lists its untested branches; a unit that some test drives gets one finding per untested branch. A language with no test
+files anywhere in the repository (Phase 3 finds none) gets `no tests found: <lang>` in Scope.
 
 **Not a finding:** a generic edge-case checklist (nil, empty, Unicode, maximum, timeout for every function); thin
-wrappers, logging, and configuration values with no named consequence; generated code; dependency internals; a
-coverage pragma on code that is not critical (a debug string form), or on lines a test drives; a unit whose tests
-cannot be traced, which goes to Scope as `unresolved coverage` (Phase 3).
+wrappers, logging, and configuration values with no named consequence; generated code; dependency internals, which are
+not the outcomes that a readable contract states; a coverage pragma on code that is not critical (a debug string
+form), or on lines a test drives; a unit whose tests cannot be traced, which goes to Scope as `unresolved coverage`
+(Phase 3).
 
 **Action:** name the test to add: its input and the outcome it asserts. A production defect suspected while tracing is
 named in the Action by its cause and its effect ("suspected: refund rounds before tax at `refund.go:88`; the missing
 test confirms or clears it"); the finding stays a Coverage Gap. The Action names no production change. When the
 defect is a contract question (reject the input, or handle it), the Action cites the code, documents and tests that
 state the current contract (`file:line`), and the test asserts that contract. A change of contract is the
-maintainer's decision.
+maintainer's decision. For an outcome that the unit does not handle, the Action gives the input that produces it and
+names the wrong result as the suspected defect. It never proposes an assertion that the wrong result holds. When
+nothing in the repository says what the unit must do instead, the expected value is the maintainer's decision too.
 
 **Ownership:** coverage pragmas are here, with or without a reason; slop-hunter does not report them.
 
@@ -313,23 +329,24 @@ when the unit throws, and report the others.
 
 ### Test Double Misuse
 
-A double of owned code that misrepresents the code it replaces: it diverges from the real implementation, nothing
-binds it to the real type, or the subject never reaches it.
+A double that misrepresents the code it replaces: it diverges from the real implementation or from the readable contract
+of third-party code, nothing binds a double of owned code to the real type, or the subject never reaches it.
 
 **Signals:**
 
 - A divergent double. Example: a fake repository returns an empty result where the real one reports not-found, so the
   subject's not-found path is never exercised.
-- A double not bound to the real type, in the forms the language reference names (Terms: bound double).
+- A double of owned code not bound to the real type, in the forms the language reference names (Terms: bound double).
 - A signature drift that exists now behind a double bound by attribute names only, or behind an unbound double, which
   is a divergence.
 - An unreached double: the patch or spy replaces a name the subject never looks up, so the real collaborator runs.
 
 **Evidence bar:** the Divergence field cites the real implementation's lines (`repo.go:52 reports not-found; the fake
-returns an empty result`). The auditor resolves the implementation behind the replaced interface or module; when it
-cannot, there is no finding. Unreached: the subject's import or call line, and the patch or spy target. An unbound
-double is a finding only with a drift that exists now; unbound doubles with no drift go to Scope as one line per
-language (`unbound doubles without drift: <n> files — <dir> (<n>), …`).
+returns an empty result`), or for third-party code the readable contract's. The auditor resolves the implementation or
+the readable contract behind the replaced interface or module; with neither, there is no finding. Unreached: the
+subject's import or call line, and the patch or spy target. An unbound double is a finding only with a drift that exists
+now; unbound doubles of owned code with no drift go to Scope as one line per language (`unbound doubles without drift:
+<n> files — <dir> (<n>), …`).
 
 **Which category judges a double:**
 
@@ -339,18 +356,23 @@ language (`unbound doubles without drift: <n> files — <dir> (<n>), …`).
   (Weak) only when the double answers any input, so a wrongly forwarded argument also passes.
 - One fake serves both the success and the failure path → Inert and Weak Tests (Weak).
 - It does what the real code cannot → divergent, here.
+- A double of third-party code leaves out an outcome that the contract states → Coverage Gaps, under its evidence bar.
 - Nothing ties it to the real type → unbound, here.
 - The subject never calls it, and nothing asserts a call on it → unreached, here.
 
-**Not a finding:** a faithful double of owned code, whether or not the real code touches I/O; a double of code that is
-not owned (an HTTP API, a cloud SDK), whose real behavior cannot be read; a double that returns an error the real code
-can return but a test cannot easily provoke; an unreached double that the test asserts a call on, because that
-assertion fails. Mocking style is not judged. Mock counts nominate; they are never the criterion.
+**Not a finding:** a faithful double of owned code, whether or not the real code touches I/O; divergence of a double of
+third-party code without a readable contract (a remote HTTP API, a closed SDK), of the standard library, or of the
+platform; a double of third-party code that only records calls, or leaves out what the subject does not use; a double
+that returns an error the real code can return but a test cannot easily provoke; an unreached double that the test
+asserts a call on, because that assertion fails. Mocking style is not judged. Mock counts nominate; they are never the
+criterion.
 
-**Action:** match the double to the implementation, bind it to the real type, point the patch or mock at the name the
-subject looks up, or use the real collaborator. When an unreached double lets an external service run, the Action
-says so; the same defect is not filed again under Flaky Test Indicators. When a removed double leaves an interface
-with no second implementation, the Action names simplicity-hunter's Unnecessary Abstractions check.
+**Action:** match the double to the implementation or the contract, bind it to the real type, point the patch or mock at
+the name the subject looks up, or use the real collaborator. When the matched double turns the test red, the subject
+relies on what the real code never does: the Action names that line as the suspected defect, by its cause and its
+effect. When an unreached double lets an external service run, the Action says so; the same defect is not filed again
+under Flaky Test Indicators. When a removed double leaves an interface with no second implementation, the Action names
+simplicity-hunter's Unnecessary Abstractions check.
 
 **Ownership:** whether a production interface that only a double implements should exist is simplicity-hunter's and
 solid-hunter's question; both count the double as a second implementation. A production unit with too many
@@ -452,8 +474,8 @@ under the first category in this order that describes it:
    answers any input and an ignored setup error count here, because they widen what the checks accept; a double that
    does what the real code cannot is step 6.
 5. Would a behavior-preserving change break it? Yes → Brittle Tests.
-6. Does a double of owned code diverge from it, stand unbound to the real type, or go unreached? Yes → Test Double
-   Misuse.
+6. Does a double do what the code it replaces cannot, stand unbound to the real type of owned code, or go unreached?
+   Yes → Test Double Misuse.
 7. Does the result depend on a nondeterminism source? Yes → Flaky Test Indicators.
 8. Repeated setup → Test Setup Duplication.
 
@@ -627,12 +649,14 @@ Tests (Weakened in diff), at `<path> (deleted)`.
    decides it.
 
 6. **Identify the critical code** in scope (Terms). Name each critical unit and why it is critical; Coverage Gaps
-   candidates come from reading these units: their branches, limits, error paths, and state transitions. In diff and
-   path mode, that is every critical unit in the in-scope production files, not only the changed lines. When the
-   in-scope files fit the context budget but their context (tests, real implementations of doubles) does not, read
+   candidates come from reading these units: their branches, limits, error paths, and state transitions, and each
+   outcome that the readable contract of a third-party member they call states, whether or not the unit names it. In
+   diff and path mode, that is every critical unit in the in-scope production files, not only the changed lines. When
+   the in-scope files fit the context budget but their context (tests, real implementations of doubles) does not, read
    each critical unit's tests before other context. Done when every in-scope production file is classed as holding
-   named critical units, or none, and every branch, limit, error path, and state transition of each named unit is
-   listed as a Coverage Gaps candidate.
+   named critical units, or none, every branch, limit, error path, state transition, and third-party outcome of each
+   named unit is listed as a Coverage Gaps candidate, and each third-party package that a named unit calls has its
+   contract read or a `contract not read` line in Scope.
 
 ### Phase 2: Scan for Candidates
 
@@ -653,8 +677,12 @@ Map both directions, project-wide:
   reference's Coverage mapping blind spots list. A unit with no test reference of its own is mapped through its
   callers, up to an entry point that tests drive; the branch's distinguishing input then decides whether a test
   reaches the branch. Each search and its result go in the Test search field.
-- For each in-scope test: the production code it drives, and the real implementation behind each double of owned
-  code.
+- For each in-scope test: the production code it drives, the real implementation behind each double of owned code, and
+  the readable contract, when there is one, behind each double of third-party code.
+
+Of a third-party contract, here and in Phase 1 step 6, read only the members that the subject calls, each of them whole:
+its parameters, options, callbacks, return values, and errors, also those that the call leaves out. Read each package
+once per run.
 
 A unit whose tests cannot be traced (reached only through an entry point the search cannot resolve: DI, reflection, a
 generated client) is recorded in Scope as `unresolved coverage: <unit> — <reason>`. It is not a finding. A call chain
@@ -665,7 +693,8 @@ coverage, nor is a form the language reference lists as not coverage (an expecte
 
 Done when every Coverage Gaps candidate has a Test search result (the tests that drive that branch, or none) or its
 unit has an `unresolved coverage` line, and every in-scope test has the production code it drives and, for each double
-of owned code, its real implementation or a note that it is unresolved.
+of owned code, its real implementation or a note that it is unresolved, and for each double of third-party code, its
+readable contract or a `contract not read` line in Scope.
 
 ### Phase 4: Read the Diff — diff mode only
 
