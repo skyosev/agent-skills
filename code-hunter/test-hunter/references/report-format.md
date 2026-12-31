@@ -86,8 +86,6 @@ coverage tool with branch counts: coverage.py with `--branch` (Python), Vitest o
 - {type-check of tests not resolved: {files}}
 - {coverage profile not used: {reason}}
 - {unbound doubles without drift: {n} files — {dir} ({n}), … — one per language}
-- {contracts read: {package} ({file opened}), … — every third-party package that a critical unit calls or a test in scope replaces}
-- {contract not read: {package} — {what is missing} — one per package}
 - {suite-wide retry: {setting} at {file:line}}
 - {not assessed: {n} tests, {m} units — context budget}
 - {not read: {n} files — context budget}
@@ -187,9 +185,8 @@ collection finding (Never executes) the excluded files.
 ### Coverage Gaps
 
 `**Unit:**` the unit, and why it is critical: the wrong result and who pays for it; `**Untested behavior:**` the
-branch, limit, error path or state transition, or the outcome of third-party code with the contract's line and the owned
-line that leaves the wrong result; `**Test search:**` `none` or the tests found, with each search run (Phase 3), and for
-blind tests why each is blind.
+branch, limit, error path or state transition; `**Test search:**` `none` or the tests found, with each search run
+(Phase 3), and for blind tests why each is blind.
 
 ### Tautological Tests
 
@@ -213,8 +210,8 @@ moment again`).
 ### Test Double Misuse
 
 `**Test:**`; `**Double:**` the double (`fakeRepo.Find`, `patch("pkg.billing.charge")`); `**Divergence:**` the real
-implementation's lines, or the readable contract's, and what the double does that they cannot, or for an unreached
-double the subject's import or call line and the patch target.
+implementation's lines and what the double does that they cannot, or for an unreached double the subject's import or
+call line and the patch target.
 
 ### Test Setup Duplication
 
