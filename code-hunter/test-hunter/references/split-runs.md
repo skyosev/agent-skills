@@ -32,6 +32,13 @@ For each finding, after the category's evidence bar:
 - Some wording always passes: every category has a remedy. A checker fixes the Action and never drops a finding for
   it.
 
+## Action pairs
+
+Findings that delete tests of one unit are one group, also when the tests are in different files. Take the whole group,
+from every report and never two at a time, with the deletions that a diff already made. When it leaves no test that runs
+a unit with logic of its own, keep one (Brittle Tests, Action): take that test out of the Action that deletes it. A
+finding that deletes nothing else goes.
+
 ## Join
 
 - Precedence: Within-skill routing.

@@ -34,7 +34,7 @@ remedies.
 | Coverage Gaps | A branch, limit, error path, or state transition in critical code that no test drives | Name the test to add |
 | Tautological Tests | The expected value is fixed by the test or by the code under test | Rewrite with an independent oracle, or delete and name the replacement |
 | Inert and Weak Tests | No assertion, an assertion that never executes, or one that accepts a defect's result | Assert the specific outcome; un-skip or delete |
-| Brittle Tests | Asserts on implementation detail | Assert the observable outcome |
+| Brittle Tests | Asserts on implementation detail, or only repeats the source | Assert the observable outcome; delete a check that only repeats the source |
 | Test Double Misuse | A double of owned code diverges from it, or is not bound to the real type | Match the double to the implementation, bind it, or use the real collaborator |
 | Test Setup Duplication | The same setup repeated across tests or files | Builder, fixture, or parameterized case |
 | Flaky Test Indicators | Result depends on time, order, shared state, a real service, or a leaked resource | Inject, isolate, synchronize |
@@ -253,7 +253,9 @@ remaining test checks it.
   calls the subject) are judged together: a test that checks only the error is not Weak when a sibling checks the
   result. The test still counts as coverage of that value.
 - A form the language reference lists as not a finding.
-- Weakened in diff, when the change also removed the behavior the assertion checked.
+- Weakened in diff, when the change also removed the behavior the assertion checked, or when the removed check was a
+  change detector (Brittle Tests). One finding per unit remains when the change left no test that runs a unit with logic
+  of its own (Brittle Tests, Action): the Accepted defect is that the unit throws.
 
 **Action:** assert the specific outcome; un-skip, or delete the test and name the test that replaces it.
 
@@ -262,7 +264,8 @@ tool; a skip a diff added is here in every language. slop-hunter does not report
 
 ### Brittle Tests
 
-A test that a behavior-preserving change turns red, because it asserts on implementation detail.
+A test that a behavior-preserving change turns red, because it asserts on implementation detail, or a check that only
+repeats the source.
 
 **Signals:**
 
@@ -274,18 +277,39 @@ A test that a behavior-preserving change turns red, because it asserts on implem
 - Generated SQL text.
 - A form the language reference adds.
 - A snapshot or golden file of private structure, or one so large that a change cannot be reviewed for meaning.
-- **Change-detector tests**: the test reads a source file and asserts on its text, or asserts that a removed symbol,
-  file, or import stays absent.
+- **Change detectors**: a check that repeats the source. It reads a source file and asserts on its text, asserts that a
+  removed symbol, file, or import stays absent, or compares a literal with the same literal in owned code that returns
+  it without a decision (the paragraphs of an "about" page, the class list of a static panel). A **decision** is owned
+  code that picks, computes, or forwards the value from an input: a branch, a lookup by a property, a value merged from
+  the caller. Judge each check of a test on its own.
 
-**Evidence bar:** a **Breaking refactor** — `inline applyDiscount into Total: the call-count assertion fails`.
+**Evidence bar:** a **Breaking refactor** — `inline applyDiscount into Total: the call-count assertion fails`. A change
+detector needs other evidence. When it repeats a value: the source line of each literal, and a search of the repository
+for that literal, with the reason why no hit counts (Not a finding). When it asserts an absence: the assertion, the edit
+that turns it red, and a search for a comment or a document that gives a reason for the ban, which finds none.
 
 **Not a finding:** call counts at a boundary that the business cares about (one email, one charge, the number of
 attempts a retry policy makes); a test that reads private state that no public behavior shows; a call to a private
-function whose result is checked against an independent oracle; a message that users see, which is a
-contract; a log that is the contract (an audit log); SQL text when producing it is the unit's job (a query builder); a
-test's imports, whatever they reach.
+function whose result is checked against an independent oracle; a value that a decision picks: a message that users see
+(the error for a rejected input), a class, a label, a width (red for an overdue invoice), with the words in the same
+string that give the value its meaning (`kg` after a computed weight); a literal in critical code (a minimum TLS
+version); a literal that another program reads (a storage key, a wire field, a header, an error code), also when the
+search finds no reader; a literal that other production code or configuration takes from this unit, or that a document,
+a public interface, or a comment with its reason states (a route, a port); an absence for which a comment or a document
+gives a reason (a package whose license the company does not accept); a test that two sources agree (one version number
+in two files); a log that is the contract (an audit log); SQL text when producing it is the unit's job (a query
+builder); a test's imports, whatever they reach.
 
-**Action:** assert the observable outcome: the return value, the stored row, the sent message, the error kind.
+A hit of the search does not count in a test, a story, or a fixture: a test that reads the literal turns red itself. Nor
+does it count where other code uses the same word or class for itself, or in the stylesheet of a class.
+
+**Action:** assert the observable outcome: the return value, the stored row, the sent message, the error kind. Delete a
+change detector: a looser or a stricter check of the same literal still repeats it. Narrow an assertion that also checks
+a value that stays to that value (the error code without its wording). Delete the test when no check is left in it, and
+the file when no test is left in it, after a helper that other tests use has moved out. Judge the deletions last, and
+together: those of all findings, and in diff mode those that the change made. When they leave no test that runs a unit
+with logic of its own (a hook, a context read, a data load), keep one test of that unit, because that test also fails
+when the unit throws, and report the others.
 
 ### Test Double Misuse
 
@@ -421,15 +445,17 @@ under the first category in this order that describes it:
 1. Does the test run, and does its assertion execute? No → Inert and Weak Tests (Absent, Never executes).
 2. Is the expected value fixed by the subject, a mirror, the arrangement, a double's configuration, or a self-written
    file? Yes → Tautological Tests.
-3. Do the test's checks of the behavior, taken together with those of sibling tests that share its action, accept
+3. Does a check only repeat the source? Yes → Brittle Tests (change detector), also when the check is weak. The test's
+   other checks go on to step 4.
+4. Do the test's checks of the behavior, taken together with those of sibling tests that share its action, accept
    the result that a plausible defect in the subject produces? Yes → Inert and Weak Tests (Weak). A double that
    answers any input and an ignored setup error count here, because they widen what the checks accept; a double that
-   does what the real code cannot is step 5.
-4. Would a behavior-preserving change break it? Yes → Brittle Tests.
-5. Does a double of owned code diverge from it, stand unbound to the real type, or go unreached? Yes → Test Double
+   does what the real code cannot is step 6.
+5. Would a behavior-preserving change break it? Yes → Brittle Tests.
+6. Does a double of owned code diverge from it, stand unbound to the real type, or go unreached? Yes → Test Double
    Misuse.
-6. Does the result depend on a nondeterminism source? Yes → Flaky Test Indicators.
-7. Repeated setup → Test Setup Duplication.
+7. Does the result depend on a nondeterminism source? Yes → Flaky Test Indicators.
+8. Repeated setup → Test Setup Duplication.
 
 Production side: critical behavior that no test drives → Coverage Gaps. Critical behavior that only blind tests drive
 → at those tests, under their category, when they are in the target scope; otherwise a Coverage Gap at the unit that

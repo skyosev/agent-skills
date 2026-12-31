@@ -201,8 +201,11 @@ plausible defect produces that still passes, or for Never executes why the asser
 
 ### Brittle Tests
 
-`**Test:**`; `**Coupling:**` the implementation detail it asserts (`apply_discount` call count);
-`**Breaking refactor:**` the behavior-preserving change that turns it red.
+`**Test:**`; `**Coupling:**` the implementation detail it asserts (`apply_discount` call count), or for a change
+detector each literal it repeats, with its source line and the search for it with the reason why no hit counts, or the
+absence it asserts, with the search for a reason; `**Breaking refactor:**` the behavior-preserving change that turns it
+red, or for a change detector `none: {the edit that turns it red}` (`none: any edit of the heading`, `none: importing
+moment again`).
 
 ### Test Double Misuse
 
