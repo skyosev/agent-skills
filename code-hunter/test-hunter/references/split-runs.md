@@ -58,7 +58,8 @@ finding that deletes nothing else goes.
 - Per unit: `unresolved coverage: {unit} — {reason}`.
 - Per unit: `collection not resolved: …` and `type-check of tests not resolved: …`. Each names the area's files.
 - Counted: `unbound doubles without drift: {n} files — {dir} ({n}), …`, from the area's test files.
-- Per entry: `contract not read: {package} — {reason}`, one entry per package.
+- Per entry: `contracts read: {package} ({file opened}), …` and `contract not read: {package} — {what is missing}`, one
+  entry per package.
 - Per unit: `suite-wide retry: {setting} at {file:line}`.
 - Counted: `not assessed: {n} tests, {m} units — context budget`.
 

@@ -86,7 +86,8 @@ coverage tool with branch counts: coverage.py with `--branch` (Python), Vitest o
 - {type-check of tests not resolved: {files}}
 - {coverage profile not used: {reason}}
 - {unbound doubles without drift: {n} files — {dir} ({n}), … — one per language}
-- {contract not read: {package} — {reason} — one per package}
+- {contracts read: {package} ({file opened}), … — every third-party package that a critical unit calls or a test in scope replaces}
+- {contract not read: {package} — {what is missing} — one per package}
 - {suite-wide retry: {setting} at {file:line}}
 - {not assessed: {n} tests, {m} units — context budget}
 - {not read: {n} files — context budget}

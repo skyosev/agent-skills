@@ -65,10 +65,12 @@ remedies.
   test framework, and test doubles are not owned code.
 - **Third-party code** — a package, an SDK, or a loaded script from outside the project; not the language, its standard
   library, or the platform (the browser, the runtime). It has a **readable contract** when the repository or the
-  installed package states its behavior: a declaration file, a schema, a doc comment, the package's source. Git ignores
-  the installed package, and so does a search that respects ignore files: open it by its path (`node_modules`,
-  `site-packages`, the module cache). When neither states it, for example because the package is not installed, no
-  finding rests on the package, and Scope gets `contract not read: <package> — <reason>`.
+  installed package states its behavior: a declaration file, a schema, a doc comment, the package's source. What a
+  declaration or a doc comment states holds, also where the source could do otherwise; the source answers what they
+  leave open. Git ignores the installed package, and so does a search that respects ignore files: open it by its path
+  (`node_modules`, `site-packages`, `vendor`, the module cache). When neither the repository nor the package states it,
+  for example because the package is not installed, no finding rests on the package, and Scope gets
+  `contract not read: <package> — <what is missing>`.
 - **Critical code** — code whose wrong result is silent and costly: calculations (money, quantities, time),
   validation and authorization decisions together with the wiring that applies them (the middleware attached to a
   route), state transitions, persistence mappings, parsers of external input, idempotency and deduplication (a
@@ -655,8 +657,8 @@ Tests (Weakened in diff), at `<path> (deleted)`.
    the in-scope files fit the context budget but their context (tests, real implementations of doubles) does not, read
    each critical unit's tests before other context. Done when every in-scope production file is classed as holding
    named critical units, or none, every branch, limit, error path, state transition, and third-party outcome of each
-   named unit is listed as a Coverage Gaps candidate, and each third-party package that a named unit calls has its
-   contract read or a `contract not read` line in Scope.
+   named unit is listed as a Coverage Gaps candidate, and each third-party package that a named unit calls is on the
+   `contracts read` line or on a `contract not read` line in Scope.
 
 ### Phase 2: Scan for Candidates
 
@@ -680,9 +682,11 @@ Map both directions, project-wide:
 - For each in-scope test: the production code it drives, the real implementation behind each double of owned code, and
   the readable contract, when there is one, behind each double of third-party code.
 
-Of a third-party contract, here and in Phase 1 step 6, read only the members that the subject calls, each of them whole:
-its parameters, options, callbacks, return values, and errors, also those that the call leaves out. Read each package
-once per run.
+Open the contract of every third-party package that a critical unit calls or a test in scope replaces, also when the
+double only records calls: whether a double does what the contract rules out shows only beside the contract. Scope names
+each package with the file opened: `contracts read: stripe (types/PaymentIntents.d.ts), …`. Read only the members that
+the subject calls, each of them whole: its parameters, options, callbacks, return values, and errors, also those that
+the call leaves out. Read each package once per run.
 
 A unit whose tests cannot be traced (reached only through an entry point the search cannot resolve: DI, reflection, a
 generated client) is recorded in Scope as `unresolved coverage: <unit> — <reason>`. It is not a finding. A call chain
@@ -693,8 +697,8 @@ coverage, nor is a form the language reference lists as not coverage (an expecte
 
 Done when every Coverage Gaps candidate has a Test search result (the tests that drive that branch, or none) or its
 unit has an `unresolved coverage` line, and every in-scope test has the production code it drives and, for each double
-of owned code, its real implementation or a note that it is unresolved, and for each double of third-party code, its
-readable contract or a `contract not read` line in Scope.
+of owned code, its real implementation or a note that it is unresolved, and each third-party package that a double
+replaces is on the `contracts read` line or on a `contract not read` line in Scope.
 
 ### Phase 4: Read the Diff — diff mode only
 
