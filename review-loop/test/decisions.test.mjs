@@ -274,8 +274,16 @@ describe('reviewDirOf', () => {
     assert.equal(reviewDirOf('docs/p/2026-12-18-senior-review-opus-5-5.md', new Set([report])), 'docs/p/review-2026-12-18-senior-review-opus-5-5');
   });
 
-  it('names the report when it refuses another dated file', () => {
-    assert.throws(() => reviewDirOf('docs/p/2026-12-17-notes.md', new Set()), /2026-12-17-notes\.md is not a document .*senior-review report/);
+  it('gives each hunter audit a folder of its own', () => {
+    for (const hunter of ['type', 'simplicity', 'test', 'doc']) {
+      const name = '2026-12-31-' + hunter + '-hunter-audit-opus-5-6';
+      assert.equal(reviewDirOf('docs/p/' + name + '.md', new Set([name + '.md'])), 'docs/p/review-' + name);
+    }
+  });
+
+  it('names the reports when it refuses another dated file', () => {
+    assert.throws(() => reviewDirOf('docs/p/2026-12-17-notes.md', new Set()), /2026-12-17-notes\.md is not a document .*senior-review report or a hunter audit/);
+    assert.throws(() => reviewDirOf('docs/p/2026-12-17-hunter-audit-notes.md', new Set()), /is not a document/);
   });
 });
 

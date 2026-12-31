@@ -1,6 +1,6 @@
 ---
 name: feedback-get
-description: Use when the reviews of a brainstorm.md, spec.md, implementation plan, breakdown or senior-review report you wrote are ready and you must address the feedback.
+description: Use when the reviews of a brainstorm.md, spec.md, implementation plan, breakdown, senior-review report or hunter audit (such as a type-hunter report) you wrote are ready and you must address the feedback.
 argument-hint: "[document or session folder] [request]"
 ---
 
@@ -12,7 +12,7 @@ You are the document's author. Other agents reviewed it with `feedback-give`. Yo
 
 ## 1. Find the reviews
 
-The reviews are in a subfolder beside the document: `review-brainstorm/` for `brainstorm.md`, `review-spec/` for `spec.md`, `review-plan/` for a plan (`00.plan.md` and its task files) and for a breakdown (`tasks/00.plan.md` and its task files, so `tasks/review-plan/`), `review-<file name without .md>/` for a `senior-review` report (`{Y-m-d}-senior-review-{model}.md`). When the request names only the session folder, take the document whose subfolder holds a review without a response file, and ask when there are several. Each review is `round-<N>-<reviewer>.md`. Each of your answers is `round-<N>-response-<reviewer>.md`, in the same subfolder.
+The reviews are in a subfolder beside the document: `review-brainstorm/` for `brainstorm.md`, `review-spec/` for `spec.md`, `review-plan/` for a plan (`00.plan.md` and its task files) and for a breakdown (`tasks/00.plan.md` and its task files, so `tasks/review-plan/`), `review-<file name without .md>/` for a report: a `senior-review` report (`{Y-m-d}-senior-review-{model}.md`) or a hunter audit (`{Y-m-d}-<hunter>-audit-{model}.md`, such as one of `type-hunter`). When the request names only the session folder, take the document whose subfolder holds a review without a response file, and ask when there are several. Each review is `round-<N>-<reviewer>.md`. Each of your answers is `round-<N>-response-<reviewer>.md`, in the same subfolder.
 
 For a breakdown, the session folder is the dated folder above `tasks/`. It holds the other documents, it is the folder that you commit, and its name gives the topic of the commit message. Before you change a `Depends on:` or the list of tasks, read section 4 of [`task-breakdown`](../task-breakdown/SKILL.md). It says how the index repeats a dependency after `needs:`, and which number a new task gets. A task whose contract or `Depends on:` you change, or that a changed rule of the index touches, gets `Status: written`, and a missing task gets a line in the index: `/task-breakdown` then writes it, and checks all tasks together. A task that is `built` or `done` stays as it is, and the change is a new task. Only the user answers a question in `## Questions for Reviewer` of a breakdown, also with `Decision policy: recommended.`: a review can change its options, and its recommendation together with the tasks that rest on it, and the question stays.
 
@@ -42,7 +42,7 @@ Otherwise you commit nothing.
 - Each review you answer, in full. From round 2 on, also that reviewer's earlier reviews and your responses to them.
 - The document, and the sources each point cites: the code, the other documents in the session folder, a third party's documentation. Check every claim of a review against its source. When a claim can be measured, measure it: run the code, the tests or a probe from a temporary directory outside the repository, and delete what the run leaves in the repository.
 
-A `senior-review` report is about the code at the commits that its `Surface` names, also when the branch has moved since: newer code can make a true finding look false. The checkout is good enough only when it is at that commit and `git status --porcelain` lists no file that you read or test. Else read with `git show <commit>:<path>`, `git grep <pattern> <commit>` and `git diff <merge base>..<head>`, and run tests in a temporary `git worktree add --detach <directory> <commit>` that you remove. When `Surface` names no commit, read the checkout and say so in the response.
+A report is about the code at the commits that it names, also when the branch has moved since (`Surface` names them in a `senior-review` report, `Commit` and `Base` in a hunter audit): newer code can make a true finding look false. The checkout is good enough only when it is at that commit and `git status --porcelain` lists no file that you read or test. Else read with `git show <commit>:<path>`, `git grep <pattern> <commit>` and `git diff <merge base>..<head>`, and run tests in a temporary `git worktree add --detach <directory> <commit>` that you remove. When the report names no commit, read the checkout and say so in the response. A hunter's rule against a type checker or a linter binds the audit, not your answer: try a disputed Action in such a worktree.
 
 ## 3. Decide each point
 
@@ -74,12 +74,13 @@ git -C "$R" commit -q -m "<topic>: round <N> reviews" -- <session folder>
 
 Apply each accepted point and each decision of the user. Answer each open question of the document that the reviews, your checks or the user now settle. Write each change in the document's own terms, as a decision with its reason. The document names no reviewer and no review.
 
-A `senior-review` report holds findings in place of decisions, so its changes follow these rules:
+A report holds findings in place of decisions, so its changes follow these rules:
 
 - **What a review disproves goes.** Delete the finding, or the part of it. Only the response file says why: the report gets no note of it, neither beside the findings nor under `Exclusions`.
 - **What rests on a deleted finding goes too:** its line under `Spec`, a count, a reference, and a heading that is left empty.
-- **The remaining findings are numbered again** across the report, from 1. Each "finding 3" elsewhere in the report gets the new number. The response names a moved finding by its title.
-- **A defect that the report missed becomes a finding** in the format of section 5 of [`senior-review`](../senior-review/SKILL.md), after the check of its section 4.
+- **The remaining findings are numbered again** across the report, from 1, in the order that the report's format gives. Each "finding 3" elsewhere in the report gets the new number. The response names a moved finding by its title.
+- **A defect that the report missed becomes a finding.** In a `senior-review` report: in the format of section 5 of [`senior-review`](../senior-review/SKILL.md), after the check of its section 4. In a hunter audit: in the format of `../<hunter>/references/report-format.md`, after the evidence bar of its category in `../<hunter>/SKILL.md`.
+- **In a hunter audit, a finding whose evidence cannot be completed is withdrawn:** it goes, and `Scope` gets the `Limitation` line that the hunter's format defines for it, when it defines one.
 
 ## 5. Answer each reviewer
 

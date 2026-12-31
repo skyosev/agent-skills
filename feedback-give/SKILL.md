@@ -1,6 +1,6 @@
 ---
 name: feedback-give
-description: Use when asked to review or re-review a brainstorm.md, spec.md, implementation plan (00.plan.md and its task files), breakdown (tasks/00.plan.md and its task files) or senior-review report.
+description: Use when asked to review or re-review a brainstorm.md, spec.md, implementation plan (00.plan.md and its task files), breakdown (tasks/00.plan.md and its task files), senior-review report or hunter audit (such as a type-hunter report).
 argument-hint: "[document or session folder] [request]"
 ---
 
@@ -31,12 +31,13 @@ The document lives in a session folder, `{root}/{Y-m-d-name}/`: the folder that 
 | `00.plan.md` and its task files `NN.<name>.md` (a one-task plan is `01.<name>.md` alone) | `implementation-plan` | `review-plan/` |
 | a breakdown: `tasks/00.plan.md` and its task files `tasks/NN.<name>.md` | `task-breakdown` | `tasks/review-plan/` |
 | a report, `{Y-m-d}-senior-review-{model}.md` | `senior-review` | `review-<file name without .md>/` |
+| a report, `{Y-m-d}-<hunter>-audit-{model}.md` (a hunter audit) | the hunter, such as `type-hunter` | `review-<file name without .md>/` |
 
 When the request names only the session folder, review the document that is furthest along: the newest report, else the plan, else the spec, else the brainstorm. A report comes last, because it reviews what the plan built. A breakdown counts as the plan. When the folder holds a breakdown and a plan of its own, ask which one to review.
 
-- A file is a report when its name has the form of the table and its first line starts with `# Senior Review`.
+- A file is a report when its name has the form of the table and its first line starts with `# Senior Review`, or for a hunter audit with the hunter's name, such as `# Type Hunter Audit`.
 - The newest report has the latest date in its name, then the highest number after the model (`-2`, `-3`). The time of the file says nothing: every answer to a review changes it.
-- Ask which document to review when two models wrote a report on the latest date, or when a report stands beside a plan that marks only some of its tasks `done`: the plan can then hold a unit newer than the report.
+- Ask which document to review when two models or two skills wrote a report on the latest date, or when a report stands beside a plan that marks only some of its tasks `done`: the plan can then hold a unit newer than the report.
 
 The subfolder holds the reviews `round-<N>-<reviewer>.md`, the author's responses `round-<N>-response-<reviewer>.md`, and `ledger.md`. The ledger has one line for each review and for each time the author answered, oldest first:
 
@@ -61,7 +62,7 @@ Work out your file name from the ledger and the file names, before you open any 
 - The other documents in the session folder. A plan answers to its spec, a breakdown to the document that its line `**Spec:**` names, and a spec to its brainstorm.
 - From round 2 on: your own earlier reviews, the author's responses to them, and what changed in the document since your last review. The response says what changed. When the document is under git, check it with `git -C <session folder> log -p -- <file>` and `git -C <session folder> diff -- <file>`.
 
-A `senior-review` report is about the code at the commits that its `Surface` names, also when the branch has moved since: newer code can make a true finding look false. The checkout is good enough only when it is at that commit and `git status --porcelain` lists no file that you read or test. Else read with `git show <commit>:<path>`, `git grep <pattern> <commit>` and `git diff <merge base>..<head>`, and run tests in a temporary `git worktree add --detach <directory> <commit>` that you remove. When `Surface` names no commit, read the checkout and say so in the review.
+A report is about the code at the commits that it names, also when the branch has moved since (`Surface` names them in a `senior-review` report, `Commit` and `Base` in a hunter audit): newer code can make a true finding look false. The checkout is good enough only when it is at that commit and `git status --porcelain` lists no file that you read or test. Else read with `git show <commit>:<path>`, `git grep <pattern> <commit>` and `git diff <merge base>..<head>`, and run tests in a temporary `git worktree add --detach <directory> <commit>` that you remove. When the report names no commit, read the checkout and say so in the review.
 
 When a claim can be measured, measure it: run the code, the tests or a probe from a temporary directory outside the repository. Delete what the run leaves in the repository, such as a cache folder.
 
@@ -85,6 +86,7 @@ The document is a proposal, not a set of final decisions. Be skeptical. Challeng
 - For a plan: every requirement of the spec maps to a task, names and signatures match across tasks, and each test would fail if the behavior it claims to pin broke.
 - For a breakdown: each requirement has a task or is a rule in the Global Constraints, two implementers of one task cannot deliver different behavior, the tasks agree with each other, and each line with `[New]` holds. Missing steps, test outlines and code are no finding: a task says what must be true, not how to build it.
 - For a `senior-review` report: each finding is true at the place it cites, its fix works and breaks no caller, its severity fits the report's own scale, and the surface has no defect that the report misses. A must-fix that is missing or wrong is high.
+- For a hunter audit: read the hunter's `SKILL.md` (`../<hunter>/SKILL.md`) and its reference for the language first. Each finding is true at the place it cites and clears the evidence bar of its category, its Action works and breaks no caller, its Severity and Impact fit the hunter's scale, and the eligible files hold no defect of the hunter's categories that the audit misses. A defect that the hunter leaves to another hunter is no finding. A hunter's rule against a type checker or a linter binds the audit, not its review: try an Action in the temporary worktree of §2. A finding that is false, or whose Action breaks the code, is high.
 
 ### 3b. Re-review
 
